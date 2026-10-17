@@ -276,7 +276,9 @@ test('installed routing resolves shared and nested instructions with no bridge o
     env: { ...process.env, CODEX_HOME: home, CODEX_THREAD_ID: id }, windowsHide: true, encoding: 'utf8',
   }));
   assert.equal(result.status, 'enabled');
-  assert.deepEqual(result.instructions, [main, path.join(home, 'AGENTS.md'), projectRules, nestedRules]);
+  assert.equal(result.instructions[0], main);
+  // Ancestor instructions outside this fixture may also apply to the checkout.
+  assert.deepEqual(result.instructions.filter(file => file.startsWith(home + path.sep)), [main, path.join(home, 'AGENTS.md'), projectRules, nestedRules]);
   await assert.rejects(fs.access(path.join(home, 'codex-navigator', 'routing')));
   const { routingStatus } = require('../dist/routing-status');
   const plan = prepareAgentHelper(home);
