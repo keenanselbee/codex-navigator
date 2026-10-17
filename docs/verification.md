@@ -1,12 +1,46 @@
 Verification
 ============
 
-Current verified Desktop release: **2.1.1**, refreshing the Navigator compass artwork.
+Current verified Desktop release: **2.1.2**, guiding Node.js installation in setup.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.1.2
+-------------------------------
+
+Public build revision: `c0512c35ea427c7666f2d853afaba5a2af06d8dd`.
+Private build revision: `279a6513450a108980544c6291bfad7f47343a65`.
+SHA-256: `12b43ded88d022a7c951b77812be2c6c237f4620d9852810fd469a7b58caa5f1`.
+
+The existing Activity hooks section offers Download Node.js and Check Status
+when Node is unavailable. The official download opens without a licence check;
+normal hook controls return after recovery. Existing diagnostics and theme styles
+are preserved. Customer troubleshooting and release notes describe the flow.
+
+All 331 public and 24 commercial tests pass. An existing routing fixture assertion
+now allows legitimate ancestor instructions while checking its own ordered rules.
+Final setup and release metadata checks pass after the copy review. Isolated
+VS Code 1.139.1 integration passes initial, restart and second-window checks in
+`integration-NlIxzA`. Browser previews of the actual setup assets verify missing
+Node and recovered states, dark/light styling, and no horizontal overflow at
+390 pixels. Changed local documentation links and all three README-hosted images
+are reachable; whitespace checks pass.
+
+Production packaging from clean committed inputs verifies all 77 archive entries.
+The exact VSIX passes isolated installation and reinstallation in
+`installed-acceptance-FhzCBf`, checking 74 payload hashes, the manifest and retained
+trial expiry. The Desktop VSIX and paired receipt match their source hashes.
+The disposable extension was removed; the normal profile and private checkout
+were unchanged. Synthetic fixtures do not exercise authenticated conversations
+or paid provider requests. No Git push or Marketplace publication occurred.
+
+This evidence is excluded from the immutable VSIX and preserves its build
+revisions and payload. Native macOS/Linux and Marketplace acceptance remain
+unverified.
 
 
 Verified Desktop package: 2.1.1
