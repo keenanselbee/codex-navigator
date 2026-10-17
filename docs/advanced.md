@@ -54,7 +54,7 @@ The visible setup page refreshes automatically and preserves unsaved options.
 
 | Problem | What to do |
 |---|---|
-| Node.js unavailable | Follow the PATH, permission or timeout guidance. After fixing it, fully quit and reopen VS Code. Node must be available to the extension host, not just another terminal. |
+| Node.js unavailable | If Node is not installed, choose Download Node.js in setup and install the LTS version. Otherwise, follow the PATH, permission or timeout guidance. Fully quit and reopen VS Code, then choose Check Status. Node must be available to the extension host, not just another terminal. |
 | Hooks missing or changed | Install Navigator hooks, then review their current definitions. |
 | Disabled or unverified trust | Open Hook Review and inspect `/hooks`. Codex policy or configuration may disable hooks. |
 | Trusted but no event | Reload, start a new chat turn and inspect the diagnostics path shown in setup. A quiet chat does not invalidate earlier delivery evidence. |

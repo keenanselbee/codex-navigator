@@ -79,7 +79,7 @@ export async function openSetupPage(context: vscode.ExtensionContext, canUse?: (
   if (git) { subscriptions.push(git.onDidOpenRepository(listChanged), git.onDidCloseRepository(listChanged)); }
   subscriptions.push(panel.webview.onDidReceiveMessage(async message => {
     if (!message || typeof message !== 'object' || typeof message.type !== 'string' || busy || disposed) { return; }
-    const allowed = ['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'ready', 'refresh', 'browseMain', 'browseScope', 'saveRouting', 'disableRouting', 'enableAutomaticLabels', 'disableAutomaticLabels', 'installHooks', 'disableHooks', 'verifyHooks', 'reviewHooks', 'showNavigator', 'arrangeNavigator', 'reload', 'focusSettings', 'done'];
+    const allowed = ['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'ready', 'refresh', 'browseMain', 'browseScope', 'saveRouting', 'disableRouting', 'enableAutomaticLabels', 'disableAutomaticLabels', 'installHooks', 'disableHooks', 'verifyHooks', 'reviewHooks', 'showNavigator', 'arrangeNavigator', 'reload', 'focusSettings', 'downloadNode', 'done'];
     if (!allowed.includes(message.type)) { return; }
     if (message.type === 'done') { panel.dispose(); return; }
     if (vscode.env.remoteName || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
@@ -96,6 +96,11 @@ export async function openSetupPage(context: vscode.ExtensionContext, canUse?: (
         send({ type: 'accounts', accounts: await vscode.commands.executeCommand('codexNavigator.accountStatus') });
       }
       else if (message.type === 'ready' || message.type === 'refresh') { await refresh(); }
+      else if (message.type === 'downloadNode') {
+        if (!await vscode.env.openExternal(vscode.Uri.parse('https://nodejs.org/en/download'))) {
+          throw new Error('Could not open the browser. Visit https://nodejs.org/en/download to install Node.js LTS.');
+        }
+      }
       else if (message.type === 'browseMain' || message.type === 'browseScope') {
         const file = message.type === 'browseMain';
         const selected = await vscode.window.showOpenDialog({ title: file ? 'Choose shared instructions' : 'Choose project folder',

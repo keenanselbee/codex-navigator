@@ -52,10 +52,12 @@ function showActivity(activity) {
   if (!activity) return;
   const installed = activity.installed && activity.enabled;
   const ready = installed && activity.nodeAvailable && activity.trusted === true && !activity.detail;
-  el('install-hooks').hidden = !!installed;
-  el('review-hooks').hidden = !installed || activity.trusted === true;
-  el('reload-hooks').hidden = !installed || ready;
-  el('verify-hooks').hidden = !installed;
+  el('node-help').hidden = !!activity.nodeAvailable;
+  el('download-node').hidden = !!activity.nodeAvailable;
+  el('install-hooks').hidden = !!installed || !activity.nodeAvailable;
+  el('review-hooks').hidden = !installed || !activity.nodeAvailable || activity.trusted === true;
+  el('reload-hooks').hidden = !installed || !activity.nodeAvailable || ready;
+  el('verify-hooks').hidden = !installed && !!activity.nodeAvailable;
   el('activity-next').textContent = !activity.nodeAvailable ? activity.nextStep : ready ? activity.nextStep : !installed
     ? 'Install hooks, then review them in Codex.' : activity.trusted !== true
       ? 'Open Hook Review, type /hooks, and trust all Navigator hooks. Then reload and send a chat message.'
@@ -64,7 +66,7 @@ function showActivity(activity) {
   el('activity-detail').textContent = [activity.detail, activity.deliveryDetail,
     ...(activity.warnings || []).map(warning => typeof warning === 'string' ? warning : JSON.stringify(warning))].filter(Boolean).join('\n');
   el('activity-checked').textContent = 'Last checked: ' + new Date(activity.checkedAt).toLocaleTimeString();
-  el('install-detail').textContent = !activity.nodeAvailable ? activity.nextStep : activity.installed && activity.enabled ? 'Navigator hooks and collector are installed.' : 'Install four small hooks for activity updates.';
+  el('install-detail').textContent = !activity.nodeAvailable ? activity.nextStep : 'Node.js is available. ' + (activity.installed && activity.enabled ? 'Navigator hooks and collector are installed.' : 'Install four small hooks for activity updates.');
   el('install-hooks').textContent = activity.installed && activity.enabled ? 'Reinstall Hooks' : 'Install Hooks';
   el('trust-detail').textContent = activity.trusted === true ? 'Codex reports all four hooks trusted and enabled for this workspace.' : activity.trusted === false ? 'One or more hooks need review or are disabled. Open /hooks in Codex.' : 'Trust has not been verified. Open /hooks in Codex and check the entries.';
   el('event-detail').textContent = activity.observed ? 'A real hook event was received at ' + new Date(activity.observed).toLocaleString() + '. This verifies event delivery, not the outcome of a task.' : activity.nextStep;

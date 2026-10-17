@@ -76,6 +76,23 @@ test('renderer updates activity without overwriting unsaved routing fields',()=>
  receive({type:'activity',activity:{nodeAvailable:false,label:'Node.js unavailable',nextStep,home:'Home'}});
  assert.equal(node('activity-next').textContent,nextStep);assert.equal(node('install-detail').textContent,nextStep);
  assert.equal(node('install-hooks').disabled,true);assert.equal(node('main').value,'Unsaved');
+ assert.equal(node('node-help').hidden,false);assert.equal(node('download-node').hidden,false);
+ assert.equal(node('verify-hooks').hidden,false);assert.equal(node('install-hooks').hidden,true);
+ assert.equal(node('review-hooks').hidden,true);assert.equal(node('reload-hooks').hidden,true);
+ receive({type:'activity',activity:{nodeAvailable:true,label:'Not installed',home:'Home'}});
+ assert.equal(node('node-help').hidden,true);assert.equal(node('download-node').hidden,true);
+ assert.equal(node('install-hooks').hidden,false);assert.equal(node('install-hooks').disabled,false);
+ assert.equal(node('verify-hooks').hidden,true);assert.match(node('install-detail').textContent,/Node.js is available/);
+ assert.equal(node('main').value,'Unsaved');
+});
+
+test('Node download opens only the official URL without requiring a licence or changing setup',async()=>{
+ const f=fixture(async()=>false),opened=[];f.api.Uri.parse=value=>value;
+ f.api.env.openExternal=async url=>{opened.push(url);return true;};
+ await f.open();await f.send({type:'downloadNode',url:'https://example.invalid'});
+ assert.deepEqual(opened,['https://nodejs.org/en/download']);assert.equal(f.writes.length,0);
+ f.api.env.openExternal=async()=>false;await f.send({type:'downloadNode'});
+ assert.ok(f.messages.some(m=>m.type==='error'&&m.text.includes('https://nodejs.org/en/download')));
 });
 
 test('label updates preserve enabled account status and removal controls',()=>{

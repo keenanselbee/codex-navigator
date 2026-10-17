@@ -1,6 +1,12 @@
 Release Notes
 =============
 
+2.1.2
+-----
+
+- Guide missing Node.js setup with an official download button, restart
+  instructions and a status check before installing activity hooks.
+
 2.1.1
 -----
 
