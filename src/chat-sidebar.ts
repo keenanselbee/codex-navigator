@@ -70,6 +70,7 @@ export async function openSidebarChat(id: string): Promise<void> {
 export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposable {
   accounts?: Accounts;
   onActivities?: (rows: SidebarChat[]) => void;
+  onClearQuestions?: (row: SidebarChat) => void;
   onMonitoringStopped?: () => void;
   get visible() { return !!this.view?.visible && !this.disposed; }
   private accountsRequested = false;
@@ -119,7 +120,7 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     private activityReady: () => Promise<HookReadiness> = async () => ({ ready: false, message: 'Install and verify Navigator hooks to show your chats.' }),
     private readStartup?: () => Promise<SidebarChat[]>, private license?: LicenseAccess, private profiles?: ChatProfiles) {
     this.hookAdmission = new HookAdmission(profiles?.shared('browsingCompleted', false) || context.workspaceState.get('navigatorSetup.completed.v1', false));
-    for (const action of [...Object.keys(actions).filter(action => action !== 'star'), ...nameActions]) {
+    for (const action of [...Object.keys(actions).filter(action => action !== 'star'), ...nameActions, 'clearQuestions']) {
       this.subscriptions.push(vscode.commands.registerCommand('codexNavigator.sidebar.' + action, async (value: unknown) => {
         if (!value || typeof value !== 'object') { return; }
         const target = value as Record<string, unknown>;
@@ -362,6 +363,11 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
       await this.refresh(); return;
     }
     if (typeof id !== 'string' || !threadIdPattern.test(id) || !this.rows.some(row => row.id === id)) { return; }
+    if (type === 'action' && action === 'clearQuestions') {
+      const row = this.rows.find(row => row.id === id)!;
+      if (row.questionCount) this.onClearQuestions?.(row);
+      await this.refresh(); return;
+    }
     if (type === 'action' && typeof action === 'string' && nameActions.includes(action)) {
       const row = this.rows.find(row => row.id === id)!;
       if (action === 'originalName') {

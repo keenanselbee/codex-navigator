@@ -31,6 +31,53 @@ const observe = (window, rows, time = 10000, enabled = true, suppress = true) =>
 
 const repliesSnapshot = (...entries) => Object.freeze(entries.map(entry => Object.freeze(entry)));
 const answerAlert = (chatId = 'chat-a', index = 0) => ({ kind: 'input', chatId, questionId: 'q', questionIndices: [index] });
+
+test('cleared async requests stay hidden across restart and windows without answering or hiding new requests', t => {
+  const { create } = fixture(t), a = create(), b = create();
+  observe(a, chat('working'));
+  const prompt = chat('working', { asyncQuestion: { id: 'q', askedAt: 11000 } });
+  const state = prompt[0].activity.questions;
+  const alert = observe(a, prompt, 12000)[0];
+  assert.equal(b.canDeliver(alert), true);
+  a.clearQuestions('chat-a', state, 13000);
+  assert.equal(b.canDeliver(alert), false, 'queued alerts are cancelled in every window');
+  assert.equal(a.db.prepare('SELECT COUNT(*) AS count FROM question_answers').get().count, 0, 'dismissal never fabricates an answer');
+  a.reset(); a.dispose();
+  const reopened = create();
+  assert.deepEqual(reopened.visibleQuestions('chat-a', state).requests, []);
+  assert.deepEqual(b.visibleQuestions('chat-a', state).requests, []);
+  assert.equal(state.requests.length, 1, 'cached transcript state is untouched');
+  assert.equal(reopened.visibleQuestions('chat-b', state).requests.length, 1, 'other chats are isolated');
+  const otherHome = create(false, 2, 'other-home');
+  assert.equal(otherHome.visibleQuestions('chat-a', state).requests.length, 1, 'other Codex homes are isolated');
+  observe(reopened, chat('working'), 14000);
+  assert.deepEqual(observe(reopened, prompt, 15000), [], 'replayed request stays quiet');
+  const newer = chat('working', { asyncQuestion: { id: 'q-new', askedAt: 16000 } });
+  assert.equal(reopened.visibleQuestions('chat-a', newer[0].activity.questions).requests.length, 1);
+  assert.equal(observe(reopened, newer, 17000)[0].questionId, 'q-new');
+  const blocking = observe(reopened, chat('waiting', { inputId: 'blocking-q' }), 18000)[0];
+  assert.equal(reopened.canDeliver(blocking), true, 'blocking requests remain deliverable');
+  assert.equal(reopened.canDeliver({ kind: 'finished', chatId: 'chat-a' }), true);
+});
+
+test('clear only includes outstanding accepted requests from its snapshot and rolls back failed writes', t => {
+  const a = fixture(t).create();
+  const state = { requests: [
+    { id: 'q', askedAt: 11000, count: 2, accepted: true },
+    { id: 'answered', askedAt: 11000, count: 1, accepted: true },
+    { id: 'unaccepted', askedAt: 11000, count: 1, accepted: false },
+    { id: 'old', askedAt: -1000000, count: 1, accepted: true },
+  ], replies: [{ id: 'q', index: 0, answeredAt: 12000 }, { id: 'answered', index: 0, answeredAt: 12000 }], observedAt: 12000 };
+  const exec = a.db.exec.bind(a.db);
+  a.db.exec = sql => { if (sql === 'COMMIT') throw new Error('fixture commit failure'); return exec(sql); };
+  assert.throws(() => a.clearQuestions('chat-a', state, 13000), /fixture commit failure/);
+  assert.equal(a.visibleQuestions('chat-a', state).requests.length, 4);
+  a.db.exec = exec;
+  a.clearQuestions('chat-a', state, 13000);
+  assert.deepEqual(a.visibleQuestions('chat-a', state).requests.map(q => q.id), ['answered', 'unaccepted', 'old']);
+  assert.equal(a.canDeliver(answerAlert('chat-a', 1)), false, 'remaining index is cleared');
+  assert.equal(a.canDeliver({ ...answerAlert(), questionId: 'later' }), true);
+});
 function countAnswerWrites(window) {
   const run = window.answerInsert.run.bind(window.answerInsert);
   let count = 0;

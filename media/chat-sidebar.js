@@ -71,7 +71,8 @@ function render() {
       if (age < highlightDurationMs) { item.classList.add('selected'); item.style.animationDuration = highlightDurationMs + 'ms'; item.style.animationDelay = '-' + age + 'ms'; }
     }
     item.dataset.vscodeContext = JSON.stringify({ webviewSection: 'navigatorChat', navigatorChatId: row.id, navigatorProfileId: profileId,
-      preventDefaultContextMenuItems: true, navigatorHasCustomLabel: !!row.hasCustomLabel, navigatorHasCustomName: !!row.hasCustomName });
+      preventDefaultContextMenuItems: true, navigatorHasCustomLabel: !!row.hasCustomLabel, navigatorHasCustomName: !!row.hasCustomName,
+      navigatorHasQuestions: (row.questionCount || 0) > 0 });
     if (/^#[0-9a-f]{6}$/i.test(row.colour ?? '')) item.style.setProperty('--chat-colour', row.colour);
     const activityText = row.activityDetail || ({ working: 'Working', ready: 'Finished since last viewed', waiting: 'Waiting for your input', error: 'Turn failed', unknown: 'Activity status unavailable' }[row.activity] || '');
     item.title = showChatTooltips ? [row.tooltip || row.title, activityText, item.classList.contains('selected') ? 'Recently viewed through Navigator' : ''].filter(Boolean).join('\n') : '';

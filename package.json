@@ -2,7 +2,7 @@
   "name": "codex-navigator",
   "displayName": "Codex Navigator",
   "description": "Organise Codex chats, switch saved accounts and get completion alerts in one compact sidebar.",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "publisher": "keenanselbee",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -240,6 +240,11 @@
         "command": "codexNavigator.testNotification",
         "title": "Test Notification",
         "category": "Codex Navigator"
+      },
+      {
+        "command": "codexNavigator.sidebar.clearQuestions",
+        "title": "Clear Question Indicator",
+        "category": "Codex Navigator"
       }
     ],
     "menus": {
@@ -315,6 +320,11 @@
           "command": "codexNavigator.sidebar.resetName",
           "when": "webviewId == 'codexNavigator.chats' && webviewSection == navigatorChat && navigatorHasCustomName",
           "group": "1_navigator_name@2"
+        },
+        {
+          "command": "codexNavigator.sidebar.clearQuestions",
+          "when": "webviewId == 'codexNavigator.chats' && webviewSection == navigatorChat && navigatorHasQuestions",
+          "group": "3_navigator@3"
         }
       ],
       "commandPalette": [
@@ -360,6 +370,10 @@
         },
         {
           "command": "codexNavigator.sidebar.resetName",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.sidebar.clearQuestions",
           "when": "false"
         }
       ],

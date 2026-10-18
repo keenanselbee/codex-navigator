@@ -226,6 +226,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           inputId: live.status === 'waiting' && activity.status === 'waiting' ? activity.inputId : undefined,
           workedAt: Math.max(activity.workedAt, live.workedAt) };
         if (items.length < 200) activityDiagnostics.record(item.id, hook, transcript, live, activity);
+        if (notifications) {
+          try { activity = { ...activity, questions: notifications.visibleQuestions(item.id, activity.questions) }; }
+          catch { notificationReport('Cleared question indicators could not be read.'); }
+        }
       }
       const alreadySeen = activity?.status === 'ready' && (activity.completedAt || 0) <= (seen[item.id] || 0);
       items.push({ ...item, roots: scopeRoots(key), label: display.label, hasCustomLabel: !!customLabels[key], colour: colour.colour, starred: !!starredChats[key],
@@ -255,6 +259,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }));
     }
   } catch { notificationReport('Shared alert storage is unavailable; automatic alerts are disabled.'); }
+  sidebar.onClearQuestions = row => {
+    if (!notifications) throw new Error('Question indicator storage is unavailable. Reload VS Code and try again.');
+    notifications.clearQuestions(row.id, row.alertActivity?.questions);
+  };
   const notificationDelivery = new NotificationDelivery({ extensionPath: context.extensionPath,
     report: notificationReport, chatLink: externalChatLink });
   let notificationQueue = Promise.resolve();

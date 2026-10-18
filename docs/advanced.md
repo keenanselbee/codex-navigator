@@ -215,8 +215,15 @@ of sound and desktop-notification settings.
 
 Async question tracking is best effort: Navigator matches accepted structured
 requests to individual replies. Codex's local skip/dismiss action is not available
-to Navigator, so a dismissed question may remain indicated until 15 minutes after
-it was asked. At that point the indicator expires, even if the question remains
+to Navigator. If a question disappears from Codex after reopening VS Code, or its
+indicator remains after dismissal, right-click the chat and choose **Clear Question
+Indicator**. This action appears only for detected async questions. It clears the
+chat's currently tracked async requests and their queued alerts, remembering those
+requests across restarts and windows in the same local VS Code profile and Codex
+home. It does not answer or cancel questions in Codex. New questions still appear;
+blocking answer requests and approval indicators are unaffected.
+
+Async indicators also expire 15 minutes after the question was asked, even if it remains
 unanswered. Ordinary progress does not extend this limit. Missing transcript
 history can also hide an unresolved question. Fresh live blocking-input status
 does not have this async expiry. Questions written only in chat text are not

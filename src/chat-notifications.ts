@@ -1,4 +1,4 @@
-import { QuestionReply, unansweredQuestions, pendingQuestionIndices } from './chat-questions';
+import { QuestionReply, QuestionState, unansweredQuestions, pendingQuestionIndices } from './chat-questions';
 import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -30,7 +30,8 @@ export class ChatNotifications {
       CREATE TABLE IF NOT EXISTS windows (id TEXT PRIMARY KEY, pid INTEGER NOT NULL, focused INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, time INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS samples (id TEXT PRIMARY KEY, status TEXT NOT NULL, episode INTEGER NOT NULL, time INTEGER NOT NULL, input_id TEXT);
-      CREATE TABLE IF NOT EXISTS question_answers (id TEXT PRIMARY KEY, time INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS question_answers (id TEXT PRIMARY KEY, time INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS question_dismissals (id TEXT PRIMARY KEY, time INTEGER NOT NULL);`);
     this.answerInsert = this.db.prepare('INSERT OR IGNORE INTO question_answers VALUES (?, ?)');
     this.setFocused(focused);
   }
@@ -51,6 +52,27 @@ export class ChatNotifications {
   }
 
   reset(): void { this.previous.clear(); this.recordedReplies.clear(); }
+
+  // A local dismissal is not an answer. Retain the exact request identities so
+  // replayed history stays cleared without hiding a later question in the chat.
+  clearQuestions(chatId: string, state: QuestionState | undefined, now = Date.now()): void {
+    if (this.closed) throw new Error('Question indicator storage is unavailable.');
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const insert = this.db.prepare('INSERT OR IGNORE INTO question_dismissals VALUES (?, ?)');
+      for (const question of unansweredQuestions(state, now)) {
+        insert.run(this.namespace + '/' + chatId + '/' + JSON.stringify(question.id), now);
+      }
+      this.db.exec('COMMIT');
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+
+  visibleQuestions(chatId: string, state: QuestionState | undefined): QuestionState | undefined {
+    if (this.closed || !state?.requests.length) return state;
+    const dismissed = this.db.prepare('SELECT 1 FROM question_dismissals WHERE id = ?');
+    return { ...state, requests: state.requests.filter(question =>
+      !dismissed.get(this.namespace + '/' + chatId + '/' + JSON.stringify(question.id))) };
+  }
 
   recordAnswers(chatId: string, replies: readonly QuestionReply[] | undefined, now = Date.now()): void {
     if (this.closed || !replies?.length || this.recordedReplies.get(chatId) === replies) return;
@@ -89,7 +111,8 @@ export class ChatNotifications {
     if (this.closed) return false;
     if (alert.kind !== 'input') return true;
     const thread = this.namespace + '/' + alert.chatId;
-    if (alert.questionId) return (alert.questionIndices || []).some(index =>
+    if (alert.questionId) return !this.db.prepare('SELECT 1 FROM question_dismissals WHERE id = ?')
+      .get(thread + '/' + JSON.stringify(alert.questionId)) && (alert.questionIndices || []).some(index =>
       !this.db.prepare('SELECT 1 FROM question_answers WHERE id = ?').get(thread + '/' + JSON.stringify([alert.questionId, index])));
     const sample = this.db.prepare('SELECT status, episode FROM samples WHERE id = ?').get(thread);
     return sample?.status === 'waiting' && Number(sample.episode) === alert.inputEpisode;
@@ -156,6 +179,7 @@ export class ChatNotifications {
       this.db.prepare('DELETE FROM events WHERE time < ?').run(sampledAt - 7 * 86400000);
       this.db.prepare('DELETE FROM samples WHERE time < ?').run(sampledAt - 7 * 86400000);
       this.db.prepare('DELETE FROM question_answers WHERE time < ?').run(sampledAt - 7 * 86400000);
+      this.db.prepare('DELETE FROM question_dismissals WHERE time < ?').run(sampledAt - 7 * 86400000);
       this.db.exec('COMMIT');
       this.rememberAnswers(recorded);
       this.previous = next;

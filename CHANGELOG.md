@@ -1,6 +1,13 @@
 Release Notes
 =============
 
+2.1.3
+-----
+
+- Add Clear Question Indicator to the chat menu when async questions are shown.
+  Cleared requests stay hidden across restarts and windows, including queued
+  alerts; new questions and blocking answer/approval requests are unaffected.
+
 2.1.2
 -----
 

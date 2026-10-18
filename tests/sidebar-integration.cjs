@@ -456,6 +456,10 @@ exports.run = async function (context, fixtureVscode) {
     assert.equal(clickedContext.navigatorChatId,id(11),'right-click resolves nested title to its own row');
     assert.equal(clickedContext.preventDefaultContextMenuItems,true);
     assert.equal(clickedContext.navigatorHasCustomName,false,'unnamed chat does not expose reset');
+    assert.equal(clickedContext.navigatorHasQuestions,false,'chat without async questions does not expose clear');
+    const clearCommand='codexNavigator.sidebar.clearQuestions';
+    const clearMenu=require('../package.json').contributes.menus['webview/context'].find(item=>item.command===clearCommand);
+    assert.match(clearMenu.when,/&& navigatorHasQuestions$/,'native menu requires the question context');
     const navigatorUi=require.cache[require.resolve('../dist/chat-sidebar')].require('vscode');
     const renameInput=navigatorUi.window.showInputBox, nameNotice=navigatorUi.window.showInformationMessage;
     let originalNameShown;
@@ -568,6 +572,11 @@ exports.run = async function (context, fixtureVscode) {
     // Exercise the complete reader -> host -> webview path with no live runtime,
     // no active goal and an expired hook. The compaction body is synthetic.
     const activityLine=(type,payload)=>JSON.stringify({timestamp:new Date().toISOString(),type,payload})+'\n';
+    const questionMenu=async()=>{
+      await companion.webview.postMessage({type:'fixture:menu',selector:'.chat[data-vscode-context*="'+id(12)+'"] .title'});
+      const menu=(await probe()).menuContext;
+      assert.equal(menu.navigatorChatId,id(12)); return menu;
+    };
     fs.appendFileSync(activityTranscript, activityLine('event_msg', { type: 'task_started', turn_id: 'fixture-question' }));
     await companionProvider.refresh();
     fs.appendFileSync(activityTranscript, activityLine('response_item', { type: 'function_call', name: 'request_user_input', call_id: 'fixture-question-1' }));
@@ -576,6 +585,9 @@ exports.run = async function (context, fixtureVscode) {
     assert.equal(notificationRequests.find(request => request.kind === 'input').desktop, true, 'default question desktop notification is enabled in either focus state');
     assert.equal(notificationRequests.find(request => request.kind === 'input').volume,25,'question uses changed volume');
     await until(async () => (await probe()).questionIndicators.some(q=>q.label==='Waiting for your answer'&&!q.spinning),'blocking question shows stationary question mark');
+    assert.equal((await questionMenu()).navigatorHasQuestions,false,'blocking answer does not expose async clear');
+    await vscode.commands.executeCommand(clearCommand,await questionMenu());
+    assert.equal(companionProvider.rows.find(row=>row.id===id(12)).waitingFor,'answer','forced clear cannot dismiss a blocking request');
     await companion.webview.postMessage({type:'goals',ids:[id(12)],goals:{[id(12)]:{status:'active',objective:'Question fixture',createdAt:1}}});
     assert.equal((await probe()).questionIndicators[0].spinning,false,'a waiting answer overrides goal animation');
     await companion.webview.postMessage({type:'goals',ids:[id(12)],goals:{}});
@@ -624,9 +636,35 @@ exports.run = async function (context, fixtureVscode) {
         +activityLine('event_msg',{type:'user_message',message:replyText('async-q2')}));
       await companionProvider.refresh();
       assert.equal(notificationRequests.length,asyncAlerts,'answer before refresh suppresses question notification');
+      const appendQuestion=call=>fs.appendFileSync(activityTranscript,
+        activityLine('response_item',{type:'function_call',name:'request_user_input_async',call_id:call,arguments:JSON.stringify({questions:[{title:'Recovery fixture'}]})})
+        +activityLine('response_item',{type:'function_call_output',call_id:call,output:'{"accepted":true}'}));
+      appendQuestion('async-clear');
+      await companionProvider.refresh();
+      await until(async()=>(await probe()).questionIndicators.length===1,'recovery question is shown');
+      const clearContext=await questionMenu();
+      assert.equal(clearContext.navigatorHasQuestions,true,'async question exposes clear');
+      const beforeClear=fs.readFileSync(activityTranscript,'utf8');
+      const clearAlert=notificationRequests.find(request=>request.questionId==='async-clear');
+      assert.ok(clearAlert?.canDeliver('sound'));
+      await vscode.commands.executeCommand(clearCommand,clearContext);
+      await until(async()=>(await probe()).questionIndicators.length===0,'menu clears the async indicator');
+      assert.equal((await questionMenu()).navigatorHasQuestions,false,'clear action disappears immediately');
+      assert.equal(clearAlert.canDeliver('sound'),false,'clear cancels queued sound');
+      assert.equal(clearAlert.canDeliver('desktop'),false,'clear cancels queued desktop alert');
+      assert.equal(fs.readFileSync(activityTranscript,'utf8'),beforeClear,'clear leaves the Codex transcript untouched');
+      await companionProvider.refresh();
+      assert.equal(companionProvider.rows.find(row=>row.id===id(12)).questionCount,0,'transcript replay stays cleared');
+      appendQuestion('async-after-clear');
+      await companionProvider.refresh();
+      await until(async()=>(await probe()).questionIndicators.length===1,'a new question still appears');
+      assert.equal((await questionMenu()).navigatorHasQuestions,true,'new question exposes the action again');
+      assert.ok(notificationRequests.some(request=>request.questionId==='async-after-clear'),'new question still alerts');
+      await vscode.commands.executeCommand(clearCommand,await questionMenu());
       RuntimeActivity.prototype.read=async()=>new Map([[id(12),{status:'waiting',waitingFor:'approval',detail:'Waiting for approval',workedAt:0}]]);
       await companionProvider.refresh();
       await until(async()=>{const p=await probe();return p.waitingDots===1&&p.questionIndicators.length===0;},'approval retains its distinct dot');
+      assert.equal((await questionMenu()).navigatorHasQuestions,false,'approval does not expose async clear');
       RuntimeActivity.prototype.read=async()=>new Map([[id(12),{status:'working',workedAt:0}]]);
     } finally { RuntimeActivity.prototype.read = readRuntime; }
     fs.appendFileSync(activityTranscript, activityLine('event_msg', { type: 'turn_aborted', turn_id: 'fixture-async-question' }));
@@ -909,6 +947,7 @@ exports.run = async function (context, fixtureVscode) {
     result.verified.push('explicit trial admission', 'protected trial record', 'expiry blocks host and webview actions', 'pending label and repository pickers cannot apply after expiry', 'expiry stops polling without pausing goals', 'saved data survives expiry');
     result.verified.push('completion, blocking input and acknowledged async questions reach notification delivery once');
     result.verified.push('structured replies cancel pending question channels through runtime overlay; answered-before-refresh prompts stay quiet');
+    result.verified.push('Clear Question Indicator context visibility and command dispatch; dismissal cancels queued channels without transcript writes; replay stays cleared and new requests still appear');
     result.verified.push('blocking questions stop goal animation; async questions overlay a stationary mark on a rotating ring; partial answers preserve remaining questions; opening a chat does not clear its question badge');
     result.verified.push('legacy notification preferences migrate and clearing overrides restores four new policy defaults');
     result.verified.push('routing disablement persists after licence expiry independently of chat refresh');

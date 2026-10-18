@@ -33,6 +33,10 @@ to apply your focus preferences and suppress duplicate alerts. To cancel answere
 question alerts, it also stores question call IDs and reply timestamps for up to
 seven days, without storing question or answer text. Structured reply records are
 read during refresh and checked again before queued async-question delivery.
+Clear Question Indicator stores the cleared request IDs and dismissal timestamps
+separately for up to seven days, scoped to the chat and Codex home. These local
+records suppress replayed indicators and queued alerts without storing question
+text or sending an answer to Codex.
 Event records expire after seven days.
 Desktop notifications pass the chat name and a generic completion/input message
 to your operating system, which may display them on the lock screen or keep them
