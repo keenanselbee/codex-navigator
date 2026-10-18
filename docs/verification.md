@@ -1,12 +1,45 @@
 Verification
 ============
 
-Current verified Desktop release: **2.1.2**, guiding Node.js installation in setup.
+Current verified Desktop release: **2.1.3**, clearing stale async question indicators.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.1.3
+-------------------------------
+
+Public build revision: `0dacfcbb70afbc0371fd1723107c2c6be10b6f19`.
+Private build revision: `279a6513450a108980544c6291bfad7f47343a65`.
+SHA-256: `644324715a948872e5095c05c8f68d74376f6bb994f148bcffc179b3fa68e529`.
+
+Clear Question Indicator appears in the chat menu only for detected async
+questions. Separate local dismissal records suppress those requests and queued
+alerts across restarts and windows without writing answers to Codex. New requests,
+blocking answer requests and approvals remain unaffected. Help and privacy text
+describe the manual recovery and retained async expiry.
+
+All 333 public and 24 commercial tests pass, including dismissal persistence,
+chat/home isolation, immutable transcript snapshots and transaction rollback.
+VS Code 1.139.1 integration passes initial, restart and second-window checks in
+`integration-GOMfQX`. It exercises conditional menu context and command dispatch,
+queued channel cancellation, transcript replay and later questions. Earlier runs
+failed the existing keyboard-focus assertion while the fixture document was
+unfocused; no production focus behavior or test assertion was changed.
+Whitespace and release metadata checks pass.
+
+Production packaging from clean committed inputs verifies all 77 archive entries.
+The exact VSIX passes isolated installation and reinstallation in
+`installed-acceptance-cp3IWk`, checking 74 payload hashes, the manifest and retained
+trial expiry. The Desktop VSIX and receipt match their source hashes. The normal
+profile and private checkout were unchanged. Synthetic fixtures do not exercise
+authenticated conversations or paid provider requests. No Git push or Marketplace
+publication occurred. Native macOS/Linux and Marketplace acceptance remain
+unverified. This evidence is excluded from the immutable VSIX and preserves its
+original build revisions and payload.
 
 
 Verified Desktop package: 2.1.2
