@@ -32,7 +32,7 @@ test('VSIX inspection requires exact runtime bytes and rejects source leaks, sta
   fs.mkdirSync(scratch, { recursive: true });
   const root = fs.mkdtempSync(path.join(scratch, 'vsix-boundary-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const required = [['extension/dist/extension.js', 'public runtime'], ['extension/dist/commercial/service.js', 'compiled commercial runtime']];
+  const required = [['extension/dist/extension.js', 'public runtime']];
   const expected = new Map(required.map(([name, data]) => [name, hash(data)]));
   const metadata = [['[Content_Types].xml', '<Types/>'], ['extension.vsixmanifest', '<PackageManifest/>']];
   let count = 0;
@@ -44,20 +44,24 @@ test('VSIX inspection requires exact runtime bytes and rejects source leaks, sta
   }
   const files = [...required, ...metadata];
   const receipt = await inspectVsix(await archive(files), expected);
-  assert.equal(Object.keys(receipt).length, 4);
+  assert.equal(Object.keys(receipt).length, 3);
   await inspectVsix(await archive(files), expected, { universal: true });
   await assert.rejects(inspectVsix(await archive([...required, metadata[0], ['extension.vsixmanifest', '<Identity TargetPlatform="win32-x64"/>']]), expected, { universal: true }), /must not restrict/);
   const documented = new Map([...expected, ['extension/README.md', hash('readme')], ['extension/CHANGELOG.md', hash('changelog')]]);
   await inspectVsix(await archive([...files, ['extension/readme.md', 'readme'], ['extension/changelog.md', 'changelog']]), documented);
-  for (const name of ['extension/proprietary/src/service.ts', 'extension/dist/commercial/service.js.map', 'extension/.git/config', 'extension/dist/stale.js']) {
+  for (const name of ['extension/proprietary/src/service.ts', 'extension/dist/commercial/service.js', 'extension/dist/license-access.js', 'extension/dist/license-service.js', 'extension/dist/commercial/service.js.map', 'extension/.git/config', 'extension/dist/stale.js']) {
     await assert.rejects(inspectVsix(await archive([...files, [name, 'leak']]), expected), /Unexpected/);
+  }
+  for (const name of ['extension/dist/commercial/service.js', 'extension/dist/license-service.js']) {
+    const mistakenlyAllowed = new Map([...expected, [name, hash('obsolete')]]);
+    await assert.rejects(inspectVsix(await archive([...files, [name, 'obsolete']]), mistakenlyAllowed), /Unexpected/);
   }
   await assert.rejects(inspectVsix(await archive([...files, required[0]]), expected), /duplicate/);
   await assert.rejects(inspectVsix(await archive(files.slice(1)), expected), /Missing or changed/);
   await assert.rejects(inspectVsix(await archive([['extension/dist/extension.js', 'changed'], ...files.slice(1)]), expected), /Missing or changed/);
 });
 
-test('release revisions reject dirty inputs and a parent masquerading as the private checkout', t => {
+test('release revisions reject dirty inputs and a nested directory masquerading as the public root', t => {
   fs.mkdirSync(scratch, { recursive: true });
   const root = fs.mkdtempSync(path.join(scratch, 'release-revision-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

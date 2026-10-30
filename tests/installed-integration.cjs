@@ -25,54 +25,75 @@ exports.run = async function (_fixtureContext, vscode) {
     const { ChatGoals } = require(path.join(extension.extensionUri.fsPath, 'dist/chat-goals'));
     ChatGoals.prototype.readRecency = async () => [];
     ChatGoals.prototype.read = async () => ({});
-    let context, license, profiles;
+    let context, profiles, sidebar;
     const original = ChatSidebar.prototype.resolveWebviewView;
     ChatSidebar.prototype.resolveWebviewView = function (view) {
-      original.call(this, view); context = this.context; license = this.license; profiles = this.profiles;
+      original.call(this, view); context = this.context; profiles = this.profiles; sidebar = this;
     };
     await extension.activate();
     await vscode.commands.executeCommand('codexNavigator.chats.focus');
     const until = async check => {
       const end = Date.now() + 15000;
       while (Date.now() < end) { if (await check()) return; await new Promise(resolve => setTimeout(resolve, 60)); }
-      throw new Error('Installed fixture timed out. ' + JSON.stringify({ active: extension.isActive,
-        modules: Object.keys(require.cache).filter(name => /dist[\\/](extension|chat-sidebar)\.js$/.test(name)),
-        context: !!context, license: !!license }));
+      throw new Error('Installed fixture timed out. ' + JSON.stringify({ active: extension.isActive, context: !!context }));
     };
-    await until(() => context && license);
+    await until(() => context && profiles && sidebar.accounts);
     assert.equal(context.extensionMode, vscode.ExtensionMode.Production, 'loaded installed package, not development source');
-    const environment = process.env.REPO_COMPANION_TEST_LICENSE_ENVIRONMENT ?? 'production';
-    assert.ok(['production', 'sandbox'].includes(environment));
-    assert.equal(license.snapshot().sandbox, environment === 'sandbox', 'compiled composition matches the test package');
-    if (environment === 'sandbox' || expected.version) assert.equal(license.snapshot().configured, true);
-    const secretKey = 'license.' + environment + '.v1';
-    assert.equal(await context.secrets.get('license.' + (environment === 'sandbox' ? 'production' : 'sandbox') + '.v1'), undefined,
-      'the other environment has no protected record in this isolated profile');
+    assert.equal(sidebar.license, undefined, 'free sidebar has no licensing service');
+    assert.ok(!fs.existsSync(path.join(extension.extensionPath, 'dist', 'commercial')));
+    assert.ok(!fs.readdirSync(path.join(extension.extensionPath, 'dist')).some(name => /^license.*\.js$/.test(name)));
+    const keys = ['license.production.v1', 'license.sandbox.v1'];
+    const recordsPath = path.join(root, 'obsolete-license-fixtures.json');
+    const now = Date.now(), installationId = '00000000-0000-0000-0000-000000000002';
+    const records = phase === 'installed' ? {
+      expired: JSON.stringify({ version: 1, installationId, trialStartedAt: 1, observedAt: now, everActivated: false }),
+      active: JSON.stringify({ version: 1, installationId, observedAt: now, everActivated: true,
+        paid: { state: 'active', key: 'synthetic-obsolete-license', activationId: installationId, verifiedAt: now, expiresAt: now + 86400000 } }),
+      damaged: '{obsolete-invalid-json',
+    } : JSON.parse(fs.readFileSync(recordsPath, 'utf8'));
+    if (phase === 'installed') fs.writeFileSync(recordsPath, JSON.stringify(records));
     const star = { 'local/00000000-0000-0000-0000-000000000001': 'Saved fixture chat' };
-    let record;
+    const accountStore = sidebar.accounts.store;
+    const claims = Buffer.from(JSON.stringify({ sub: 'fixture-user', email: 'fixture@example.invalid', chatgpt_account_id: 'fixture-workspace' })).toString('base64url');
+    const auth = JSON.stringify({ auth_mode: 'chatgpt', tokens: { id_token: 'header.' + claims + '.signature',
+      access_token: 'synthetic-access', refresh_token: 'synthetic-refresh', account_id: 'fixture-workspace' } });
+    const preservedPath = path.join(root, 'expected-installation.json');
     if (phase === 'installed') {
-      assert.equal(license.allowed(), false);
-      await license.action('startTrial'); assert.equal(license.allowed(), true);
-      record = JSON.parse(await context.secrets.get(secretKey));
-      record.trialStartedAt = Date.now() - 8*86400000; record.observedAt = Date.now();
-      await context.secrets.store(secretKey, JSON.stringify(record));
       await profiles.update('starredChats.v1', star);
-      await until(() => !license.allowed());
-      fs.writeFileSync(path.join(root, 'expected-installation.json'), JSON.stringify({ installationId: record.installationId, trialStartedAt: record.trialStartedAt }));
+      await accountStore.enable();
+      const account = await accountStore.capture(auth, true);
+      assert.ok(account, 'saved synthetic account');
+      fs.writeFileSync(preservedPath, JSON.stringify({ account }));
     } else {
-      record = JSON.parse(await context.secrets.get(secretKey));
-      const prior = JSON.parse(fs.readFileSync(path.join(root, 'expected-installation.json'), 'utf8'));
-      assert.equal(record.installationId, prior.installationId);
-      assert.equal(record.trialStartedAt, prior.trialStartedAt);
-      await until(() => license.snapshot().state === 'trialExpired');
-      await license.action('startTrial');
-      assert.equal(license.allowed(), false, 'settings reset and reinstall do not start another trial');
-      assert.equal(JSON.parse(await context.secrets.get(secretKey)).trialStartedAt, prior.trialStartedAt);
-      assert.deepEqual(profiles.get('starredChats.v1'), star, 'saved Navigator data survives reinstall');
+      const prior = JSON.parse(fs.readFileSync(preservedPath, 'utf8'));
+      assert.deepEqual(accountStore.list(), [prior.account], 'saved account survives restart and reinstall');
+      assert.equal(await accountStore.load(prior.account.id), auth, 'saved credential survives');
+      assert.deepEqual(profiles.get('starredChats.v1'), star, 'saved Navigator data survives');
+      const record = phase === 'reinstalled' ? records.damaged : records[phase];
+      for (const key of keys) assert.equal(await context.secrets.get(key), record, 'obsolete record survives activation untouched');
     }
+    // Exercise a real row action while obsolete credentials remain present.
+    const id = '00000000-0000-0000-0000-000000000001';
+    const rows = [{ id, title: 'Free fixture chat', updatedAt: 1, source: 'local' }];
+    sidebar.readChats = async () => rows;
+    sidebar.rows = rows;
+    await profiles.updateShared('browsingCompleted', true);
+    sidebar.setupRequired = false;
+    await sidebar.receive({ type: 'action', action: 'pin', id, position: 0 });
+    assert.ok(profiles.get('pinnedChats.v1', {})[id], 'free row action is available');
+    await sidebar.receive({ type: 'action', action: 'pin', id, position: 0 });
+    assert.equal(profiles.get('pinnedChats.v1', {})[id], undefined);
+    if (phase !== 'installed') {
+      const record = phase === 'reinstalled' ? records.damaged : records[phase];
+      for (const key of keys) assert.equal(await context.secrets.get(key), record, 'row action leaves obsolete record untouched');
+    }
+    const next = { installed: 'expired', expired: 'active', active: 'damaged' }[phase];
+    if (next) for (const key of keys) await context.secrets.store(key, records[next]);
     fs.writeFileSync(path.join(root, 'result-' + phase + '.json'), JSON.stringify({ phase, passed: true, vscode: vscode.version,
-      verifiedFiles, manifestVerified: true, environment, installedVersion: installedManifest.version, mode: 'Production', expired: !license.allowed(),
-      scope: 'Receipt-verified VSIX in an isolated profile only. Trial state is deliberately expired by the fixture; no paid provider requests or normal installation changes.' }, null, 2));
+      verifiedFiles, manifestVerified: true, access: 'free', installedVersion: installedManifest.version, mode: 'Production',
+      obsoleteLicenseRecord: phase === 'installed' ? 'seeded expired for restart' : phase === 'reinstalled' ? 'damaged' : phase,
+      accountPreserved: true, navigatorDataPreserved: true, rowActionAvailable: true,
+      scope: 'Receipt-verified VSIX in an isolated profile only. Synthetic obsolete license records and account credentials; no provider requests or normal installation changes.' }, null, 2));
   } catch (error) {
     fs.writeFileSync(path.join(root, 'failure.txt'), error.stack || String(error)); throw error;
   }

@@ -8,8 +8,6 @@ const { vscodeExecutable, vscodeCli } = require('./vscode-runtime.cjs');
 async function testInstalledPackage(prepared, acceptance = {}) {
   const root = path.resolve(__dirname, '..'), scratch = path.join(root, '.codex-temp');
   const { fixture, archive, receipt } = prepared ?? await createTestPackage();
-  const environment = receipt.environment ?? 'production';
-  if (!['production', 'sandbox'].includes(environment)) throw new Error('Unknown fixture environment.');
   if (!fs.realpathSync(fixture).startsWith(fs.realpathSync(scratch) + path.sep)
       || path.dirname(fs.realpathSync(archive)) !== fs.realpathSync(fixture)) throw new Error('Prepared package escaped scratch.');
   if (hash(fs.readFileSync(archive)) !== receipt.sha256) throw new Error('Prepared archive no longer matches its receipt.');
@@ -40,7 +38,7 @@ async function testInstalledPackage(prepared, acceptance = {}) {
   fs.copyFileSync(path.join(fixture, 'package.json'), path.join(testRoot, 'expected-package.json'));
   const codexHome = path.join(testRoot, 'codex-home'); fs.mkdirSync(codexHome);
   console.log('Installed test profile: ' + testRoot);
-  for (const phase of acceptance.phases ?? [...(process.platform === 'win32' ? [] : ['storage']), 'installed', 'reinstalled']) {
+  for (const phase of acceptance.phases ?? ['installed', 'expired', 'active', 'damaged', 'reinstalled']) {
     if (phase === 'reinstalled') {
       console.log(command(['--uninstall-extension', 'keenanselbee.codex-navigator']));
       if (command(['--list-extensions']).split(/\r?\n/).includes('keenanselbee.codex-navigator')) throw new Error('Fixture uninstall did not remove the extension.');
@@ -51,8 +49,7 @@ async function testInstalledPackage(prepared, acceptance = {}) {
     }
     console.log(command(['--install-extension', archive, '--force']));
     const env = { ...process.env, ...acceptance.environment, CODEX_HOME: codexHome, REPO_COMPANION_ISOLATED_HOST: '1',
-      REPO_COMPANION_TEST_ROOT: testRoot, REPO_COMPANION_TEST_SUITE: 'installed', REPO_COMPANION_TEST_PHASE: phase,
-      REPO_COMPANION_TEST_LICENSE_ENVIRONMENT: environment };
+      REPO_COMPANION_TEST_ROOT: testRoot, REPO_COMPANION_TEST_SUITE: 'installed', REPO_COMPANION_TEST_PHASE: phase };
     delete env.ELECTRON_RUN_AS_NODE;
     const child = spawn(executable, [workspace, ...scoped, '--extensionDevelopmentPath=' + developmentFixture,
       '--disable-telemetry', '--disable-updates', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--new-window'],

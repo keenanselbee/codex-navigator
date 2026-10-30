@@ -10,20 +10,15 @@ official release packages supplied under this license (the "Software").
 Permitted use
 -------------
 
-You may download, install, run and use unmodified official Codex Navigator
-releases for your own personal or internal business purposes during a seven-day
-(168-hour) trial, starting when you choose Try for free, or under a valid
-paid licence. A $5 CAD one-time purchase includes all future Codex Navigator
-updates and permits one active installation at a time. You may transfer that
-installation by deactivating it before activating another. Context Suite is a
-separate purchase. Applicable taxes are shown at checkout.
+You may download, install, run, and use unmodified official Codex Navigator
+releases free of charge for your own personal or internal business purposes,
+without a time limit or active-installation limit. No trial, paid licence,
+activation, or periodic licence validation is required. Future official updates
+are included under these terms. Context Suite is a separate product with its own
+terms; this grant does not change them.
 
-Paid access requires periodic online validation. Offline access lasts up to
-30 days after successful validation, subject to earlier licence expiry or known
-revocation. You may make copies reasonably necessary for permitted installation,
-operation and personal backup. Licence management, settings and removal of
-Navigator hooks and guidance remain available after access expires; expiry does
-not delete your saved data or restrict use of Codex itself.
+You may make copies reasonably necessary for permitted installation, operation,
+and personal backup.
 
 You may view and inspect the published source, including downloading a private
 copy and compiling and running its published component tests solely for
@@ -38,8 +33,7 @@ Except for the permissions above, applicable mandatory law, or the Licensor's
 prior written permission, you may not:
 
 - Reuse or incorporate any part of the source code in another project or product.
-- Modify the Software, create derivative works, build releases from its source,
-  or bypass its commercial access controls.
+- Modify the Software, create derivative works, or build releases from its source.
 - Publish, distribute, redistribute, sublicense, sell or otherwise supply copies
   of the source code, modified versions, or official release packages to others.
 - Remove or obscure copyright, license or attribution notices.

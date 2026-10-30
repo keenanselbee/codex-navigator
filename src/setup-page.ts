@@ -12,7 +12,7 @@ import { containsPath } from './routing-config';
 
 let currentPanel: vscode.WebviewPanel | undefined;
 
-export async function openSetupPage(context: vscode.ExtensionContext, canUse?: () => Promise<boolean>): Promise<vscode.WebviewPanel> {
+export async function openSetupPage(context: vscode.ExtensionContext): Promise<vscode.WebviewPanel> {
   if (currentPanel) { currentPanel.reveal(); return currentPanel; }
   const media = vscode.Uri.joinPath(context.extensionUri, 'media');
   const panel = vscode.window.createWebviewPanel('codexNavigator.setup', 'Set Up Codex Navigator', vscode.ViewColumn.Active,
@@ -88,9 +88,6 @@ export async function openSetupPage(context: vscode.ExtensionContext, canUse?: (
     busy = true;
     send({ type: 'busy', busy: true });
     try {
-      if (['enableAccounts', 'saveRouting', 'enableAutomaticLabels', 'installHooks'].includes(message.type) && canUse && !await canUse()) {
-        send({ type: 'error', text: 'Start your trial or activate Navigator before enabling features. Removal remains available here.' }); return;
-      }
       if (['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts'].includes(message.type)) {
         await vscode.commands.executeCommand('codexNavigator.' + message.type);
         send({ type: 'accounts', accounts: await vscode.commands.executeCommand('codexNavigator.accountStatus') });

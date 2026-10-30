@@ -97,7 +97,7 @@ exports.run = async function (context, fixtureVscode) {
               fits:bounds.left>=0&&bounds.right<=innerWidth+1&&bounds.top>=0&&bounds.bottom<=innerHeight+1,
               horizontalOverflow:menu.scrollWidth>menu.clientWidth+1});
           }
-          if(m.type==='fixture:probe') api.postMessage({type:'fixture:probe', licenseVisible:!el('licensePage').hidden,licenseText:el('licenseStatus').textContent, welcome:!el('welcomePage').hidden,setupMessage:el('setupMessage').textContent,skipPresent:!!el('continueWithoutSetup')||!!el('dismissActivityPrompt'),rows:document.querySelectorAll('.chat').length,
+          if(m.type==='fixture:probe') api.postMessage({type:'fixture:probe', licensePresent:!!el('licensePage'),documentFocused:document.hasFocus(),focusVisible:!!document.activeElement?.matches(':focus-visible'), welcome:!el('welcomePage').hidden,setupMessage:el('setupMessage').textContent,skipPresent:!!el('continueWithoutSetup')||!!el('dismissActivityPrompt'),rows:document.querySelectorAll('.chat').length,
             ids:[...document.querySelectorAll('.chat')].map(n=>JSON.parse(n.dataset.vscodeContext).navigatorChatId),pinOrder:[...(document.querySelector('.label-row')?.children || [])].map(n=>n.className),text:document.getElementById('chats').textContent, label:document.querySelector('.label')?.textContent,repositoryPageHidden:document.getElementById('repositoryPage').hidden,repositoryRoots:[...document.querySelectorAll('.repository')].map(n=>n.dataset.root),customMenuPresent:!!document.getElementById('contextMenu'),
             chatTooltips:[...document.querySelectorAll('.chat,.chat .open,.chat .label')].map(n=>n.title),
             colour:document.querySelector('.label')?getComputedStyle(document.querySelector('.label')).color:null,
@@ -241,11 +241,9 @@ exports.run = async function (context, fixtureVscode) {
       assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('chatLayout'), 'columns', 'layout setting survives a full host restart');
       await companion.webview.postMessage({ type: 'fixture:size', width: 780, height: 600 });
       await until(async () => (await probe()).layout === 'columns', 'forced columns restored in a tall view after restart');
-      const expected = JSON.parse(fs.readFileSync(path.join(root, 'trial-persistence.json'), 'utf8'));
-      const persisted = JSON.parse(await companionContext.secrets.get('license.production.v1'));
-      assert.equal(persisted.installationId, expected.installationId, 'restart retains the installation identity');
-      assert.equal(persisted.trialStartedAt, expected.trialStartedAt, 'restart does not start another trial');
-      await until(async()=>{const p=await probe();return !p.licenseVisible&&p.rows>0;}, 'restart immediately restores admitted chat view');
+      const expected = fs.readFileSync(path.join(root, 'legacy-license-record.txt'), 'utf8');
+      assert.equal(await companionContext.secrets.get('license.production.v1'), expected, 'restart preserves the unused legacy record');
+      await until(async()=>{const p=await probe();return !p.licensePresent&&p.rows>0;}, 'restart restores the free chat view');
       companionProvider.activityReady=async()=>({ready:false,transient:true,message:'Temporary hook check outage'});
       await companionProvider.refresh();
       assert.equal((await probe()).welcome,false,'persisted setup completion admits chats during a restart outage');
@@ -253,10 +251,6 @@ exports.run = async function (context, fixtureVscode) {
       const restoredColours=(await probe()).rowColours;
       assert.equal(restoredColours[id(11)],'rgb(255, 0, 0)','chat-only override survives restart');
       assert.equal(restoredColours[id(12)],'rgb(102, 85, 255)','shared label colour survives restart');
-      const { createLicenseService } = require('../dist/license-service');
-      const service = createLicenseService({ directory: companionContext.globalStorageUri.fsPath, secrets: companionContext.secrets });
-      await assert.rejects(service.manager.startTrial(), 'repeated start cannot replace the protected record');
-      assert.equal((await service.manager.status()).endsAt, expected.trialStartedAt + 7*86400000);
       releaseMetadata();
       const secondary = path.join(root, 'test-secondary.code-workspace');
       const originLink = await require('../dist/chat-sidebar').externalChatLink(id(12));
@@ -264,7 +258,7 @@ exports.run = async function (context, fixtureVscode) {
       fs.writeFileSync(path.join(root, 'notification-origin-link.json'), JSON.stringify({ uri: originLink }));
       fs.copyFileSync(path.join(root, 'test.code-workspace'), secondary);
       await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(secondary), { forceNewWindow: true });
-      const windowMarker = name => path.join(root, 'license-window-' + name + '.json');
+      const windowMarker = name => path.join(root, 'free-window-' + name + '.json');
       const windowReached = name => {
         if (fs.existsSync(windowMarker('failed'))) throw new Error(fs.readFileSync(windowMarker('failed'), 'utf8'));
         return fs.existsSync(windowMarker(name));
@@ -283,24 +277,18 @@ exports.run = async function (context, fixtureVscode) {
       assert.equal(mergedNames[id(90)], 'First window edit');
       assert.equal(mergedNames[id(91)], 'Second window edit');
 
-      const originalRecord = await companionContext.secrets.get('license.production.v1');
-      const expiredRecord = { ...JSON.parse(originalRecord), trialStartedAt: Date.now()-8*86400000, observedAt: Date.now() };
-      await companionContext.secrets.store('license.production.v1', JSON.stringify(expiredRecord));
-      await until(() => windowReached('expired'), 'expiry propagates through SecretStorage to both windows');
-      await companionContext.secrets.store('license.production.v1', originalRecord);
-      await until(() => windowReached('passed'), 'access restoration propagates to the second window');
+      fs.writeFileSync(windowMarker('verify-free'), '{}');
+      await until(() => windowReached('passed'), 'second window remains free with a malformed legacy licence record');
       fs.writeFileSync(path.join(root, 'result-restart.json'), JSON.stringify({ phase:'restart', passed:true, vscode:vscode.version,
-        verified:['account menu opens from toolbar after restart with keyboard controls and escaped metadata', 'saved synthetic account survives real VS Code SecretStorage process restart and can be forgotten', 'protected record survives real VS Code process restart', 'same installation and original trial deadline', 'no second trial', 'startup chat view restored before live metadata', 'second real window shares installation and observes expiry and restoration', 'new workspace shares Default labels and browsing admission', 'two real windows merge independent organisation edits'],
+        verified:['account menu opens from toolbar after restart with keyboard controls and escaped metadata', 'saved synthetic account survives real VS Code SecretStorage process restart and can be forgotten', 'unused legacy licence record survives real VS Code process restart', 'startup chat view restored before live metadata', 'second real window remains free despite malformed legacy licence state', 'new workspace shares Default labels and browsing admission', 'two real windows merge independent organisation edits'],
         notificationClick: 'External CLI activation from a second window reached the originating window and exact chat URI.',
-        scope:'Same isolated local profile after full host exit. No uninstall/reinstall or paid provider requests.' }, null, 2));
+        scope:'Same isolated local profile after full host exit. No uninstall/reinstall or provider requests.' }, null, 2));
       return;
     }
-    await until(async()=>(await probe()).licenseVisible,'first-use license screen requires explicit trial start');
-    assert.equal((await probe()).rows,0,'no chats before trial admission');
-    await vscode.commands.executeCommand('codexNavigator.searchChats');
-    assert.equal((await probe()).licenseVisible,true,'feature command remains gated');
-    await companion.webview.postMessage({type:'fixture:click',selector:'#licenseTrial'});
-    await until(async()=>(await probe()).welcome&&!(await probe()).licenseVisible,'explicit trial start opens first-use welcome screen');
+    await until(async()=>(await probe()).welcome, 'fresh free installation opens setup directly');
+    assert.equal((await probe()).licensePresent,false,'no licence screen exists');
+    assert.equal(await companionContext.secrets.get('license.production.v1'),undefined,'free startup creates no trial record');
+    assert.equal((await vscode.commands.getCommands(true)).includes('codexNavigator.license'),false,'no licence command exists');
     await checkAccountMenu();
     await companion.webview.postMessage({type:'fixture:size',width:320,height:100});
     assert.equal((await probe()).skipPresent,false,'setup has no bypass or dismiss control');
@@ -328,11 +316,14 @@ exports.run = async function (context, fixtureVscode) {
     assert.equal((await probe()).overflow,'clip','no scroll container');
     await companion.webview.postMessage({type:'fixture:size',width:780,height:400});
     await until(async () => (await probe()).layout === 'list', 'tall list');
+    await vscode.commands.executeCommand('codexNavigator.chats.focus');
+    await until(async () => (await probe()).documentFocused, 'isolated webview is focused before keyboard checks');
     await companion.webview.postMessage({type:'fixture:focus',selector:'.chat .open'});
     const firstFocus=(await probe()).focus;
     await companion.webview.postMessage({type:'fixture:size',width:780,height:240});
     await until(async () => {const p=await probe();return p.layout==='columns'&&p.columns===3;}, 'medium height columns');
-    assert.equal((await probe()).focus,firstFocus,'resize preserves keyboard target');
+    const resizedFocus=await probe();
+    assert.equal(resizedFocus.focus,firstFocus,'resize preserves keyboard target '+JSON.stringify({documentFocused:resizedFocus.documentFocused,focusVisible:resizedFocus.focusVisible}));
     await companion.webview.postMessage({type:'fixture:size',width:780,height:100});
     await until(async () => {const p=await probe();return p.layout==='compact'&&p.columns===4;}, 'short compact grid');
     await companion.webview.postMessage({type:'fixture:size',width:700,height:185});
@@ -890,52 +881,36 @@ exports.run = async function (context, fixtureVscode) {
     const instructionConfig=vscode.workspace.getConfiguration('codexNavigator');
     const { profileFilename: routingProfileFilename }=require('../dist/routing-config');
     const routingRecord=routingProfileFilename(process.env.CODEX_HOME,vscode.workspace.workspaceFile.fsPath);
+    const savedStars=companionProvider.profiles.get('starredChats.v1');
+    const savedLabels=JSON.stringify(companionProvider.profiles.get('customLabels.v1'));
+    const savedAssignments=JSON.stringify(companionProvider.profiles.get('repositoryAssignments.v1'));
+    const goalWritesBefore=goalWrites;
+    for (const legacyRecord of [
+      JSON.stringify({version:1,trialStartedAt:Date.now()-8*86400000,observedAt:Date.now()}),
+      JSON.stringify({version:1,activation:{key:'synthetic-retired-key',validatedAt:Date.now()}}),
+      '{malformed legacy record',
+    ]) {
+      await companionContext.secrets.store(protectedKey,legacyRecord);
+      await companionProvider.refresh();
+      const state=await probe();
+      assert.equal(state.licensePresent,false);assert.ok(state.rows>0,'legacy licence state never blocks chats');
+      const chatUri=vscode.Uri.parse('openai-codex://route/local/'+id(12));
+      await vscode.commands.executeCommand('codexNavigator.toggleStar',chatUri);
+      assert.notDeepEqual(companionProvider.profiles.get('starredChats.v1'),savedStars,'host actions remain available');
+      await vscode.commands.executeCommand('codexNavigator.toggleStar',chatUri);
+      assert.equal(await companionContext.secrets.get(protectedKey),legacyRecord,'obsolete records are not migrated or erased');
+    }
+    assert.deepEqual(companionProvider.profiles.get('starredChats.v1'),savedStars);
+    assert.equal(JSON.stringify(companionProvider.profiles.get('customLabels.v1')),savedLabels);
+    assert.equal(JSON.stringify(companionProvider.profiles.get('repositoryAssignments.v1')),savedAssignments);
+    assert.equal(goalWrites,goalWritesBefore,'legacy state changes never control Codex goals');
+    fs.writeFileSync(path.join(root,'legacy-license-record.txt'),await companionContext.secrets.get(protectedKey));
     await instructionConfig.update('instructionRouting',true,vscode.ConfigurationTarget.Workspace);
     await vscode.commands.executeCommand('codexNavigator.refreshInstructionRouting');
     assert.equal(JSON.parse(fs.readFileSync(routingRecord,'utf8')).enabled,true);
-    const originalLicense=await companionContext.secrets.get(protectedKey);
-    assert.ok(originalLicense,'trial persisted in VS Code SecretStorage');
-    const trialRecord=JSON.parse(originalLicense);
-    fs.writeFileSync(path.join(root,'trial-persistence.json'),JSON.stringify({installationId:trialRecord.installationId,trialStartedAt:trialRecord.trialStartedAt}));
-    const expired=JSON.parse(originalLicense);
-    expired.trialStartedAt=Date.now()-8*86400000; expired.observedAt=Date.now();
-    fixtureGoal={...fixtureGoal,status:'active'};
-    const savedStars=JSON.stringify(companionProvider.profiles.get('starredChats.v1'));
-    const savedLabels=JSON.stringify(companionProvider.profiles.get('customLabels.v1'));
-    const savedAssignments=JSON.stringify(companionProvider.profiles.get('repositoryAssignments.v1'));
-    const inputBox=vscode.window.showInputBox, quickPick=vscode.window.showQuickPick;
-    let finishLabel, finishRepository;
-    vscode.window.showInputBox=async()=>new Promise(resolve=>{finishLabel=()=>resolve('Must not apply after expiry');});
-    vscode.window.showQuickPick=async items=>{const choices=await items;return new Promise(resolve=>{finishRepository=()=>resolve(choices[0]);});};
-    const chatUri=vscode.Uri.parse('openai-codex://route/local/'+id(12));
-    const pendingLabel=vscode.commands.executeCommand('codexNavigator.setCustomLabel',chatUri);
-    const pendingRepository=vscode.commands.executeCommand('codexNavigator.assignRepository',chatUri);
-    await until(()=>finishLabel&&finishRepository,'label and repository pickers opened before expiry');
-    const writesBeforeExpiry=goalWrites;
-    await companionContext.secrets.store(protectedKey,JSON.stringify(expired));
-    await until(async()=>{const p=await probe();return p.licenseVisible&&p.rows===0&&p.licenseText.includes('trial has ended');},'expired trial replaces the entire Navigator view');
     await instructionConfig.update('instructionRouting',false,vscode.ConfigurationTarget.Workspace);
     await vscode.commands.executeCommand('codexNavigator.refreshInstructionRouting');
-    assert.equal(JSON.parse(fs.readFileSync(routingRecord,'utf8')).enabled,false,'disabling after expiry persists without chat refresh');
-    try {
-      finishLabel();finishRepository();
-      await Promise.all([pendingLabel,pendingRepository]);
-    } finally {vscode.window.showInputBox=inputBox;vscode.window.showQuickPick=quickPick;}
-    assert.equal(JSON.stringify(companionProvider.profiles.get('customLabels.v1')),savedLabels,'pending label input cannot apply after expiry');
-    assert.equal(JSON.stringify(companionProvider.profiles.get('repositoryAssignments.v1')),savedAssignments,'pending repository choice cannot apply after expiry');
-    const readsAfterExpiry=goalReads;
-    await companion.webview.postMessage({type:'action',id:id(12),action:'star'});
-    await companion.webview.postMessage({type:'goal',id:id(12),goal:fixtureGoal});
-    await vscode.commands.executeCommand('codexNavigator.toggleStar',vscode.Uri.parse('openai-codex://route/local/'+id(12)));
-    await new Promise(resolve=>setTimeout(resolve,5200));
-    assert.equal(goalReads,readsAfterExpiry,'expired Navigator stops goal metadata polling');
-    assert.equal(goalWrites,writesBeforeExpiry,'expiry and stale controls never pause a Codex goal');
-    assert.equal(fixtureGoal.status,'active');
-    assert.equal(JSON.stringify(companionProvider.profiles.get('starredChats.v1')),savedStars,'host command and stale webview actions cannot change saved stars');
-    await companionContext.secrets.store(protectedKey,originalLicense);
-    await until(async()=>(await probe()).licenseText.includes('trial is active'),'restoring the fixture entitlement refreshes the license screen');
-    await companion.webview.postMessage({type:'fixture:click',selector:'#licenseBack'});
-    await until(async()=>!(await probe()).licenseVisible&&(await probe()).rows>0,'regaining access restores unchanged chats');
+    assert.equal(JSON.parse(fs.readFileSync(routingRecord,'utf8')).enabled,false,'routing removal remains available');
     const result = { phase: 'initial', passed: true, vscode: vscode.version,
       verified: [...setupChecks, 'profile create/copy/switch preserves independent organisation and routing', 'frame height fitting with bounded row expansion', 'mandatory initial setup despite old dismissal flags', 'hook outages preserve established chats with nonblocking diagnosis', 'shared custom-label colours and explicit chat overrides', 'Navigator rename and original-title lookup/search/reset', 'natural visible count below and above eight', 'complete rows without scroll or Show more',
         'native recency order independent of activity', 'recency outage preserves order', 'whole-panel pointer ordering hold', 'safe title text', 'coloured label text', 'automatic distinct repository colours', 'multi-repo Auto default', 'Automatic versus No colour picker', 'star control', 'search',
@@ -944,13 +919,13 @@ exports.run = async function (context, fixtureVscode) {
         'row context command dispatch', 'right-click/keyboard menu events', 'coloured stars beside repository labels',
         'no ellipsis control', 'outline stars on keyboard focus', 'more than four columns', 'in-panel colour palette and spectrum', 'hex validation and cancel', 'ready dot and acknowledgement', 'hook status watcher', 'spinner order', 'aligned goal controls and 10px spinner', 'goal pause/resume fixture', 'themed separators', 'single-line repository labels keep row heights and control space', 'pins preserve position and survive age/history filtering', 'simultaneous activity and stop/interrupt', 'compaction item completion and large tool results retain sidebar spinner with expired hook', 'newer interrupt clears cached working transcript'],
       scope: 'Real isolated VS Code; fixture URI handler and synthetic hook events. Native-menu context data and command dispatch exercised with synthetic mouse/keyboard events; picker choices supplied by fixture. Native overlay appearance is not inspected. No authenticated Codex conversation.' };
-    result.verified.push('explicit trial admission', 'protected trial record', 'expiry blocks host and webview actions', 'pending label and repository pickers cannot apply after expiry', 'expiry stops polling without pausing goals', 'saved data survives expiry');
+    result.verified.push('fresh free setup without trial records', 'expired, active and malformed legacy records cannot block chats or host actions', 'legacy records and saved organisation remain unchanged');
     result.verified.push('completion, blocking input and acknowledged async questions reach notification delivery once');
     result.verified.push('structured replies cancel pending question channels through runtime overlay; answered-before-refresh prompts stay quiet');
     result.verified.push('Clear Question Indicator context visibility and command dispatch; dismissal cancels queued channels without transcript writes; replay stays cleared and new requests still appear');
     result.verified.push('blocking questions stop goal animation; async questions overlay a stationary mark on a rotating ring; partial answers preserve remaining questions; opening a chat does not clear its question badge');
     result.verified.push('legacy notification preferences migrate and clearing overrides restores four new policy defaults');
-    result.verified.push('routing disablement persists after licence expiry independently of chat refresh');
+    result.verified.push('routing enablement and disablement work with obsolete licence state');
     result.verified.push('layout menu selects each fixed presentation live; width still adapts, cancellation preserves settings and Auto resumes height selection');
     await vscode.workspace.getConfiguration('codexNavigator').update('chatLayout', 'columns', vscode.ConfigurationTarget.Global);
     fs.writeFileSync(path.join(root, 'result-initial.json'), JSON.stringify(result, null, 2));

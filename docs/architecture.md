@@ -232,7 +232,7 @@ retain their precedence. Disabling routing is explicit and durable. The generate
 fallback is consulted only when enabled helper discovery fails.
 
 Instruction settings publish separately from chat refresh. Setup waits for that
-publication before reporting success, including disablement after licence expiry.
+publication before reporting success, including disablement.
 Readiness compares installed helper bytes and managed guidance with the current
 extension. Setup and the resolver share bounded live-window discovery and use the
 same live profiles for saved-record filtering and policy selection. Readiness
@@ -247,26 +247,19 @@ Routing is a consistency aid over native Codex discovery, not enforcement or pro
 that an agent read instructions. Explicit discussion-only focus reports are allowed;
 explicit no-write restrictions remain authoritative.
 
-Packaging and licensing
------------------------
+Packaging and free access
+-------------------------
 
-Public code owns presentation and the licensing contract. An independent private
-repository at `proprietary/` implements trial/paid policy, protected state, Polar
-validation and recovery. `license-service` is the sole composition boundary.
-The build requires compatible public and private checkouts and emits one complete
-extension. Public-only checks do not load or compile the private implementation.
+The public checkout builds the complete free extension. There is no licensing
+service, access gate, trial, activation screen, licence timer, or Polar transport
+in the free application. Existing licensing records are left untouched. Account
+SecretStorage, Codex authentication, and optional account network actions remain
+independent of Navigator access.
 
-Licence records use VS Code SecretStorage. A small SQLite database holds only a
-presence marker and coordinates transactions between windows using OS locks.
-Network requests run outside those transactions. Pending mutations persist before
-HTTP; stale replies cannot undo recovery or a later activation. The marker makes
-loss of a known protected record an error rather than a new trial.
-
-The host gates commands and metadata reads. Expiry replaces the sidebar with the
-licence view, retains saved data and closes Navigator's metadata connections. It
-does not pause or interrupt Codex tasks. Setup remains available for removal;
-enabling hooks, labels or routing requires access. See the
-[commercial access goal](commercial-access-goal.md) for remaining acceptance.
+The independent private repository at `proprietary/` is retired historical
+material. It is neither a build input nor runtime payload. Public-only checks
+must build and test the complete application without it. See the
+[free access goal](free-access-goal.md) for transition scope and verification.
 
 The VSIX includes compiled extension modules, owned media, the standalone collector
 and current docs. Patch installers, injected bridge assets and compatibility code

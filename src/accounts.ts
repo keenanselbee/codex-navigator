@@ -9,7 +9,7 @@ import { AccountUsage, readAccountUsage, resetEligibility, ResetEligibility } fr
 import { BankedReset, readBankedResets, consumeBankedReset, ResetRejectedError } from './account-resets';
 
 export interface AccountOptions {
-  home: string; binary?: string; cwd?: string; canUse: () => boolean;
+  home: string; binary?: string; cwd?: string;
   beforeReload: () => void; hasActiveWork?: () => boolean;
 }
 export interface AccountStatus { enabled: boolean; label: string; detail: string; count: number; supported: boolean }
@@ -61,7 +61,7 @@ export class Accounts implements vscode.Disposable {
     void this.refresh();
   }
   private allowed() {
-    return !this.disposed && this.options.canUse() && vscode.workspace.isTrusted && !vscode.env.remoteName
+    return !this.disposed && vscode.workspace.isTrusted && !vscode.env.remoteName
       && !(process.platform === 'win32' && vscode.workspace.getConfiguration('chatgpt').get('runCodexInWindowsSubsystemForLinux', false));
   }
   status(): AccountStatus {
@@ -72,7 +72,7 @@ export class Accounts implements vscode.Disposable {
       label: !enabled ? unsupported ? 'Unavailable' : 'Off' : !this.allowed() ? 'Unavailable' : problem ? 'Needs attention'
         : !this.capability.supported ? 'Unsupported authentication' : this.identity ? 'Remembering accounts' : 'Sign in to Codex',
       detail: !enabled ? unsupported ? this.capability.message : 'Optional. Remember Codex sign-ins securely on this device.'
-        : !this.allowed() ? 'Account switching requires Navigator access and a trusted native local workspace.'
+        : !this.allowed() ? 'Account switching requires a trusted native local workspace.'
         : problem || (!this.capability.supported ? this.capability.message : 'Choose an account to switch and reload this window.') };
   }
   snapshot(): AccountMenuState {
@@ -195,7 +195,7 @@ export class Accounts implements vscode.Disposable {
   }
   async enable() {
     if (this.busy || this.acting) throw new AccountError('Wait for the account operation to finish.');
-    if (!this.allowed()) throw new AccountError('Open a trusted native local workspace with Navigator access first.');
+    if (!this.allowed()) throw new AccountError('Open a trusted native local workspace first.');
     this.capability = await accountCapability(this.options.binary, this.options.home, this.options.cwd);
     this.checkedAt = Date.now();
     if (!this.capability.supported) { this.changed(); return; }

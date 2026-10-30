@@ -9,15 +9,13 @@ const accountPanel = createNavigatorAccounts(api, {
     }
     repositoryPageActive = false;
     el('repositoryPage').hidden = true;
-    el('licensePage').hidden = true;
     el('welcomePage').hidden = true;
     el('chatPage').hidden = true;
     return true;
   },
   onClose() {
-    el('licensePage').hidden = !licenseVisible;
-    el('welcomePage').hidden = licenseVisible || !welcome;
-    el('chatPage').hidden = licenseVisible || welcome;
+    el('welcomePage').hidden = !welcome;
+    el('chatPage').hidden = welcome;
     sizeSignature = '';
     resize();
   },
@@ -35,7 +33,6 @@ let highlightRecentlyViewedChats = true, highlightOnlyLastViewedChat = false;
 let showChatTooltips = false;
 let chatLayout = 'auto';
 let repositories = [], repositoryPageActive = false, welcome = false;
-let licenseVisible = false;
 let heldOrder = null, pointerInside = false, visibleSignature = '';
 const goals = new Map(), pendingGoals = new Set();
 const send = (type, extra = {}) => api.postMessage({ type, profileId, ...extra });
@@ -187,7 +184,7 @@ function render() {
 }
 function resize() {
   if (accountPanel.active) { accountPanel.resize(); return; }
-  if (licenseVisible || colourPanel.active || repositoryPageActive || !el('welcomePage').hidden) return;
+  if (colourPanel.active || repositoryPageActive || !el('welcomePage').hidden) return;
   if (el('viewport').clientWidth <= 0 || el('viewport').clientHeight <= 0 || document.body.clientHeight <= 0) return;
   const style = getComputedStyle(document.body), fontSize = parseFloat(style.fontSize) || 13;
   const size = [el('viewport').clientWidth, el('viewport').clientHeight, document.body.clientHeight,
@@ -206,34 +203,6 @@ function search() { el('searchBox').hidden = false; el('search').focus(); render
 function closeSearch() { el('searchBox').hidden = true; el('search').value = ''; render(); }
 window.addEventListener('message', event => {
   const message = event.data;
-  if (message.type === 'license') {
-    const state = message.license;
-    const wasVisible = licenseVisible;
-    licenseVisible = !!state.visible;
-    el('licensePage').hidden = !licenseVisible;
-    el('licenseStatus').textContent = state.message;
-    el('licenseNotice').textContent = state.notice || (!state.configured ? 'Purchases are not configured in this development build.' : '');
-    el('licenseSandbox').hidden = !state.sandbox;
-    el('licenseEnds').textContent = state.endsAt ? (state.state === 'trial' ? 'Trial ends ' : 'Saved access expires ') + new Date(state.endsAt).toLocaleString() : '';
-    el('licenseTrial').hidden = !state.canStartTrial;
-    el('licenseBuy').hidden = !state.canBuy || ['active', 'offline'].includes(state.state);
-    el('licenseActivate').hidden = !state.canActivate;
-    el('licenseValidate').hidden = !state.canDeactivate;
-    el('licenseBack').hidden = !state.allowed;
-    el('licensePortal').hidden = !state.canPortal;
-    el('licenseDeactivate').hidden = !state.canDeactivate;
-    el('licenseRecover').hidden = state.storageCheck || !['recovery', 'unavailable'].includes(state.state);
-    for (const control of document.querySelectorAll('[data-license]')) control.disabled = !!state.busy;
-    if (licenseVisible) {
-      if (colourPanel.active) colourPanel.close('licensePage');
-      repositoryPageActive = false;
-      for (const id of ['chatPage', 'welcomePage', 'repositoryPage', 'colourPage']) el(id).hidden = true;
-      el('licensePage').hidden = accountPanel.active;
-      if (!state.allowed) { rows = []; signature = ''; el('chats').replaceChildren(); goals.clear(); visibleSignature = ''; }
-    } else if (wasVisible && !accountPanel.active) { el('welcomePage').hidden = !welcome; el('chatPage').hidden = welcome; sizeSignature = ''; resize(); }
-    return;
-  }
-  if (licenseVisible) return;
   if (message.type === 'selectedChat') {
     if (typeof message.id !== 'string' || !Number.isFinite(message.at)) return;
     selectedChats.delete(message.id); selectedChats.set(message.id, message.at);
@@ -297,7 +266,6 @@ window.addEventListener('message', event => {
 });
 el('welcomeSetup').addEventListener('click', () => send('welcomeSetup'));
 el('activitySetup').addEventListener('click', () => send('welcomeSetup'));
-for (const control of document.querySelectorAll('[data-license]')) control.addEventListener('click', () => send('license', { action: control.dataset.license }));
 el('workspaceFilter').addEventListener('click', () => send('workspaceFilter'));
 el('filter').addEventListener('click', () => { mode = 'recent'; render(); });
 el('closeSearch').addEventListener('click', closeSearch);

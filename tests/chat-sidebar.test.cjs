@@ -145,7 +145,7 @@ test('Navigator renames preserve the Codex title and expose reset only for custo
   f.sidebar.dispose();
 });
 
-test('cancelled, invalid and expired rename dialogs preserve saved names', async () => {
+test('cancelled, invalid and disposed rename dialogs preserve saved names', async () => {
   const f=fixture();await f.sidebar.refresh();
   const target={webviewSection:'navigatorChat',navigatorChatId:f.id};
   for(const result of [undefined,'x'.repeat(201),'bad\nname']) {
@@ -153,9 +153,7 @@ test('cancelled, invalid and expired rename dialogs preserve saved names', async
     await f.commands.get('codexNavigator.sidebar.rename')(target);
     assert.equal(f.stored.has('chatNames.v1'),false);
   }
-  let allowed=true;
-  f.sidebar.license={allowed:()=>allowed,requireAccess:async()=>allowed};
-  f.vscode.window.showInputBox=async()=>{allowed=false;return 'Too late';};
+  f.vscode.window.showInputBox=async()=>{f.sidebar.dispose();return 'Too late';};
   await f.commands.get('codexNavigator.sidebar.rename')(target);
   assert.equal(f.stored.has('chatNames.v1'),false);
   f.sidebar.dispose();

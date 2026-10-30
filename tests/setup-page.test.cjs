@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-function fixture(canUse){
+function fixture(){
  const writes=[],messages=[],values=new Map();let receive,closed,changed;
  const choices={main:'',scopes:[],fallbackNames:[],enabled:false};
  let activity={enabled:false,installed:false,nodeAvailable:true,trusted:undefined,label:'Not installed',home:'C:/test-home',detail:''};
@@ -19,24 +19,26 @@ function fixture(canUse){
   return name.startsWith('./')?require('../dist/'+name.slice(2)):require(name);
  }});
  const context={extensionPath:path.resolve(__dirname,'..'),extensionUri:uri(path.resolve(__dirname,'..')),subscriptions:[],globalState:{get:(k,d)=>values.get(k)??d,update:async(k,v)=>values.set(k,v)}};
- return {writes,messages,choices,api,values,panel,setActivity:value=>activity=value,open:()=>exports.openSetupPage(context,canUse),send:m=>receive(m),changed:()=>changed({affectsConfiguration:()=>true})};
+ return {writes,messages,choices,api,values,panel,setActivity:value=>activity=value,open:()=>exports.openSetupPage(context),send:m=>receive(m),changed:()=>changed({affectsConfiguration:()=>true})};
 }
-test('expired access blocks enabling features but preserves hook and guidance removal',async()=>{
- const f=fixture(async()=>false);await f.open();await f.send({type:'ready'});
+test('free setup enables features and preserves hook and guidance removal',async()=>{
+ const f=fixture();await f.open();await f.send({type:'ready'});
  for(const type of ['enableAccounts','installHooks','enableAutomaticLabels','saveRouting'])await f.send({type,revision:1});
- assert.equal(f.writes.length,0,'no enabling side effects without access');
- assert.equal(f.messages.filter(m=>m.type==='error'&&m.text.includes('Start your trial')).length,4);
+ assert.ok(f.writes.some(m=>m[0]==='codexNavigator.enableAccounts'));
+ assert.ok(f.writes.some(m=>m[0]==='hooks'&&m.at(-1)===true));
+ assert.ok(f.writes.some(m=>m[0]==='labels'&&m.at(-1)===true));
+ assert.equal(f.messages.some(m=>m.type==='error'&&/trial|licen[cs]e/.test(m.text)),false);
  await f.send({type:'disableHooks'});await f.send({type:'disableAutomaticLabels'});
  const revision=f.messages.filter(m=>m.type==='state').at(-1).revision;
  await f.send({type:'disableRouting',revision});
  assert.ok(f.writes.some(m=>m[0]==='hooks'&&m.at(-1)===false));
  assert.ok(f.writes.some(m=>m[0]==='labels'&&m.at(-1)===false));
  assert.ok(f.writes.some(m=>m[0]==='instructionRouting'&&m[1]===false));
- assert.ok(f.writes.findIndex(m=>m[0]==='codexNavigator.refreshInstructionRouting')>f.writes.findIndex(m=>m[0]==='instructionRouting'),'persist disabled routing before reporting success, even without access');
+ assert.ok(f.writes.findLastIndex(m=>m[0]==='codexNavigator.refreshInstructionRouting')>f.writes.findLastIndex(m=>m[0]==='instructionRouting'),'persist disabled routing before reporting success');
 });
 
 test('a failed routing publication reports an error instead of claiming removal succeeded',async()=>{
- const f=fixture(async()=>false);await f.open();await f.send({type:'ready'});
+ const f=fixture();await f.open();await f.send({type:'ready'});
  const execute=f.api.commands.executeCommand;
  f.api.commands.executeCommand=async(...args)=>{if(args[0]==='codexNavigator.refreshInstructionRouting')throw Error('Routing write failed');return execute(...args);};
  await f.send({type:'disableRouting',revision:1});
@@ -86,8 +88,8 @@ test('renderer updates activity without overwriting unsaved routing fields',()=>
  assert.equal(node('main').value,'Unsaved');
 });
 
-test('Node download opens only the official URL without requiring a licence or changing setup',async()=>{
- const f=fixture(async()=>false),opened=[];f.api.Uri.parse=value=>value;
+test('Node download opens only the official URL without changing setup',async()=>{
+ const f=fixture(),opened=[];f.api.Uri.parse=value=>value;
  f.api.env.openExternal=async url=>{opened.push(url);return true;};
  await f.open();await f.send({type:'downloadNode',url:'https://example.invalid'});
  assert.deepEqual(opened,['https://nodejs.org/en/download']);assert.equal(f.writes.length,0);

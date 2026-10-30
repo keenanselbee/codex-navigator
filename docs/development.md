@@ -9,17 +9,17 @@ For packaging and delivery, follow [Release preparation](marketplace-release.md)
 Build and checks
 ----------------
 
-`npm test` compiles and runs the public unit tests. `npm run test:public-only`
-exports an explicit public source snapshot without `proprietary/`, runs its
-tests and verifies that a full build fails without the private checkout.
+`npm test` compiles and runs the unit tests. `npm run test:public-only`
+exports an explicit public source snapshot without `proprietary/`, then builds
+and tests the complete free extension. `npm run build` requires only the public
+checkout and the pinned development dependencies.
 
-The independent `codex-navigator-private` repository belongs at `proprietary/`.
-It is ignored by the public parent and has separate Git operations. `npm run
-build` compiles one extension from both checkouts; `npm run test:commercial`
-tests the private licensing service. Missing private source never enables a
-fallback application. Credentials belong in neither repository.
+The independent `codex-navigator-private` repository at `proprietary/` is retired
+historical material, ignored by the public parent. Preserve its source, history,
+and separate Git boundary; do not stage it in the parent. It is not a build or
+packaging dependency. Credentials belong in neither repository.
 
-`npm run test:integration` builds both checkouts and uses an isolated
+`npm run test:integration` builds the public extension and uses an isolated
 VS Code profile, real Git repositories and fixture chat URIs. Hook events are
 synthetic within that fixture; no authenticated chat or user installation is
 modified. Current native metadata API checks are read-only. Runtime compatibility
@@ -30,19 +30,21 @@ location, set `VSCODE_EXECUTABLE` to the absolute Electron executable, not the
 `code` shell script. Installed-package tests also accept `VSCODE_CLI` for that
 installation's `resources/app/out/cli.js`. Test profiles remain under
 `.codex-temp`; the normal installation is not changed. A desktop session is
-required. Run `tools/render-icon.ps1` to copy the approved
+required. On Windows, set `REPO_COMPANION_VISIBLE_TEST_HOST=1` for the
+isolated integration host when exercising keyboard focus; the fixture verifies
+document focus before its focus-ring assertion. Hidden launch remains the default.
+Run `tools/render-icon.ps1` to copy the approved
 `images/icon-small.png` artwork into `media/icon.png`. The checked-in PNG is
 used by builds and packaging on every OS.
 
 `package.json` owns the release version; root lockfile metadata must match.
-`npm run package` requires clean, committed public and private checkouts and
-complete production licensing configuration. It builds both, inspects every VSIX
-entry against the expected runtime files and hashes, and rejects changed inputs.
-It emits an immutable VSIX and adjacent JSON receipt containing both Git revisions,
-the archive SHA-256 and every payload hash. It refuses to overwrite a reserved
-version. Private TypeScript, tests and source maps are excluded; compiled commercial
-modules are required runtime payload. Synthetic archive checks run with the public
-tests; a passing fixture is not an approved production release.
+`npm run package` requires clean, committed public release inputs. It builds
+the public extension, inspects every VSIX entry against the expected runtime files
+and hashes, and rejects changed inputs. It emits an immutable VSIX and adjacent
+JSON receipt containing the public Git revision, archive SHA-256, and every
+payload hash. It refuses to overwrite a reserved version. Private source, retired
+commercial modules, tests, and source maps are excluded. Synthetic archive checks
+run with the unit tests; a passing fixture is not an approved production release.
 `npm run test:package` additionally exercises the real VSIX packager in a disposable
 0.0.0 fixture, including private-source and source-map exclusion sentinels. It
 does not install or reserve a release version.

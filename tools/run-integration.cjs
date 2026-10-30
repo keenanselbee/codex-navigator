@@ -44,7 +44,7 @@ async function main() {
     'codexNavigator.notificationSounds': false, 'codexNavigator.notificationsOnlyWhenUnfocused': false,
   }, null, 2));
   console.log(`Isolated integration profile: ${testRoot}`);
-  for (const phase of [...(process.platform === 'win32' ? [] : ['storage']), 'initial', 'restart']) {
+  for (const phase of ['initial', 'restart']) {
     // --extensionTestsPath deliberately forces in-memory VS Code storage. A normal
     // isolated development host is required to test real restart persistence.
     const child = spawn(executable, [workspace,
@@ -55,7 +55,7 @@ async function main() {
       '--disable-extensions', '--disable-telemetry', '--disable-updates',
       '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--new-window',
     ], {
-      windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: process.env.REPO_COMPANION_VISIBLE_TEST_HOST !== '1', stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env, CODEX_HOME: codexHome, REPO_COMPANION_ISOLATED_HOST: '1',
         REPO_COMPANION_TEST_SUITE: 'sidebar', REPO_COMPANION_TEST_ROOT: testRoot, REPO_COMPANION_TEST_PHASE: phase },
     });

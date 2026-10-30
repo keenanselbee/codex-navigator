@@ -13,7 +13,7 @@ async function createTestPackage(prepareFixture) {
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, relative), destination);
   }
-  // Private integration may substitute fixed sandbox composition in this copy.
+  // Acceptance fixtures may adjust their disposable runtime copy.
   // This hook is test tooling only; production packaging never calls it.
   if (prepareFixture) await prepareFixture(fixture);
   const fixtureChanges = [];
@@ -30,6 +30,9 @@ async function createTestPackage(prepareFixture) {
   expected.set('extension/package.json', hash(fs.readFileSync(manifestFile)));
   fs.mkdirSync(path.join(fixture, 'proprietary', 'src'), { recursive: true });
   fs.writeFileSync(path.join(fixture, 'proprietary', 'src', 'leak.ts'), '// synthetic private source exclusion sentinel');
+  fs.mkdirSync(path.join(fixture, 'dist', 'commercial'), { recursive: true });
+  fs.writeFileSync(path.join(fixture, 'dist', 'commercial', 'service.js'), '// obsolete commercial runtime exclusion sentinel');
+  fs.writeFileSync(path.join(fixture, 'dist', 'license-service.js'), '// obsolete licensing exclusion sentinel');
   fs.writeFileSync(path.join(fixture, 'dist', 'commercial', 'service.js.map'), '{"synthetic":"source map exclusion sentinel"}');
   const archive = path.join(fixture, 'disposable-test.vsix');
   execFileSync(process.execPath, [require.resolve('@vscode/vsce/vsce'), 'package', '--no-dependencies',

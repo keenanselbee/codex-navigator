@@ -3,8 +3,9 @@ Privacy
 
 Codex Navigator processes chats locally without telemetry, advertising or a
 Navigator account. It does not send chats, repository contents or instruction
-files to a Navigator service. Paid licensing uses Polar's customer endpoints;
-payment and customer-portal activity are subject to Polar's privacy practices.
+files to a Navigator service. Navigator is free and makes no trial, activation,
+or licence-validation requests. Optional Codex account actions can contact OpenAI
+as described below.
 
 The sidebar reads local Codex chat IDs, titles and recency metadata. Ordered IDs
 are cached in extension storage. Goal objectives, status and usage are read for
@@ -86,32 +87,16 @@ erase these files, backups, saved settings or diagnostics automatically. Do not
 remove another tool's instruction section or hooks. See [advanced help](docs/advanced.md).
 
 
-Licensing data
---------------
+Earlier licensing data
+----------------------
 
-A trial starts only when you choose Try for free. No card, account or network
-request is required to start it. VS Code SecretStorage holds the trial start,
-last observed time, random installation ID and, when activated, the licence key,
-activation ID and validation times. A small local SQLite database coordinates
-workspace windows and records that licensing state exists; it contains no licence
-key. On macOS/Linux it also stores a hash of a random test value and the local
-editor process ID to verify that SecretStorage survives exiting the editor. The
-random test value is stored in SecretStorage, separately from licence records.
-No trial or activation begins during this check. Licensing is separate from
-ordinary Navigator settings and data resets.
-
-Activation and validation send the licence key, product organization and relevant
-activation or random installation identifiers to Polar over HTTPS. They send no
-chat text, repository paths, Codex credentials or hardware fingerprint. Paid access
-checks daily while Navigator is running. Outages preserve the existing offline
-deadline, up to 30 days after successful validation; they do not extend it.
-Sandbox and production licensing use separate state.
-
-Navigator does not receive card details. Buy and Customer Portal open the
-configured Polar pages in your browser. Deactivate the installation before
-transferring it or uninstalling. Uninstallation and settings resets are not
-licence deactivation or erasure requests. If a device is unavailable, remove its
-activation in the customer portal before using licence recovery.
+Earlier paid releases stored trial and licence records locally and contacted
+Polar for activation and validation. The free release does not read, migrate,
+refresh, or delete those records and makes no Polar requests. Existing local
+records may remain in VS Code storage after upgrading or uninstalling; settings
+resets and uninstallation are not secure-storage erasure requests. Earlier
+transactions remain subject to the provider's privacy practices. Saved Codex
+accounts continue to use SecretStorage independently, as described below.
 
 
 Account data
@@ -123,7 +108,7 @@ Code SecretStorage, including a temporary recovery copy during a pending switch.
 Passwords are not collected. A home-scoped SQLite catalog stores user/workspace
 identifiers, display email/name, known plan, consent, exclusions, generations and pending
 switch fingerprints; it contains no tokens. These records are separate from
-chat profiles and licensing.
+chat profiles and earlier licensing records.
 
 The plan can also come from the remembered sign-in's identity metadata. It is
 retained independently of quota availability and is a last known label, not

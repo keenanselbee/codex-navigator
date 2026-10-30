@@ -44,7 +44,7 @@ Features
 Get started
 -----------
 
-1. Install Navigator and open its view. Choose **Try for free** or **Activate Licence**. On macOS/Linux, follow the storage check first: fully quit and reopen VS Code when prompted.
+1. Install Navigator and open its view. All Navigator features are free, with no trial, purchase, or activation.
 2. Choose **Set Up Codex Navigator**, then **Install Hooks**.
 3. Choose **Open Hook Review**, type `/hooks` in the Codex terminal, and review and trust all Navigator hooks.
 4. In setup, enable **Account Switching** to save sign-ins, **Automatic Labels** to follow your projects, and **Project Instructions** to help Codex find repository rules, as needed. Start a new Codex chat after enabling labels or instructions.
@@ -72,14 +72,12 @@ Right-click a chat for naming and label options. Matching custom labels share a 
 
 ---
 
-Trial and licence
------------------
+Free access
+-----------
 
-Try Codex Navigator free for **7 days**, then pay **$5 CAD once**. No card is required for the trial.
-
-One active installation, transferable between devices. Includes all future updates.
-
-Open **License** from Navigator's menu to activate or transfer your licence. Paid access checks daily and allows up to 30 days offline after successful validation. If access expires, Navigator preserves your data. Codex chats and tasks continue independently.
+Codex Navigator is free to use, including all features and future updates. No trial,
+licence key, activation, or paid access checks are required. Codex accounts and
+subscriptions remain subject to OpenAI's own terms.
 
 ---
 
@@ -96,6 +94,6 @@ Activity and goal controls depend on the Codex runtime. A ready indicator means 
 
 ---
 
-Selected source code and component tests are available for inspection. Commercial licensing components remain private. Source reuse, modification and redistribution require written permission. [Licence terms](https://github.com/keenanselbee/codex-navigator/blob/main/LICENSE.md).
+Source code and component tests are available for inspection. Builds no longer require a private checkout. This is source-available software, not open source. Source reuse, modification, and redistribution require written permission. [Licence terms](https://github.com/keenanselbee/codex-navigator/blob/main/LICENSE.md).
 
 Made by Keenan Selbee.

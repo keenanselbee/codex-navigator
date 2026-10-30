@@ -166,11 +166,6 @@
         "category": "Codex Navigator"
       },
       {
-        "command": "codexNavigator.license",
-        "title": "License",
-        "category": "Codex Navigator"
-      },
-      {
         "command": "codexNavigator.sidebar.hide",
         "title": "Hide Chat",
         "category": "Codex Navigator"
@@ -400,10 +395,6 @@
         }
       ],
       "codexNavigator.navigatorMenu": [
-        {
-          "command": "codexNavigator.license",
-          "group": "1_navigator@7"
-        },
         {
           "command": "codexNavigator.filterChats",
           "group": "1_navigator@1"
@@ -745,7 +736,6 @@
     "build": "node tools/build.cjs",
     "test": "npm run compile && node --test tests/*.test.cjs",
     "test:public-only": "node tools/test-public-only.cjs",
-    "test:commercial": "npm run build && node --test proprietary/tests/*.test.cjs",
     "test:integration": "npm run build && node tools/run-integration.cjs",
     "test:package": "npm run build && node tools/test-package.cjs",
     "test:installed": "npm run build && node tools/test-installed.cjs",
@@ -777,5 +767,6 @@
     "agents",
     "instructions"
   ],
-  "icon": "media/icon.png"
+  "icon": "media/icon.png",
+  "pricing": "Free"
 }

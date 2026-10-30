@@ -18,7 +18,7 @@ async function fixture(t, overrides = {}, options = {}) {
   const root = fs.mkdtempSync(path.join(scratch, 'navigator-controller-'));
   const home = path.join(root, 'home'); fs.mkdirSync(home);
   const values = new Map(), globals = new Map(), commands = [], messages = [], calls = { read: 0, preflight: 0, login: 0, usage: 0 };
-  let answer = 'Switch Account and Reload', allowed = true, active = options.activeWork, reloadFails = options.reloadFails;
+  let answer = 'Switch Account and Reload', active = options.activeWork, reloadFails = options.reloadFails;
   const secrets = { async get(k) { return values.get(k); }, async store(k,v) { values.set(k,v); }, async delete(k) { values.delete(k); } };
   const vscode = { workspace: { isTrusted: true, getConfiguration: () => ({ get: () => options.wsl || false }) },
     env: { openExternal: async () => true, clipboard: { async writeText() {} } },
@@ -45,7 +45,7 @@ async function fixture(t, overrides = {}, options = {}) {
     globalState: { get: (key, fallback) => globals.has(key) ? globals.get(key) : fallback,
       async update(key, value) { globals.set(key, value); } } };
   const controller = new exports.Accounts(context,
-    { home, binary: 'synthetic', canUse: () => allowed, beforeReload() {}, hasActiveWork: () => active });
+    { home, binary: 'synthetic', beforeReload() {}, hasActiveWork: () => active });
   await controller.refresh();
   t.after(async () => {
     if (!controller.disposed) await controller.dispose();
@@ -54,7 +54,7 @@ async function fixture(t, overrides = {}, options = {}) {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
   });
   return { controller, Accounts: exports.Accounts, context, home, commands, calls, values, globals, secrets, messages, vscode,
-    answer(value) { answer = value; }, access(value) { allowed = value; }, active(value) { active = value; }, reloadFailure(value) { reloadFails = value; } };
+    answer(value) { answer = value; }, trust(value) { vscode.workspace.isTrusted = value; }, active(value) { active = value; }, reloadFailure(value) { reloadFails = value; } };
 }
 
 function action(account, name = 'switch') { return { action: name, id: account.id, generation: account.generation }; }
@@ -195,7 +195,7 @@ test('uncertain redemption survives restart and retries only the original credit
   await f.controller.act({ ...action(account, 'useReset'), token });
   assert.equal(f.controller.store.resetAttempt(account.id).creditId, 'original');
   await f.controller.dispose();
-  const restarted = new f.Accounts(f.context, { home: f.home, binary: 'synthetic', canUse: () => true, beforeReload() {} });
+  const restarted = new f.Accounts(f.context, { home: f.home, binary: 'synthetic', beforeReload() {} });
   try {
     await restarted.refresh();
     await restarted.act(action(account, 'previewReset'));
@@ -295,7 +295,7 @@ test('only Windows applies the WSL preference and other account access guards re
     assert.equal(f.controller.allowed(), !(platform === 'win32' && wsl), platform + ' WSL=' + wsl);
     f.vscode.workspace.isTrusted = false; assert.equal(f.controller.allowed(), false);
     f.vscode.workspace.isTrusted = true; f.vscode.env.remoteName = 'ssh-remote'; assert.equal(f.controller.allowed(), false);
-    f.vscode.env.remoteName = undefined; f.access(false); assert.equal(f.controller.allowed(), false);
+    f.vscode.env.remoteName = undefined; f.trust(false); assert.equal(f.controller.allowed(), false);
   }
 });
 
@@ -457,7 +457,7 @@ test('switch publishes selected credentials and restart reconciles without confi
   await f.controller.refreshing;
   await new Promise(resolve => setTimeout(resolve, 50));
   const restarted = new f.Accounts(f.context, {
-    home: f.home, binary: 'synthetic', canUse: () => true, beforeReload() {},
+    home: f.home, binary: 'synthetic', beforeReload() {},
   });
   try {
     await restarted.refresh();
@@ -489,7 +489,7 @@ test('shared-home warning is shown once but known active work is warned each tim
   assert.equal(reloads(f), 3);
 });
 
-test('cancelled warning and lost access preserve the live sign-in', async t => {
+test('cancelled warning and lost workspace trust preserve the live sign-in', async t => {
   const f = await fixture(t);
   fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
   await f.controller.enable();
@@ -498,7 +498,7 @@ test('cancelled warning and lost access preserve the live sign-in', async t => {
   await f.controller.act(action(target));
   assert.equal(await runtime.readAccountFile(f.home), auth('first'));
   assert.equal(reloads(f), 0);
-  f.access(false);
+  f.trust(false);
   await f.controller.act(action(target));
   assert.match(f.controller.snapshot().problem, /Enable account switching/);
   assert.equal(f.controller.store.state().pending, undefined);
@@ -749,7 +749,7 @@ for (const scenario of ['missing', 'mismatched']) {
     if (scenario === 'missing') fs.unlinkSync(path.join(f.home, 'auth.json'));
     else fs.writeFileSync(path.join(f.home, 'auth.json'), auth('external'));
     const restarted = new f.Accounts(f.context, {
-      home: f.home, binary: 'synthetic', canUse: () => true, beforeReload() {},
+      home: f.home, binary: 'synthetic', beforeReload() {},
     });
     try {
       await restarted.refresh();

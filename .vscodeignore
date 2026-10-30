@@ -27,8 +27,7 @@ dist/legacy-restore.js
 !LICENSE.md
 !PRIVACY.md
 !CHANGELOG.md
-!dist/*.js
-!dist/commercial/*.js
+!dist/!(license*).js
 !media/*.js
 !media/*.css
 !media/*.html
@@ -37,3 +36,7 @@ dist/legacy-restore.js
 !docs/advanced.md
 !docs/notification-sound-license.txt
 !tools/chat-activity.cjs
+
+# Obsolete paid runtime must never ship in the free extension.
+dist/commercial/**
+dist/license*.js

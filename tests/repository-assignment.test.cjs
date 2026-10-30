@@ -28,7 +28,7 @@ function fixture(label) {
     git: { repositories: [a, b].map(rootUri => ({ rootUri })) },
     syncMetadata: async () => {}, conversationKey: () => 'chat', chat: () => ({ key: 'chat' }),
     repositoryNames: () => ({}), repositoryLabel: root => root, sameRoot: (a,b) => a===b,
-    license: { allowed: () => true }, disposed: false, customLabels, customRouting, assignments, modes,
+    disposed: false, customLabels, customRouting, assignments, modes,
     profiles: { update: async () => {} }, saveManualChoice: async (_key, repository) => { modes.chat = repository ? 'auto' : 'pinned'; },
     knownKeys: new Set(), modeKey: 'repositoryModes.v1', assignmentKey: 'repositoryAssignments.v1', refresh() {}, queue: Promise.resolve(),
     customLabelError: () => undefined, labelColourKey: s => s.toLowerCase(), colourFor: () => ({ colour: '#123456' }), labelColours: {},

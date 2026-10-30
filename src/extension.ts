@@ -12,7 +12,6 @@ import { migrateHighlightSettings } from './highlight-settings';
 import { assignAutomaticColours, resolvedRepositoryColours } from './automatic-colours';
 import { ChatGoals } from './chat-goals';
 import { ChatSidebar, externalChatLink } from './chat-sidebar';
-import { LicenseAccess } from './license-access';
 import { ActivityDiagnostics, TranscriptActivity, combineActivity } from './activity-events';
 import { RuntimeActivity } from './activity-runtime';
 import { readChatActivity } from './chat-activity';
@@ -46,9 +45,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const gitExtension = vscode.extensions.getExtension<{ getAPI(version: number): GitApi }>('vscode.git');
   const git = (await gitExtension?.activate())?.getAPI(1);
   if (!git) { return; }
-  const license = new LicenseAccess(context);
-  context.subscriptions.push(license);
-  await license.check();
   const output = vscode.window.createOutputChannel('Codex Navigator');
   try { await migrateNotificationSettings(vscode.workspace.getConfiguration('codexNavigator')); }
   catch { output.appendLine('Notification settings could not be migrated; existing preferences remain in use.'); }
@@ -75,13 +71,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const modes = readModes(profiles.get(modeKey));
   // Remove old guesses before publishing labels or routing, preserving manual choices.
   const detectOnStartup = vscode.workspace.getConfiguration('codexNavigator').get('detectChatFocus', false);
-  for (const [key, assignment] of license.allowed() ? Object.entries(assignments) : []) {
+  for (const [key, assignment] of Object.entries(assignments)) {
     if (effectiveMode(modes[key], assignment) === 'auto' && !manualTimes[key] && !customLabels[key]
       && (assignment.source === 'directory' || assignment.source === 'discussion' && !detectOnStartup)) {
       delete assignments[key];
     }
   }
-  if (license.allowed()) await profiles.update(assignmentKey, assignments);
+  await profiles.update(assignmentKey, assignments);
   const routing = new RoutingPublisher(home);
   const customRouting: Record<string, string> = Object.create(null);
   const savedRouting = context.workspaceState.get<Record<string, unknown>>('customRouting.v1', {});
@@ -99,7 +95,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     message => output.appendLine(JSON.stringify({ time: new Date().toISOString(), event: 'chat-goals', message })));
   context.subscriptions.push(runtimeActivity, chatGoals);
   const accounts = new Accounts(context, { home, binary: !vscode.env.remoteName ? codexBinary(codexPath) : undefined,
-    cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, canUse: () => license.allowed(),
+    cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     beforeReload: () => { runtimeActivity.stop(); chatGoals.stop(); }, hasActiveWork: () => sidebar.hasActiveWork });
   context.subscriptions.push(accounts);
   const accountAction = async (action: () => Promise<unknown>) => {
@@ -176,14 +172,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   async function readSidebarChats(startup = false) {
     const sampledAt = Date.now();
     hydrateProfile();
-    if (!license.allowed() || disposed) return [];
+    if (disposed) return [];
     let index: Awaited<ReturnType<typeof readRecentConversations>> = [];
     try { index = await readRecentConversations(home); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { if (!startup) throw error; report(error); } }
     const previous = JSON.stringify(recency.snapshot);
-    if (!license.allowed() || disposed) return [];
+    if (disposed) return [];
     const nativeRecent = startup ? undefined : await chatGoals.readRecency();
-    if (!license.allowed() || disposed) return [];
+    if (disposed) return [];
     const recent = recency.update(nativeRecent, index);
     if (JSON.stringify(recency.snapshot) !== previous) await profiles.updateShared('chatRecencyOrder.v1', recency.snapshot);
     // Keep explicitly pinned chats even when they fall out of bounded native history.
@@ -212,7 +208,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const items = [];
     // Sequential metadata lookups share the bounded session index. Unchanged tails are cached.
     for (const item of recent) {
-      if (!license.allowed() || disposed) return [];
+      if (disposed) return [];
       const key = 'local/' + item.id, display = displayFor(key, folders, true), colour = colourFor(key, chatColours[key], colours, folders);
       let activity;
       if (activityEnabled) {
@@ -247,7 +243,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }, () => git!.repositories.filter(repo => repo.rootUri.scheme === 'file').map(repo => ({
       root: repo.rootUri.fsPath, label: repositoryLabel(repo.rootUri.fsPath, repositoryNames()),
       colour: repositoryColours()[repositoryColourKey(repo.rootUri.fsPath)],
-    })), async () => hookReadiness(await hookSetupStatus(context, home, true)), () => readSidebarChats(true), license, profiles);
+    })), async () => hookReadiness(await hookSetupStatus(context, home, true)), () => readSidebarChats(true), profiles);
   sidebar.accounts = accounts;
   let notifications: ChatNotifications | undefined;
   const notificationReport = (message: string) => output.appendLine('Notifications: ' + message);
@@ -269,7 +265,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let monitoringEpoch = 0;
   sidebar.onMonitoringStopped = () => { monitoringEpoch++; notifications?.reset(); };
   sidebar.onActivities = rows => {
-    if (!notifications || !license.allowed()) return;
+    if (!notifications) return;
     const settings = vscode.workspace.getConfiguration('codexNavigator');
     try {
       const candidates = rows.filter(row => row.alertActivity);
@@ -284,7 +280,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           notifications!.recordAnswers(alert.chatId, questionState?.replies);
         }
         await notificationDelivery.deliver({ ...alert, volume: vscode.workspace.getConfiguration('codexNavigator').get<number>('notificationVolume', 50),
-          canDeliver: channel => epoch === monitoringEpoch && sidebar.visible && license.allowed() && alert[channel]
+          canDeliver: channel => epoch === monitoringEpoch && sidebar.visible && alert[channel]
             && (!alert.questionId || unansweredQuestions(questionState).some(question => question.id === alert.questionId))
             && notifications!.canDeliver(alert)
             && notificationChannels(notificationSettings(vscode.workspace.getConfiguration('codexNavigator')), alert.kind, notifications!.anyFocused())[channel] });
@@ -311,14 +307,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
   let routingBaseline = Object.fromEntries([...knownKeys].map(key => [key, scopeRoots(key)]));
   context.subscriptions.push(sidebar, vscode.window.registerWebviewViewProvider('codexNavigator.chats', sidebar));
-  context.subscriptions.push(license.onDidChange(() => {
-    if (!license.allowed()) {
-      generation++; clearTimeout(discussionTimer); discussionTimer = undefined; clearTimeout(scopeTimer);
-      pendingKeys.clear(); chatGoals.stop(); runtimeActivity.stop(); status.hide();
-      void routing.publish().catch(error => report(error));
-    } else refresh(true);
-    void sidebar.refresh();
-  }));
 
   async function saveManualChoice(key: string, repository = false) {
     // Block in-flight automatic reads before awaiting metadata.
@@ -336,7 +324,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
 
   async function updateAutoScope(key: string): Promise<boolean> {
-    if (!license.allowed()) return false;
     const epoch = profileEpoch;
     const manualTime = manualTimes[key];
     if ((customLabels[key] && !manualTime) || !key.startsWith('local/') || effectiveMode(modes[key], assignments[key]) !== 'auto') { return false; }
@@ -349,7 +336,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const filename = await sessions.fileFor(id);
       if (filename) {
         const detected = await discussionReader.read(filename, id, projectNames(git!.repositories.map(repo => repo.rootUri.fsPath), folders));
-        if (!license.allowed() || epoch !== profileEpoch) return false;
+        if (epoch !== profileEpoch) return false;
         if (detected && detected.reportedAt > (discussionScopes[id]?.reportedAt ?? 0)) {
           discussionScopes[id] = detected;
           await profiles.update('discussionScopes.v1', discussionScopes);
@@ -378,7 +365,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       next = scopeAssignment(roots, chosen.source, folders);
     }
     // A manual correction made while metadata was being read always wins.
-    if (!license.allowed() || epoch !== profileEpoch || manualTimes[key] !== manualTime || (customLabels[key] && !manualTime) || effectiveMode(modes[key], assignments[key]) !== 'auto' || disposed) { return false; }
+    if (epoch !== profileEpoch || manualTimes[key] !== manualTime || (customLabels[key] && !manualTime) || effectiveMode(modes[key], assignments[key]) !== 'auto' || disposed) { return false; }
     if (chosen.source === 'agent' && !vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels', false)) return false;
     const replacedCustom = Boolean(customLabels[key]);
     if (manualTime) {
@@ -393,7 +380,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
 
   function scheduleScopeRefresh(key?: string) {
-    if (disposed || !license.allowed()) { return; }
+    if (disposed) { return; }
     if (key) { knownKeys.add(key); pendingKeys.add(key); }
     else { for (const item of knownKeys) { pendingKeys.add(item); } }
     clearTimeout(scopeTimer);
@@ -441,14 +428,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       id = picked.id;
     }
     if (!threadIdPattern.test(id)) { throw new Error('The saved conversation ID is invalid.'); }
-    if (!license.allowed() || disposed) return undefined;
+    if (disposed) return undefined;
     const uri = vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: `/local/${id}` });
     await vscode.commands.executeCommand('vscode.openWith', uri, conversationViewType, { preview: false });
     return uri;
   }
 
   async function syncMetadata() {
-    if (!license.allowed()) { await routing.publish(); return; }
     if (!profiles.get('customLabelColourMigration.v1', false)) {
       const inherited = Object.fromEntries(Object.keys(customLabels).map(key => [key, colourFor(key, '').colour]));
       const migrated = migrateLabelColours(customLabels, chatColours, labelColours, inherited);
@@ -486,7 +472,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const enabled = config.get('instructionRouting', false);
     const workspace = vscode.workspace.workspaceFile?.scheme === 'file' ? vscode.workspace.workspaceFile.fsPath
       : vscode.workspace.workspaceFolders?.find(folder => folder.uri.scheme === 'file')?.uri.fsPath;
-    if (!workspace || vscode.env.remoteName || !vscode.workspace.isTrusted || enabled && !license.allowed()) {
+    if (!workspace || vscode.env.remoteName || !vscode.workspace.isTrusted) {
       await routing.publish(); return;
     }
     const scopes = config.get<string[]>('instructionScope', []), main = config.get('mainInstructionsFile', '');
@@ -542,13 +528,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
 
   function refresh(force = false) {
-    if (disposed || !license.allowed()) { return; }
+    if (disposed) { return; }
     const activeTab = vscode.window.tabGroups.activeTabGroup.activeTab;
     const changed = previousActive !== activeTab;
     previousActive = activeTab;
     if (changed || force) { generation++; }
     queue = queue.then(async () => {
-      if (disposed || !license.allowed()) { return; }
+      if (disposed) { return; }
       await syncMetadata();
       const active = chat();
       if (active) {
@@ -585,7 +571,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         ...picks,
       ], { title: 'Choose repository for this chat', matchOnDescription: true });
     if (repositoryUri && !picked) { throw new Error('The requested repository is not an open local Git repository.'); }
-    if (!picked || !license.allowed() || disposed) { return; }
+    if (!picked || disposed) { return; }
     if (customLabels[current.key] && picked.assignment) customRouting[current.key] = vscode.Uri.parse(picked.assignment.root).fsPath;
     else delete customRouting[current.key];
     await profiles.update('customRouting.v1', customRouting);
@@ -608,7 +594,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       value: customLabels[key] ?? assignments[key]?.label ?? '',
       placeHolder: 'For example: Elden Ring modding', validateInput: customLabelError,
     });
-    if (value === undefined || !license.allowed() || disposed) { return; }
+    if (value === undefined || disposed) { return; }
     if (typeof value !== 'string') { throw new Error('Enter a text label.'); }
     const error = customLabelError(value);
     if (error) { throw new Error(error); }
@@ -643,7 +629,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { label: `Label: ${label}`, description: 'All chats with this custom label in this profile', shared: true },
       { label: 'Only this chat', description: 'Override the shared label colour', shared: false },
     ], { title: 'Change colour for' }) : { shared: false };
-    if (!target || disposed || !license.allowed() || customLabels[key] !== label) return;
+    if (!target || disposed || customLabels[key] !== label) return;
     let title;
     try { title = (await readRecentConversations(home)).find(item => item.id === key.slice(6))?.title; }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') report(error); }
@@ -653,7 +639,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       target.shared ? labelColours[labelKey] : chatColours[key], inherited,
       target.shared ? 'Clear label colour' : inherited ? label ? 'Use label colour' : 'Automatic (from repositories)' : 'Clear',
       sidebar, { repositories: [...Object.values(repositoryColours()), ...Object.values(labelColours)] });
-    if (colour === undefined || disposed || !license.allowed() || customLabels[key] !== label) { return; }
+    if (colour === undefined || disposed || customLabels[key] !== label) { return; }
     if (target.shared) {
       if (colour === null) delete labelColours[labelKey];
       else {
@@ -682,7 +668,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       ? repositories.find(repo => sameRoot(repo.root, repositoryUri.fsPath))
       : await vscode.window.showQuickPick(repositories, { title: 'Choose repository colour', matchOnDescription: true });
     if (repositoryUri && !picked) throw new Error('Choose a repository currently open in this workspace.');
-    if (!picked || !license.allowed() || disposed) { return; }
+    if (!picked || disposed) { return; }
     const config = vscode.workspace.getConfiguration('codexNavigator');
     const key = repositoryColourKey(picked.root);
     const colours = readColours(config.get('repositoryColours'), 'repository');
@@ -691,7 +677,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const colour = await chooseColour(context, `Repository: ${picked.label}`, colours[key] === 'none' ? undefined : colours[key],
       resolvedRepositoryColours(previewAutomatic, {}, colourBackground)[key], 'Automatic', sidebar,
       { allowNone: true, initialNone: colours[key] === 'none', repositories: Object.values(repositoryColours()) });
-    if (colour === undefined || disposed || !license.allowed()) { return; }
+    if (colour === undefined || disposed) { return; }
     const next = readColours(vscode.workspace.getConfiguration('codexNavigator').get('repositoryColours'), 'repository');
     if (colour === null) { delete next[key]; } else { next[key] = colour; }
     await config.update('repositoryColours', next, vscode.ConfigurationTarget.Global);
@@ -702,7 +688,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   async function selectProfile(id: string) {
     if (activeActions || sidebar.busy) throw new Error('Finish the open Navigator action before switching profiles.');
     await queue;
-    if (!license.allowed() || activeActions || sidebar.busy) return;
+    if (activeActions || sidebar.busy) return;
     profileEpoch++;
     profiles.select(id); hydrateProfile(true);
     knownKeys.clear(); pendingKeys.clear(); discussionKeys.clear();
@@ -725,7 +711,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { label: 'Choose Chats for This Profile...', id: 'chats' }, { label: 'Include All Recent Chats', id: 'all' }, { label: 'Rename Current Profile...', id: 'rename' },
       { label: 'Remove Current Profile...', id: 'remove' }, { label: 'Restore Workspace Organisation...', id: 'restore' },
     ], { title: 'Chat Profile', placeHolder: 'Your choice is remembered for this workspace' });
-    if (!picked || !license.allowed()) return;
+    if (!picked) return;
     if (activeActions || sidebar.busy) throw new Error('Finish the open Navigator action before changing profiles.');
     if (profiles.list().some(item => item.id === picked.id)) { await selectProfile(picked.id); return; }
     const epoch = profileEpoch;
@@ -733,24 +719,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (picked.id === 'chats') { await sidebar.chooseProfileChats(); return; }
     if (picked.id === 'restore') {
       const snapshot = await vscode.window.showQuickPick(profiles.legacy().map(item => ({ label: item.workspace, description: item.conflict ? 'Conflicting customisations preserved' : 'Original workspace snapshot', data: item.data })), { title: 'Restore into a new profile' });
-      if (!snapshot || !license.allowed() || epoch !== profileEpoch) return;
+      if (!snapshot || epoch !== profileEpoch) return;
       const name = await vscode.window.showInputBox({ title: 'Name for restored profile', value: 'Recovered workspace' });
-      if (name && license.allowed() && epoch === profileEpoch) await selectProfile(profiles.create(name, false, snapshot.data));
+      if (name && epoch === profileEpoch) await selectProfile(profiles.create(name, false, snapshot.data));
       return;
     }
     if (picked.id === 'remove') {
       if (profiles.activeId === 'default') throw new Error('The Default profile cannot be removed.');
       const answer = await vscode.window.showWarningMessage(`Remove profile ${profiles.current.name}?`, { modal: true, detail: 'Conversations remain in Codex. Other workspaces using this profile return to Default.' }, 'Remove Profile');
-      if (answer === 'Remove Profile' && license.allowed() && epoch === profileEpoch) { profiles.remove(); await selectProfile('default'); }
+      if (answer === 'Remove Profile' && epoch === profileEpoch) { profiles.remove(); await selectProfile('default'); }
       return;
     }
     const name = await vscode.window.showInputBox({ title: picked.id === 'rename' ? 'Rename Chat Profile' : 'New Chat Profile',
       value: picked.id === 'rename' ? profiles.current.name : picked.id === 'workspace' ? vscode.workspace.name : '',
       prompt: 'Use a unique name of up to 60 characters' });
-    if (!name || !license.allowed() || epoch !== profileEpoch) return;
+    if (!name || epoch !== profileEpoch) return;
     if (picked.id === 'rename') { profiles.rename(name); await sidebar.refresh(); return; }
     const source = await vscode.window.showQuickPick([{ label: 'Copy current organisation', copy: true }, { label: 'Start with an empty selection', copy: false }], { title: 'Initial profile contents' });
-    if (!source || !license.allowed() || epoch !== profileEpoch) return;
+    if (!source || epoch !== profileEpoch) return;
     await selectProfile(profiles.create(name, source.copy));
     if (picked.id === 'workspace') await sidebar.setWorkspaceFilter(true);
   }
@@ -763,11 +749,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ['forgetAccounts', () => accountAction(() => accounts.forgetAll())],
     ['manageAccounts', () => accountAction(() => sidebar.showAccounts())],
 
-    ['setUp', () => setUpNavigator(context, () => license.requireAccess())],
-    ['license', () => license.show()],
+    ['setUp', () => setUpNavigator(context)],
     ['openSettings', () => vscode.commands.executeCommand('workbench.action.openSettings', '@ext:keenanselbee.codex-navigator')],
     ['testNotification', async () => {
-      if (!await license.requireAccess()) return;
       await vscode.commands.executeCommand('codexNavigator.chats.focus');
       await notificationDelivery.deliver({ title: 'Codex Navigator', message: 'Notification preview: a response finished or needs your attention.', sound: true, desktop: true, volume: vscode.workspace.getConfiguration('codexNavigator').get<number>('notificationVolume', 50) });
     }],
@@ -782,7 +766,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         { label: 'Compact', value: 'compact', detail: 'Keep the compact grid presentation.' },
       ].map(choice => ({ ...choice, description: choice.value === current ? 'Current' : undefined }));
       const picked = await vscode.window.showQuickPick(choices, { title: 'Chat Layout', placeHolder: 'Columns still adapt to the available width.' });
-      if (!picked || !license.allowed()) return;
+      if (!picked) return;
       const target = settings.inspect('chatLayout')?.workspaceValue !== undefined
         ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
       await settings.update('chatLayout', picked.value, target);
@@ -792,18 +776,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ['showChats', () => vscode.commands.executeCommand('codexNavigator.chats.focus')],
     ['refreshChats', () => sidebar.refresh()],
     ['restoreHiddenChats', () => sidebar.restoreHidden()],
-    ['setUpActivity', () => setUpNavigator(context, () => license.requireAccess())],
+    ['setUpActivity', () => setUpNavigator(context)],
     ['searchChats', () => sidebar.showControl('search')],
     ['filterChats', () => sidebar.showControl('filter')],
     ['newSidebarChat', () => vscode.commands.executeCommand('chatgpt.newChat')],
     ['setChatColour', setChatColour],
     ['setRepositoryColour', setRepositoryColour],
     ['showRepositoryColours', () => sidebar.showControl('repositoryPage')],
-    ['setUpAgentHelper', () => setUpAgentHelper(context, () => license.requireAccess())],
+    ['setUpAgentHelper', () => setUpAgentHelper(context)],
     ['openSavedChat', openSavedChat],
     ['toggleStar', async (uri?: vscode.Uri) => {
       await syncMetadata();
-      if (!license.allowed() || disposed) return;
+      if (disposed) return;
       const key = uri instanceof vscode.Uri ? conversationKey(uri) : chat()?.key;
       if (!key || !historyContextKey({ webviewSection: 'codexNavigatorChat', codexNavigatorConversationKey: key })) { throw new Error('Open or right-click a saved local Codex chat first.'); }
       if (Object.hasOwn(starredChats, key)) { delete starredChats[key]; }
@@ -812,7 +796,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         let title;
         try { title = (await readRecentConversations(home)).find(item => item.id === key.slice(6))?.title; }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { throw error; } }
-        if (!license.allowed() || disposed) return;
+        if (disposed) return;
         starredChats[key] = (title || 'Saved chat ' + key.slice(6)).replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 500);
       }
       await profiles.update('starredChats.v1', starredChats);
@@ -837,10 +821,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ['setRepositoryAlias', async () => {
       const config = vscode.workspace.getConfiguration('codexNavigator');
       const picked = await vscode.window.showQuickPick(git!.repositories.map(repo => ({ label: repositoryLabel(repo.rootUri.fsPath, repositoryNames()), description: repo.rootUri.fsPath, root: repo.rootUri.fsPath })), { title: 'Choose repository to name', matchOnDescription: true });
-      if (!picked || !license.allowed() || disposed) { return; }
+      if (!picked || disposed) { return; }
       const current = config.get<Record<string, string>>('repositoryAliases', {}) ?? {};
       const name = await vscode.window.showInputBox({ title: 'Repository display name', value: current[picked.root] ?? '', prompt: 'Leave blank to use the normal repository name.', validateInput: value => value.trim() ? customLabelError(value) : undefined });
-      if (name === undefined || !license.allowed() || disposed) { return; }
+      if (name === undefined || disposed) { return; }
       const next = { ...current };
       // Remove alternate casing/spelling of this same absolute path.
       for (const root of Object.keys(next)) { if (sameRoot(path.resolve(root), path.resolve(picked.root))) { delete next[root]; } }
@@ -860,7 +844,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         { label: 'Choose repositories...', description: 'Choose the primary repository, then any related repositories', action: 'choose' },
         { label: 'Clear', description: 'Pause automatic assignment for this chat', action: 'none' },
       ], { title: 'Chat repository scope' });
-      if (!picked || !license.allowed() || disposed) { return; }
+      if (!picked || disposed) { return; }
       if (picked.action === 'custom') {
         await setCustomLabel(vscode.Uri.from({ scheme: 'openai-codex', authority: 'route', path: '/' + key }));
         return;
@@ -869,9 +853,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         const folders = repositoryNames();
         const picks = git!.repositories.map(repo => ({ label: repositoryLabel(repo.rootUri.fsPath, folders), description: repo.rootUri.fsPath, repo }));
         const primary = await vscode.window.showQuickPick(picks, { title: 'Current project (shown first)' });
-        if (!primary || !license.allowed() || disposed) { return; }
+        if (!primary || disposed) { return; }
         const related = await vscode.window.showQuickPick(picks.filter(item => item !== primary), { title: 'Related repositories (optional)', canPickMany: true });
-        if (!related || !license.allowed() || disposed) { return; }
+        if (!related || disposed) { return; }
         assignments[key] = scopeAssignment([primary, ...related].map(item => ({ root: item.repo.rootUri.toString(), fsPath: item.repo.rootUri.fsPath })), 'agent', folders)!;
         await saveManualChoice(key, true);
       } else if (picked.action === 'pin') {
@@ -892,7 +876,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }],
     ['useAutomaticScope', async (uri?: vscode.Uri) => {
       await syncMetadata();
-      if (!license.allowed() || disposed) return;
+      if (disposed) return;
       const key = uri instanceof vscode.Uri ? conversationKey(uri) : chat()?.key;
       if (!key) { throw new Error('Open a saved chat first.'); }
       delete customLabels[key]; delete manualTimes[key];
@@ -905,7 +889,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }],
     ['clearRepository', async (uri?: vscode.Uri) => {
       await syncMetadata();
-      if (!license.allowed() || disposed) return;
+      if (disposed) return;
       const key = uri instanceof vscode.Uri ? conversationKey(uri) : chat()?.key;
       if (!key) { throw new Error('Focus a saved Codex conversation first.'); }
       delete customLabels[key]; delete manualTimes[key];
@@ -936,13 +920,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }],
   ];
   for (const [name, action] of commands) {
-    const alwaysAvailable = ['accountStatus', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'license', 'setUp', 'setUpActivity', 'setUpAgentHelper', 'openSettings', 'showChats'];
     context.subscriptions.push(vscode.commands.registerCommand(`codexNavigator.${name}`, (...args) => Promise.resolve().then(async () => {
-      if (alwaysAvailable.includes(name) || await license.requireAccess()) {
-        if (name === 'chatProfiles') return action(...args);
-        activeActions++;
-        try { return await action(...args); } finally { activeActions--; }
-      }
+      if (name === 'chatProfiles') return action(...args);
+      activeActions++;
+      try { return await action(...args); } finally { activeActions--; }
     }).catch(error => report(error, true))));
   }
   context.subscriptions.push(
@@ -980,7 +961,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push({ dispose() { activityWatcher.close(); } });
   try {
     const sessionWatcher = watch(path.join(home, 'sessions'), { recursive: true }, (event, filename) => {
-      if (!license.allowed()) return;
       const id = sessionThreadId(filename?.toString() ?? '');
       if (!id || !threadIdPattern.test(id)) { return; }
       if (event === 'rename') sessions.invalidate();
@@ -1003,10 +983,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.subscriptions.push({ dispose() { sessionWatcher.close(); } });
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { report(error); } }
   // Bounded history initialization also labels rows before opening them.
-  for (const kind of license.allowed() ? ['reports', 'corrections'] as const : []) {
+  for (const kind of ['reports', 'corrections'] as const) {
     for (const id of await reportedThreadIds(home, kind)) { knownKeys.add('local/' + id); }
   }
-  try { if (license.allowed()) for (const item of await readRecentConversations(home)) { knownKeys.add('local/' + item.id); } }
+  try { for (const item of await readRecentConversations(home)) { knownKeys.add('local/' + item.id); } }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { report(error); } }
   scheduleScopeRefresh();
   await publishRouting().catch(error => report(error));

@@ -4,7 +4,7 @@ Setup and troubleshooting
 <a id="advanced-use-and-development"></a>
 <a id="replacing-repo-companion"></a>
 
-Use Navigator's **...** menu for setup, chat organisation, licensing and
+Use Navigator's **...** menu for setup, chat organisation, and
 **Extension Settings**. The optional **Show New Chat Button** setting adds **+**
 between Search and Accounts. Navigator provides its own sidebar; Codex continues
 to manage the conversations.
@@ -17,14 +17,13 @@ Find help
 - [Activity, notifications and goals](#activity-indicators)
 - [Accounts, usage and banked resets](#account-switching)
 - [Project instructions](#project-instruction-routing)
-- [Licensing, platform support and local data](#licence-and-transfer)
+- [Free access, platform support, and local data](#free-access)
 
 
 Setup
 -----
 
-Start a trial or activate a licence, then run **Codex Navigator: Set Up Codex
-Navigator**. Setup puts Activity hooks first, followed by optional Automatic
+Run **Codex Navigator: Set Up Codex Navigator**. Setup puts Activity hooks first, followed by optional Automatic
 labels and Project instructions. Details and diagnostics are collapsed.
 
 1. Choose **Install Hooks**. Navigator installs its local collector and adds its
@@ -307,8 +306,8 @@ and recovery when the previous account is available. Navigator never automatical
 restores credentials after a sign-out.
 
 Turning off account switching keeps saved accounts. **Forget All** deletes them
-and turns remembering off without signing Codex out. Removal remains available
-after Navigator access expires; adding and switching require normal access.
+and turns remembering off without signing Codex out. Adding and switching accounts
+require a trusted native local workspace.
 
 ### Usage and plans
 
@@ -388,7 +387,7 @@ setup; enable them separately if wanted.
 After an extension update, setup reports **Needs attention** if its installed
 routing helpers or managed guidance are outdated. Choose **Save Project
 Instructions** to refresh them, then start a new chat if the guidance changed.
-Disabling routing saves the disabled state even after licence expiry.
+Disabling routing saves the disabled state.
 
 Explicit task focus takes precedence over chat labels. Routing discovers shared,
 project and nested instructions in order, but does not change working directories
@@ -400,32 +399,18 @@ Routing adds local discovery and relevant instruction text without extra AI call
 It complements Codex's built-in discovery and cannot guarantee agent adherence.
 
 
-Licensing, platform support and local data
------------------------------------------
+Free access, platform support, and local data
+--------------------------------------------
 
-### Licence and transfer
+<a id="licence-and-transfer"></a>
 
-The seven-day trial (168 elapsed hours) starts only when you choose **Try for free**.
-Hooks do not start it. Navigator is also available as a $5 CAD one-time purchase
-with future updates; Context Suite requires a separate purchase.
+### Free access
 
-Open **License** from the top menu to activate a key, check status or deactivate
-this installation. Deactivate before moving computers or VS Code profiles.
-Workspace windows in one local profile share an installation. Paid access refreshes
-daily while running and allows up to 30 days offline after successful validation,
-capped by any provider expiry. Known revocation blocks access.
-
-When access expires, Navigator shows licensing and stops feature actions and
-metadata polling. Saved organisation remains. Codex and running goals continue
-independently. Settings and setup remain available to remove hooks and guidance.
-
-Use **Customer Portal** to remove an unavailable installation. After an interrupted
-activation or deactivation, confirm removal in Polar before **Recover Licence**.
-Do not repeatedly retry activation after a lost reply: it may have consumed the
-installation slot. Recovery can replace a damaged protected record when its local
-presence marker remains, enabling paid activation but not another trial.
-An unavailable keychain or database must be repaired, not overwritten.
-Resetting Navigator settings does not reset licensing.
+All Navigator features are free, with no trial, purchase, licence key, activation,
+or installation transfer. Navigator makes no licensing network requests. Earlier
+licensing records are left untouched and cannot block the free release. Codex
+accounts and subscriptions remain subject to OpenAI's terms. Context Suite is a
+separate product whose terms are unchanged.
 
 <a id="verification-and-release"></a>
 
@@ -441,16 +426,12 @@ If setup reports it missing or non-executable, update or reinstall Codex.
 On macOS/Linux, Node must be visible when VS Code starts from the desktop; fully
 quit and reopen VS Code after fixing PATH. Review hooks again if their command changes.
 
-Licensing and saved accounts depend on VS Code SecretStorage. For keychain/keyring
-errors, see [VS Code's troubleshooting](https://code.visualstudio.com/docs/configure/settings-sync#_troubleshooting-keychain-issues).
-Before a trial or activation on macOS/Linux, Navigator checks that a harmless test
-value survives a new editor session. Fully quit all VS Code windows and reopen
-when prompted; an extension-host restart is insufficient. This check does not
-start a trial or consume an activation. Repair failed secure storage before recovery.
-The check verifies persistence, not the encryption backend.
+Saved accounts depend on VS Code SecretStorage. For keychain/keyring errors,
+see [VS Code's troubleshooting](https://code.visualstudio.com/docs/configure/settings-sync#_troubleshooting-keychain-issues).
+Secure storage is required for saved accounts, not for ordinary Navigator access.
 
-The universal VSIX is installable across desktop platforms, but native runtime,
-secure-storage and licence-transfer acceptance remains pending on macOS/Linux.
+The universal VSIX is installable across desktop platforms, but native runtime
+and saved-account secure-storage acceptance remain pending on macOS/Linux.
 
 ### Settings and storage
 

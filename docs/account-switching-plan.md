@@ -1,6 +1,11 @@
 Codex Account Switching Plan
 ============================
 
+Navigator free-access update (2026-10-30): [Free access](free-access-goal.md)
+supersedes Navigator trial, paid access, private-build, and licensing acceptance
+requirements below. Those passages and results are retained as historical
+evidence. Context Suite policy and its independent status are unchanged.
+
 Status: historical design and acceptance record. Account switching is now a
 release feature. Use [Account switching](advanced.md#account-switching) for
 current behavior and [Verification](verification.md) for release evidence.

@@ -13,25 +13,13 @@ async function packageExtension(root, { testBuild = false } = {}) {
     throw new Error('Set matching release versions in package.json and the lockfile root.');
   }
   const output = path.join(root, 'dist', `codex-navigator-${manifest.version}.vsix`);
-  if (fs.existsSync(output)) {
+  if (fs.existsSync(output) || fs.existsSync(output + '.json')) {
     throw new Error(`Version ${manifest.version} is already packaged. Keep that artifact and choose a new version for changed contents.`);
   }
-  require('./build.cjs').verifyPrivate(root);
-  const privateRoot = path.join(root, 'proprietary');
   // An explicit local test keeps exact working-tree evidence; normal releases still require clean commits.
   const sourceState = testBuild ? testSourceState(root) : undefined;
-  const revisions = { public: sourceState?.baseRevision ?? revision(root), private: revision(privateRoot) };
+  const revisions = { public: sourceState?.baseRevision ?? revision(root) };
   require('./build.cjs').build(root);
-  const configurationPath = path.join(root, 'dist', 'commercial', 'license-configuration.js');
-  delete require.cache[require.resolve(configurationPath)];
-  const { licenseConfiguration: config, licenseEnvironment } = require(configurationPath);
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (licenseEnvironment !== 'production' || config?.environment !== 'production'
-      || !uuid.test(config.organizationId) || !uuid.test(config.benefitId)
-      || !/^https:\/\/(?:buy|api)\.polar\.sh\//.test(config.checkoutUrl ?? '')
-      || !/^https:\/\/polar\.sh\//.test(config.portalUrl ?? '')) {
-    throw new Error('Complete production licensing configuration is required before packaging; sandbox builds cannot be released here.');
-  }
   const expected = payload(root);
   fs.mkdirSync(path.dirname(output), { recursive: true });
   const temporary = path.join(path.dirname(output), `.package-${randomUUID()}.vsix`);
@@ -43,11 +31,10 @@ async function packageExtension(root, { testBuild = false } = {}) {
     if (result.status !== 0) throw new Error(`Packaging failed (${result.status ?? result.signal}).`);
     const files = await inspectVsix(temporary, expected, { universal: true });
     const publicChanged = testBuild ? JSON.stringify(testSourceState(root)) !== JSON.stringify(sourceState) : revision(root) !== revisions.public;
-    if (publicChanged || revision(privateRoot) !== revisions.private
-        || JSON.stringify([...payload(root)]) !== JSON.stringify([...expected])) {
+    if (publicChanged || JSON.stringify([...payload(root)]) !== JSON.stringify([...expected])) {
       throw new Error('Release inputs changed during packaging. Review and retry with stable inputs.');
     }
-    const receipt = { version: manifest.version, target: 'universal', environment: 'production',
+    const receipt = { version: manifest.version, target: 'universal', access: 'free',
       ...(testBuild ? { testBuild: true, sourceState } : {}),
       revisions, sha256: hash(fs.readFileSync(temporary)), files, createdAt: new Date().toISOString() };
     // Publish without overwriting an artifact produced by another package process.

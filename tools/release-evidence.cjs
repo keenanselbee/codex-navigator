@@ -47,12 +47,11 @@ function payload(root) {
   for (const name of ['package.json', 'README.md', 'LICENSE.md', 'PRIVACY.md', 'CHANGELOG.md', 'docs/advanced.md', 'tools/chat-activity.cjs']) include(name);
   for (const name of ['media/notification-balafon.wav', 'docs/notification-sound-license.txt']) include(name);
   for (const name of fs.readdirSync(path.join(root, 'media')).filter(name => /\.(js|css|html|png)$/.test(name))) include('media/' + name);
-  for (const [source, output] of [['src', 'dist'], ['proprietary/src', 'dist/commercial']]) {
+  for (const [source, output] of [['src', 'dist']]) {
     for (const name of fs.readdirSync(path.join(root, source)).filter(name => name.endsWith('.ts') && !name.endsWith('.d.ts'))) {
       include(output + '/' + name.replace(/\.ts$/, '.js'));
     }
   }
-  if (!files.has('extension/dist/commercial/service.js')) throw new Error('Compiled commercial service is required.');
   return files;
 }
 
@@ -67,7 +66,7 @@ function inspectVsix(filename, expected, { universal = false } = {}) {
     zip.on('error', fail);
     zip.on('entry', entry => {
       const name = entry.fileName;
-      if (actual.has(name) || (!expected.has(name) && !['[Content_Types].xml', 'extension.vsixmanifest'].includes(name))) {
+      if (/^extension\/(?:proprietary\/|dist\/commercial\/|dist\/license[^/]*\.js(?:\.map)?$)/i.test(name) || actual.has(name) || (!expected.has(name) && !['[Content_Types].xml', 'extension.vsixmanifest'].includes(name))) {
         return fail(new Error('Unexpected or duplicate VSIX entry: ' + name));
       }
       if (entry.uncompressedSize > 16 * 1024 * 1024 || (total += entry.uncompressedSize) > 64 * 1024 * 1024) {

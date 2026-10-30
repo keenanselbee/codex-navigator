@@ -1,7 +1,12 @@
 Commercial Access And Private Repository Split
 =============================================
 
-Status: accepted; implementation in progress
+Navigator free-access update (2026-10-30): [Free access](free-access-goal.md)
+supersedes Navigator trial, paid access, private-build, and licensing acceptance
+requirements below. Those passages and results are retained as historical
+evidence. Context Suite policy and its independent status are unchanged.
+
+Status: historical; superseded for Navigator by the free-access decision
 Date: 2026-09-13
 
 Latest Navigator acceptance (2026-09-13): the owner confirms completing production

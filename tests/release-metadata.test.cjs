@@ -41,4 +41,8 @@ test('packaging rejects mismatched versions and preserves an existing release ar
   fs.writeFileSync(artifact, 'reserved payload');
   await assert.rejects(() => packageExtension(fixture), /already packaged/);
   assert.equal(fs.readFileSync(artifact, 'utf8'), 'reserved payload');
+  fs.unlinkSync(artifact);
+  fs.writeFileSync(artifact + '.json', 'reserved receipt');
+  await assert.rejects(() => packageExtension(fixture), /already packaged/);
+  assert.equal(fs.readFileSync(artifact + '.json', 'utf8'), 'reserved receipt');
 });

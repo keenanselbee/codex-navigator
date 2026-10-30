@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {spawnSync}=require('node:child_process');
+const {spawnSync,execFileSync}=require('node:child_process');
 const {publicFiles}=require('./public-source.cjs');
 const root=path.resolve(__dirname,'..'),scratch=path.join(root,'.codex-temp');
 fs.mkdirSync(scratch,{recursive:true});
@@ -14,7 +14,7 @@ for(const relative of publicFiles(root)) {
 fs.symlinkSync(path.join(root,'node_modules'),path.join(snapshot,'node_modules'),process.platform==='win32'?'junction':'dir');
 function run(args) {
   const result=spawnSync(process.execPath,args,{cwd:snapshot,windowsHide:true,encoding:'utf8'});
-  fs.appendFileSync(path.join(snapshot,'checks.log'),(result.stdout||'')+(result.stderr||''));
+  fs.appendFileSync(path.join(snapshot,'.codex-temp','checks.log'),(result.stdout||'')+(result.stderr||''));
   return result;
 }
 const compiled=run(['tools/compile.cjs']);
@@ -22,5 +22,17 @@ if(compiled.error||compiled.status!==0) throw new Error('Public-only compilation
 const tested=run(['--test','tests/*.test.cjs']);
 if(tested.error||tested.status!==0) throw new Error('Public-only tests failed: '+snapshot);
 const full=run(['tools/build.cjs']);
-if(full.status===0||!full.stderr.includes('private Codex Navigator checkout is required')) throw new Error('Missing-private build guard failed: '+snapshot);
-console.log(JSON.stringify({snapshot,publicTests:'passed',missingPrivateBuild:'rejected',privateSourceIncluded:false},null,2));
+if(full.error||full.status!==0) throw new Error('Public-only full build failed: '+snapshot);
+// Reserve only a disposable fixture version, never the actual release version.
+const manifestPath=path.join(snapshot,'package.json'), lockPath=path.join(snapshot,'package-lock.json');
+const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8')), lock=JSON.parse(fs.readFileSync(lockPath,'utf8'));
+manifest.version=lock.version=lock.packages[''].version='0.0.0';
+fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');
+fs.writeFileSync(lockPath,JSON.stringify(lock,null,2)+'\n');
+const git=args=>execFileSync('git',['-C',snapshot,...args],{windowsHide:true,stdio:'pipe'});
+git(['init','--quiet']); git(['add','--all']);
+git(['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','--quiet','-m','public-only fixture']);
+const packaged=run(['tools/package.cjs']);
+if(packaged.error||packaged.status!==0) throw new Error('Public-only production packaging failed: '+snapshot);
+if(fs.existsSync(path.join(snapshot,'proprietary'))) throw new Error('Public snapshot contains private source.');
+console.log(JSON.stringify({snapshot,publicTests:'passed',fullBuild:'passed',productionPackaging:'passed',fixtureVersion:'0.0.0',privateSourceIncluded:false},null,2));
