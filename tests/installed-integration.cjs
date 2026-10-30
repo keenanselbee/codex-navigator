@@ -25,9 +25,15 @@ exports.run = async function (_fixtureContext, vscode) {
     const { ChatGoals } = require(path.join(extension.extensionUri.fsPath, 'dist/chat-goals'));
     ChatGoals.prototype.readRecency = async () => [];
     ChatGoals.prototype.read = async () => ({});
+    const id = '00000000-0000-0000-0000-000000000001';
+    const rows = [{ id, title: 'Free fixture chat', updatedAt: '2026-10-30T00:00:00.000Z', source: 'local' }];
     let context, profiles, sidebar;
     const original = ChatSidebar.prototype.resolveWebviewView;
     ChatSidebar.prototype.resolveWebviewView = function (view) {
+      // Install bounded fixture inputs before resolve starts its asynchronous refresh.
+      this.readStartup = async () => rows;
+      this.readChats = async () => rows;
+      this.activityReady = async () => ({ ready: true, message: 'Synthetic installed acceptance hooks are ready.' });
       original.call(this, view); context = this.context; profiles = this.profiles; sidebar = this;
     };
     await extension.activate();
@@ -73,12 +79,8 @@ exports.run = async function (_fixtureContext, vscode) {
       for (const key of keys) assert.equal(await context.secrets.get(key), record, 'obsolete record survives activation untouched');
     }
     // Exercise a real row action while obsolete credentials remain present.
-    const id = '00000000-0000-0000-0000-000000000001';
-    const rows = [{ id, title: 'Free fixture chat', updatedAt: 1, source: 'local' }];
-    sidebar.readChats = async () => rows;
-    sidebar.rows = rows;
-    await profiles.updateShared('browsingCompleted', true);
-    sidebar.setupRequired = false;
+    await sidebar.refresh();
+    await until(() => !sidebar.pending && !sidebar.setupRequired && sidebar.rows.some(row => row.id === id));
     await sidebar.receive({ type: 'action', action: 'pin', id, position: 0 });
     assert.ok(profiles.get('pinnedChats.v1', {})[id], 'free row action is available');
     await sidebar.receive({ type: 'action', action: 'pin', id, position: 0 });
@@ -93,7 +95,7 @@ exports.run = async function (_fixtureContext, vscode) {
       verifiedFiles, manifestVerified: true, access: 'free', installedVersion: installedManifest.version, mode: 'Production',
       obsoleteLicenseRecord: phase === 'installed' ? 'seeded expired for restart' : phase === 'reinstalled' ? 'damaged' : phase,
       accountPreserved: true, navigatorDataPreserved: true, rowActionAvailable: true,
-      scope: 'Receipt-verified VSIX in an isolated profile only. Synthetic obsolete license records and account credentials; no provider requests or normal installation changes.' }, null, 2));
+      scope: 'Receipt-verified VSIX in an isolated profile only. Synthetic hook readiness, chat rows, obsolete license records, and account credentials; no provider requests or normal installation changes.' }, null, 2));
   } catch (error) {
     fs.writeFileSync(path.join(root, 'failure.txt'), error.stack || String(error)); throw error;
   }

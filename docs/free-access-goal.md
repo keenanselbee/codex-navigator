@@ -2,7 +2,7 @@ Free access transition
 ======================
 
 Decision accepted: 2026-10-30. Target milestone: 2.2.0.
-Status: implementation and verification in progress; release acceptance pending.
+Status: free extension implemented, verified and delivered locally as 2.2.0.
 
 Codex Navigator becomes fully free, including all features and future updates,
 without a trial, purchase, activation, licence key, installation limit, or licence
@@ -31,7 +31,8 @@ Scope and preservation
 Verification and delivery plan
 ------------------------------
 
-The following are acceptance requirements, not claims of completed checks:
+The following acceptance requirements are complete for the local extension release;
+actual results and fixture limitations are recorded in [Verification](verification.md):
 
 1. Verify the diff and search active source, commands, setup, docs, and payload
    rules for remaining licensing dependencies or misleading paid/trial wording.
@@ -46,7 +47,9 @@ The following are acceptance requirements, not claims of completed checks:
    requested Desktop location and compare hashes.
 5. Record actual outcomes, source revision, archive hash, delivery, and limitations
    in [Verification](verification.md). Local delivery does not imply Marketplace
-   publication, a Git push, a normal-profile installation, or a website update.
+   publication, a Git push, a normal-profile installation, or website deployment.
+   The separately authorized website demo update is tracked
+   in the website repository.
 
 Native macOS/Linux and Windows ARM64 acceptance remains unverified. Historical
 paid tests are evidence about their original releases, not free-release passes.

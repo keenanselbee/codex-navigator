@@ -1,12 +1,59 @@
 Verification
 ============
 
-Current verified Desktop release: **2.1.3**, clearing stale async question indicators.
+Current verified Desktop release: **2.2.0**, fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.0
+-------------------------------
+
+Public build revision: `6ba3b43e494066355feef964b9b759272f32ec33`.
+Private retirement documentation: `93ec0a6`; private source/history preserved,
+with no private build input or payload.
+SHA-256: `9c5a38967c46acbbd2598087fc1b12425ea0e270f7516d17ab193b2f16a98681`.
+
+All features are free. Trial/activation commands, access gates, licensing runtime
+and licensing-provider requests are removed. Earlier licence records remain untouched and
+cannot block access. Source-available terms, account security, setup requirements,
+organisation and existing release history remain intact.
+
+All 327 tests, complete build and normal production packaging pass in a clean
+public-only snapshot (`public-only-LzYqeO`), using disposable fixture version
+0.0.0 with no private checkout. Real-package sentinels verify private source,
+retired commercial modules, obsolete licensing modules and maps are excluded.
+Release metadata, whitespace and 35 local documentation-link checks pass.
+
+VS Code 1.143.1 integration passes initial, restart and second-window checks in
+`integration-9f9WHs`, including legacy records, account persistence, organisation,
+routing and originating-window notification links. Earlier hidden-host attempts
+could not satisfy keyboard-focus preconditions; the successful run used
+`REPO_COMPANION_VISIBLE_TEST_HOST=1` and verified document focus first. A separate
+fixture assertion was corrected to compare saved objects independently of key
+insertion order; no production focus behavior changed.
+
+Production packaging verifies all 67 archive entries. The exact immutable VSIX
+passes installed, expired-record, active-record, damaged-record and reinstall
+acceptance in `installed-acceptance-i3prT0`. Every phase verifies 64 installed
+files plus the manifest, free row actions, saved account credentials and Navigator
+data. Initial acceptance failed because its synthetic chat used a numeric timestamp
+where saved pins require an ISO date; only the excluded fixture was corrected.
+Synthetic hook readiness/chat rows are supplied before refresh, and acceptance
+waits for readiness. No packaged code changed after reservation.
+
+The Desktop VSIX and adjacent JSON receipt match their source SHA-256 hashes.
+The isolated installed extension was removed; the normal profile was unchanged.
+These fixtures do not test authenticated conversations, real credentials or native
+macOS/Linux/ARM64. No Git push, Marketplace publication, remote private-repository
+archival or live commerce changes occurred. Local-only evidence remains under
+.codex-temp, including failed diagnostic runs, exact acceptance inputs/results,
+logs named free-*, and free-transition-evidence-20261030/delivery.json. Retention
+notes describe reproduction and scope. Evidence-only documentation and test
+corrections are excluded from the VSIX and preserve its original revision/hash.
 
 
 Verified Desktop package: 2.1.3
