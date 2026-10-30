@@ -1,6 +1,15 @@
 Release Notes
 =============
 
+2.2.0
+-----
+
+- Make all Navigator features free, with no trial, purchase or activation. Existing
+  organisation and saved accounts remain available, including after an old trial
+  expires. Remove licensing commands and network requests.
+- Build and package the complete extension from the public checkout alone. The
+  former private licensing repository is retained only as historical material.
+
 2.1.3
 -----
 
