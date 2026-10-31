@@ -1,12 +1,52 @@
 Verification
 ============
 
-Current verified Desktop and Marketplace release: **2.2.0**, fully free with no private build dependency.
+Current verified Desktop release: **2.2.1**. Last verified Marketplace release:
+**2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.1
+-------------------------------
+
+Public build revision: `76e0274b64a4a79b71a9fa7076f4b97aac3f0cff`.
+SHA-256: `31a3b34789b7fa238be9cd5f226bd436d24ebe2a242593c2979b147ef31f0b84`.
+Verified and delivered on 2026-10-30; 441,541 bytes and 67 archive entries.
+
+Hook-list requests now allow ten seconds while other metadata requests retain
+their two-second bound. Setup retains timeout, process, RPC code, and incomplete
+response diagnostics without exposing raw RPC error text or granting trust after
+a failed check. The original intermittent failure was not captured; the earlier
+two-second budget left little margin in observed multi-repository scans.
+
+All 330 unit tests, public-only compilation, full build, and disposable production
+packaging pass in public-only-MFN5Q3. Focused tests cover delayed success beyond
+two seconds, the ten-second limit, retry backoff, unchanged ordinary timeouts,
+safe RPC diagnostics, and readiness recovery. A read-only check with the updated
+code verified installed, enabled, trusted hooks across 13 live workspace roots;
+its enabled preference was supplied by the probe, not read from VS Code storage.
+
+Isolated VS Code 1.143.1 integration passes initial, restart, and second-window
+checks in integration-mhaUnu. Exact-archive installed acceptance passes installed,
+expired-record, active-record, damaged-record, and reinstall phases in
+installed-acceptance-Uua3Zz. Each phase verifies 64 installed files and the manifest,
+free row actions, saved synthetic credentials, and ordinary Navigator data.
+These fixtures use synthetic hooks and conversations; native macOS/Linux/ARM64
+and authenticated conversation acceptance are not established by them.
+
+The Desktop VSIX and adjacent JSON receipt match the originals. The temporary
+installed extension was removed; the normal profile was unchanged. No Git push
+or Marketplace publication was performed. Local-only logs, receipts, reproduction
+commands, and retention notes are in .codex-temp/hook-check-release-20261030-184043.
+Automatic approval review blocked cleanup before execution. About 105 MiB of
+successful test profiles and source/package copies remain, classified in the
+local-only retained-output.json; the shared dependency junction was not traversed.
+Evidence-only updates to this excluded document preserve the packaged revision
+and payload hashes.
 
 
 Verified Desktop package: 2.2.0
