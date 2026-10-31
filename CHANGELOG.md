@@ -1,6 +1,14 @@
 Release Notes
 =============
 
+2.2.1
+-----
+
+- Allow up to ten seconds for hook status scans across multiple repositories,
+  reducing activity warnings caused by the previous two-second limit.
+- Show hook-check failure details in Setup while keeping unverified trust closed.
+  Other metadata requests retain their existing timeout.
+
 2.2.0
 -----
 

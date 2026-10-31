@@ -105,10 +105,11 @@ async function readHookSetupStatus(context: vscode.ExtensionContext, home: strin
   const binary = codexBinary(codex?.extensionPath);
   if (!detail) detail = codex ? codexRuntimeIssue(binary) : 'Install and enable the Codex extension first.';
   if (installed && !detail && cwds.length) {
-    const reader = new ChatGoals(binary, home, () => {});
+    const reader = new ChatGoals(binary, home, message => { detail ||= message; });
     try {
       const response = await reader.readHooks(cwds) as { data?: { warnings?: unknown[] }[] } | undefined;
       trusted = parseHookTrust(response, home, cwds);
+      if (trusted === undefined && !detail) detail = 'Codex returned incomplete hook status. Check Status again; if this persists, review hooks in Codex.';
       if (Array.isArray(response?.data)) warnings = response.data.flatMap(entry => Array.isArray(entry?.warnings) ? entry.warnings : []).slice(0, 100);
     } finally { reader.dispose(); }
   }

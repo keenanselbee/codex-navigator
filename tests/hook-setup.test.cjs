@@ -6,6 +6,30 @@ const {parseHookTrust,activityCommand,lastHookEvent}=exportsFixture;
 const home=path.resolve('.codex-temp/hooks-trust-home'),cwd=path.resolve('.codex-temp/project');
 const events=['userPromptSubmit','stop','interrupt','sessionEnd'];
 
+test('setup preserves hook failure diagnostics and clears them after verified recovery',async()=>{
+ let mode='timeout',disposed=0;
+ const exports={},config={hooks:Object.fromEntries(['UserPromptSubmit','Stop','Interrupt','SessionEnd'].map(event=>[event,[{hooks:[{type:'command',command:activityCommand(home),timeout:1}]}]]))};
+ class Reader {
+  constructor(binary,home,report){this.report=report;}
+  async readHooks(){if(mode==='timeout'){this.report('Codex hooks/list timed out after 10 seconds.');return;}return mode==='invalid'?{}:response();}
+  dispose(){disposed++;}
+ }
+ vm.runInNewContext(fs.readFileSync(require.resolve('../dist/hook-setup'),'utf8'),{exports,require:name=>
+  name==='vscode'?{workspace:{workspaceFolders:[{uri:{scheme:'file',fsPath:cwd}}]},extensions:{getExtension:()=>({extensionPath:'fixture'})}}:
+  name==='./chat-goals'?{ChatGoals:Reader}:
+  name==='./platform'?{...require('../dist/platform'),codexBinary:()=> 'fixture',codexRuntimeIssue:()=>''}:
+  name==='node:child_process'?{execFile(binary,args,options,done){done(null,'v26.0.0\n');}}:
+  name==='node:fs/promises'?{async readFile(file){return file===path.join(home,'hooks.json')?JSON.stringify(config):Buffer.from('collector');},async open(){throw Object.assign(new Error('missing'),{code:'ENOENT'});}}:
+  name.startsWith('./')?require('../dist/'+name.slice(2)):require(name),Date,Buffer});
+ const context={extensionPath:'fixture',globalState:{get:(key,fallback)=>key==='activityHooks.enabled'?true:key==='activityHooks.installedAt'?1:fallback}};
+ const failed=await exports.hookSetupStatus(context,home);
+ assert.equal(failed.detail,'Codex hooks/list timed out after 10 seconds.');assert.equal(failed.nextStep,failed.detail);
+ assert.equal(failed.trusted,undefined);assert.equal(exports.hookReadiness(failed).ready,false);
+ mode='invalid';const invalid=await exports.hookSetupStatus(context,home);assert.match(invalid.detail,/incomplete hook status/);
+ mode='ready';const ready=await exports.hookSetupStatus(context,home);assert.equal(ready.detail,'');assert.equal(ready.trusted,true);
+ assert.equal(exports.hookReadiness(ready).ready,true);assert.equal(disposed,3);
+});
+
 test('hook review starts the bundled runtime without requiring a standalone daemon package',()=>{
  const exports={},extensionPath=path.resolve('.codex-temp/codex-extension'),binary=path.join(extensionPath,'codex');
  let options,shown=false;

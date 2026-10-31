@@ -25,16 +25,19 @@ export class ChatGoals {
   private retryAt = 0;
   private recencyRetryAt = 0;
   private disposed = false;
-  private pending = new Map<number, { resolve: (value: any) => void; timer: ReturnType<typeof setTimeout> }>();
+  private pending = new Map<number, { method: string; resolve: (value: any) => void; timer: ReturnType<typeof setTimeout> }>();
 
   constructor(private binary: string | undefined, private home: string, private report: (message: string) => void) {}
 
-  private request(method: string, params: unknown): Promise<any> {
+  private request(method: string, params: unknown, timeoutMs = 2000): Promise<any> {
     if (!this.child) return Promise.resolve(undefined);
     const id = ++this.sequence;
     return new Promise(resolve => {
-      const timer = setTimeout(() => { this.retryAt = Date.now() + 60000; this.stop(); }, 2000);
-      this.pending.set(id, { resolve, timer });
+      const timer = setTimeout(() => {
+        if (method === 'hooks/list' || method === 'initialize') this.report(`Codex ${method} timed out after ${timeoutMs / 1000} seconds.`);
+        this.retryAt = Date.now() + 60000; this.stop();
+      }, timeoutMs);
+      this.pending.set(id, { method, resolve, timer });
       this.child!.stdin.write(JSON.stringify({ id, method, params }) + '\n', error => { if (error) this.stop(); });
     });
   }
@@ -50,17 +53,24 @@ export class ChatGoals {
       this.child = child;
       let buffer = '';
       child.stdout.setEncoding('utf8'); child.stderr.resume();
-      const failed = () => { if (this.child === child) { this.retryAt = Date.now() + 60000; this.stop(); } };
-      child.on('error', failed); child.on('exit', failed);
+      const failed = (message: string) => { if (this.child === child) { this.report(message); this.retryAt = Date.now() + 60000; this.stop(); } };
+      child.on('error', () => failed('The Codex metadata process could not be started.'));
+      child.on('exit', code => failed(`The Codex metadata process exited unexpectedly${typeof code === 'number' ? ` (exit code ${code})` : ''}.`));
       child.stdout.on('data', data => {
         buffer += data.toString();
-        if (buffer.length > 1024 * 1024) { failed(); return; }
+        if (buffer.length > 1024 * 1024) { failed('The Codex metadata response exceeded the size limit.'); return; }
         let end;
         while ((end = buffer.indexOf('\n')) >= 0) {
           const line = buffer.slice(0, end); buffer = buffer.slice(end + 1);
           try {
             const message = JSON.parse(line), wait = this.pending.get(message.id);
-            if (wait) { clearTimeout(wait.timer); this.pending.delete(message.id); wait.resolve(message.error ? undefined : message.result); }
+            if (wait) {
+              clearTimeout(wait.timer); this.pending.delete(message.id);
+              if (message.error && (wait.method === 'hooks/list' || wait.method === 'initialize')) {
+                this.report(`Codex ${wait.method} failed${Number.isInteger(message.error.code) ? ` (RPC code ${message.error.code})` : ''}.`);
+              }
+              wait.resolve(message.error ? undefined : message.result);
+            }
           } catch { /* Ignore non-protocol output. */ }
         }
       });
@@ -76,7 +86,9 @@ export class ChatGoals {
 
   async readHooks(cwds: string[]): Promise<unknown> {
     if (!await this.connect()) return;
-    return this.request('hooks/list', { cwds: cwds.slice(0, 100) });
+    // Listing definitions scans every requested workspace; keep ordinary metadata
+    // calls responsive without treating a slower hook scan as lost trust.
+    return this.request('hooks/list', { cwds: cwds.slice(0, 100) }, 10000);
   }
 
   async readRecency() {

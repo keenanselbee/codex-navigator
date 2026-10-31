@@ -50,6 +50,11 @@ Codex and resizing the divider. VS Code remembers the arrangement.
 **Check Status** shows the result, last-checked time and next action. Installation,
 trust and delivery are separate checks: a trusted hook may not have run yet.
 The visible setup page refreshes automatically and preserves unsaved options.
+Hook scans can take up to ten seconds across a multi-repository workspace. If a
+check fails, Check Status shows timeout, process, RPC error code, or incomplete
+response details. A failed check does not change hook trust; retry Check Status
+after a temporary slowdown. Navigator does not include raw RPC error text in
+these diagnostics.
 
 | Problem | What to do |
 |---|---|
