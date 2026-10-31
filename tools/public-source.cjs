@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path');
 // Explicit source-export boundary. Git ignore rules alone are not an archive policy.
 function publicFiles(root) {
   const files = [];
-  const excluded = new Set(['.git','.codex-temp','node_modules','proprietary','z backup','dist','artifacts']);
+  const excluded = new Set(['.git','.codex-temp','node_modules','proprietary','dist','artifacts']);
   function visit(relative) {
     const absolute=path.join(root,relative), stat=fs.lstatSync(absolute);
     if (stat.isSymbolicLink()) throw new Error('Public source export does not follow links: '+relative);
