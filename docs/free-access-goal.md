@@ -2,7 +2,7 @@ Free access transition
 ======================
 
 Decision accepted: 2026-10-30. Target milestone: 2.2.0.
-Status: free extension implemented, verified and delivered locally as 2.2.0.
+Status: free extension implemented, verified, delivered locally, and published as 2.2.0.
 
 Codex Navigator becomes fully free, including all features and future updates,
 without a trial, purchase, activation, licence key, installation limit, or licence
@@ -53,3 +53,19 @@ actual results and fixture limitations are recorded in [Verification](verificati
 
 Native macOS/Linux and Windows ARM64 acceptance remains unverified. Historical
 paid tests are evidence about their original releases, not free-release passes.
+
+Publication and retirement follow-through
+-----------------------------------------
+
+Marketplace publication was independently verified on 2026-10-30; the downloaded
+2.2.0 VSIX exactly matches the verified Desktop artifact. The free website demo
+is included in deployed website release 0.7.6. See [Verification](verification.md)
+for identities and timing.
+
+The independent private checkout is preserved at local-only z backup/proprietary/.
+All 163 file hashes matched across the move before Git pointer repair; both linked
+worktrees remain usable. Explicit source-export and VSIX exclusions protect the
+backup, with a synthetic-content regression test. The owner authorized reviewed
+pushes but will archive the private remote later. Browser interaction was stopped
+before Polar account inspection, so storefront retirement remains open and no
+customer benefits or records were changed.

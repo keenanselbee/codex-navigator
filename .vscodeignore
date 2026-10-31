@@ -3,6 +3,7 @@
 .vscode/**
 .vscode-test/**
 proprietary/**
+z backup/**
 docs/marketplace-release.md
 node_modules/**
 src/**

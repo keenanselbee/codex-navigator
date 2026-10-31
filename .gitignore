@@ -3,4 +3,5 @@ dist/
 .codex-temp/
 .vscode-test/
 /proprietary/
+/z backup/
 *.vsix

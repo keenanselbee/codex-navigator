@@ -1,7 +1,7 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.0**, fully free with no private build dependency.
+Current verified Desktop and Marketplace release: **2.2.0**, fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
@@ -48,12 +48,20 @@ waits for readiness. No packaged code changed after reservation.
 The Desktop VSIX and adjacent JSON receipt match their source SHA-256 hashes.
 The isolated installed extension was removed; the normal profile was unchanged.
 These fixtures do not test authenticated conversations, real credentials or native
-macOS/Linux/ARM64. No Git push, Marketplace publication, remote private-repository
+macOS/Linux/ARM64. At the original local acceptance milestone, no Git push, Marketplace publication, remote private-repository
 archival or live commerce changes occurred. Local-only evidence remains under
 .codex-temp, including failed diagnostic runs, exact acceptance inputs/results,
 logs named free-*, and free-transition-evidence-20261030/delivery.json. Retention
 notes describe reproduction and scope. Evidence-only documentation and test
 corrections are excluded from the VSIX and preserve its original revision/hash.
+
+Subsequent publication verification on 2026-10-30: the official gallery reports
+2.2.0 published at 2026-10-31 00:05:25 UTC (October 30, 17:05 PDT). Its downloaded
+440,916-byte VSIX has the same SHA-256 recorded above, matching both local and
+Desktop artifacts. No repackaging was needed. Website commit d05a2dc is included
+in deployed website release 0.7.6 (2026-10-30 23:11:16 UTC); the live Navigator
+demo script hashes match that deployment. These observations supersede the
+original milestone's publication limits without changing its test results.
 
 
 Verified Desktop package: 2.1.3

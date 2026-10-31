@@ -10,11 +10,12 @@ Build and checks
 ----------------
 
 `npm test` compiles and runs the unit tests. `npm run test:public-only`
-exports an explicit public source snapshot without `proprietary/`, then builds
-and tests the complete free extension. `npm run build` requires only the public
+exports an explicit public source snapshot without private or backup material,
+then builds and tests the complete free extension. `npm run build` requires only the public
 checkout and the pinned development dependencies.
 
-The independent `codex-navigator-private` repository at `proprietary/` is retired
+The independent `codex-navigator-private` repository at local-only
+`z backup/proprietary/` is retired
 historical material, ignored by the public parent. Preserve its source, history,
 and separate Git boundary; do not stage it in the parent. It is not a build or
 packaging dependency. Credentials belong in neither repository.
