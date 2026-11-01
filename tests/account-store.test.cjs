@@ -104,7 +104,8 @@ test('usage cache survives reopen, rejects late generations, and is removed by f
   const { open } = fixture(t), store = open();
   await store.enable();
   const account = await store.capture(auth());
-  const usage = { checkedAt: Date.now(), plan: 'plus', primary: { usedPercent: 30, windowDurationMins: 300, resetsAt: 1800000000 }, bankedResets: 2 };
+  const usage = { checkedAt: Date.now(), plan: 'plus', primary: { usedPercent: 30, windowDurationMins: 300, resetsAt: 1800000000 }, bankedResets: 2,
+    credits: { hasCredits: true, unlimited: false, balance: 1250.5 } };
   store.saveUsage(account.id, account.generation, { ...usage, refresh_token: 'must-not-persist' });
   assert.deepEqual(open().usage(account.id), usage);
   store.saveUsage(account.id, account.generation + 1, { ...usage, bankedResets: 8 });

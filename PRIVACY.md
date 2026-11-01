@@ -117,15 +117,17 @@ verification of the account's current billing subscription.
 Opening the Accounts page can request quota metadata from OpenAI through a
 temporary native Codex helper. It uses the saved access token in ephemeral
 storage, without passing a refresh token or altering the live sign-in. Only
-validated plan, quota percentages/windows, reset timestamps, banked-reset count,
-the earliest reported available-credit expiry and last-checked time are cached
+validated plan, quota percentages/windows, reset timestamps, ordinary-credit
+balance and availability/unlimited flags, banked-reset count,
+the earliest reported banked-reset expiry and last-checked time are cached
 locally alongside the matching account. Credit IDs and descriptions are not cached. Reads
 are sequential and bounded. Successful quota results are cached for five minutes.
 While Accounts is visible, missing usage retries after ten seconds, then with
 increasing delays up to five minutes. Closing the page stops those retries;
 closing it or starting a switch cancels unfinished reads. Forgetting an account
 also removes its cache.
-Unavailable responses keep the last known snapshot, identified by its timestamp.
+Unavailable responses keep the last known snapshot and its internal timestamp;
+the account tooltip does not display a separate Checked line.
 
 Choosing Use banked reset requests the selected account's available credits from
 OpenAI's ChatGPT service using its saved access token and workspace identifier.

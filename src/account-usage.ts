@@ -17,6 +17,7 @@ export interface AccountUsage {
   plan?: string;
   primary?: AccountUsageWindow;
   secondary?: AccountUsageWindow;
+  credits?: { hasCredits: boolean; unlimited: boolean; balance?: number };
   bankedResets?: number;
   /** Earliest expiry among available credits returned by Codex; Unix seconds. */
   bankedResetExpiresAt?: number;
@@ -63,13 +64,18 @@ export function sanitizeAccountUsage(value: unknown): AccountUsage | undefined {
   const primary = window(value.primary), secondary = window(value.secondary);
   if (primary) result.primary = primary;
   if (secondary) result.secondary = secondary;
+  if (object(value.credits) && typeof value.credits.hasCredits === 'boolean' && typeof value.credits.unlimited === 'boolean') {
+    result.credits = { hasCredits: value.credits.hasCredits, unlimited: value.credits.unlimited };
+    if (typeof value.credits.balance === 'number' && Number.isFinite(value.credits.balance) &&
+        value.credits.balance >= 0 && value.credits.balance <= Number.MAX_SAFE_INTEGER) result.credits.balance = value.credits.balance;
+  }
   if (Number.isSafeInteger(value.bankedResets) && (value.bankedResets as number) >= 0 &&
       (value.bankedResets as number) <= 1000000) result.bankedResets = value.bankedResets as number;
   if (result.bankedResets && Number.isSafeInteger(value.bankedResetExpiresAt) &&
       (value.bankedResetExpiresAt as number) > (value.checkedAt as number) / 1000 &&
       (value.bankedResetExpiresAt as number) <= 32503680000)
     result.bankedResetExpiresAt = value.bankedResetExpiresAt as number;
-  return result.plan !== undefined || result.primary || result.secondary || result.bankedResets !== undefined ? result : undefined;
+  return result.plan !== undefined || result.primary || result.secondary || result.credits || result.bankedResets !== undefined ? result : undefined;
 }
 
 /** Read only the Codex quota bucket. Invalid or absent fields remain unavailable. */
@@ -79,6 +85,10 @@ export function parseAccountUsage(raw: unknown, checkedAt = Date.now()): Account
   const bucket = object(byId) ? byId.codex ??
     (object(raw.rateLimits) && raw.rateLimits.limitId === 'codex' ? raw.rateLimits : undefined) : raw.rateLimits;
   const selected = object(bucket) && (bucket.limitId == null || bucket.limitId === 'codex') ? bucket : undefined;
+  const balanceCredits = object(selected?.credits) ? selected.credits : undefined;
+  // The native protocol supplies a decimal string, not currency or an expiry.
+  const balance = typeof balanceCredits?.balance === 'string' && balanceCredits.balance.length <= 64 &&
+    /^\d+(?:\.\d+)?$/.test(balanceCredits.balance) ? Number(balanceCredits.balance) : undefined;
   const credits = object(raw.rateLimitResetCredits) ? raw.rateLimitResetCredits : undefined;
   let earliestExpiry: number | undefined;
   // Only retain a timestamp, never credit identifiers or backend display text.
@@ -92,6 +102,7 @@ export function parseAccountUsage(raw: unknown, checkedAt = Date.now()): Account
     plan: selected?.planType,
     primary: selected?.primary,
     secondary: selected?.secondary,
+    credits: balanceCredits && { hasCredits: balanceCredits.hasCredits, unlimited: balanceCredits.unlimited, balance },
     bankedResets: credits?.availableCount,
     bankedResetExpiresAt: earliestExpiry,
   });

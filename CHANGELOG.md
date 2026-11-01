@@ -1,6 +1,14 @@
 Release Notes
 =============
 
+2.2.2
+-----
+
+- Show available Codex credits on one account-tooltip line, separately from banked
+  resets. Preserve unlimited and unavailable states; omit ordinary-credit expiry
+  because the native protocol does not supply it.
+- Remove the tooltip's Checked line while retaining cache freshness internally.
+
 2.2.1
 -----
 

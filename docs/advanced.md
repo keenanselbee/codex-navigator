@@ -317,7 +317,11 @@ require a trusted native local workspace.
 ### Usage and plans
 
 The account's second line shows last known quota. Hover for full identity, usage
-windows, reset times, banked-reset count and the observation time. Available expiry
+windows, reset times, banked-reset count and a single `Credits: 1,250` line.
+The tooltip omits the Checked line. Credit balances are last known values from
+the same usage refresh; unlimited, unavailable balances and no credits are
+distinguished. Ordinary-credit expiry is omitted because the current Codex
+protocol does not supply it. Available banked-reset expiry
 details use local time and may be incomplete. A passed cached date does not prove
 that quota replenished or automatically reduce the banked-reset count.
 

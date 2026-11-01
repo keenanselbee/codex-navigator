@@ -49,6 +49,48 @@ function usageWithClient(Client) {
   return exports;
 }
 
+test('ordinary credits use the Codex bucket and preserve only validated balance metadata', () => {
+  const raw = { rateLimitsByLimitId: { codex: { credits: { hasCredits: true, unlimited: false, balance: '1250.50', secret: 'private', expiresAt: 3000 } },
+    codex_other: { credits: { hasCredits: true, unlimited: true, balance: '9999' } } },
+    rateLimitResetCredits: { availableCount: 2, credits: [{ status: 'available', expiresAt: 4000 }] } };
+  const usage = parseAccountUsage(raw, 1000);
+  assert.deepEqual(usage.credits, { hasCredits: true, unlimited: false, balance: 1250.5 });
+  assert.equal(usage.bankedResetExpiresAt, 4000);
+  assert.deepEqual(sanitizeAccountUsage(JSON.parse(JSON.stringify(usage))), usage);
+  assert.equal(JSON.stringify(usage).includes('private'), false);
+  assert.equal(usage.credits.expiresAt, undefined, 'the inspected credit protocol has no expiry contract');
+  for (const balance of [null, '', ' ', '-1', 'NaN', 'Infinity', '1e6', '<script>', '9'.repeat(65), '9007199254740992', 123]) {
+    assert.deepEqual(parseAccountUsage({ rateLimits: { credits: { hasCredits: true, unlimited: false, balance } } }, 1000).credits,
+      { hasCredits: true, unlimited: false });
+  }
+  assert.equal(parseAccountUsage({ rateLimits: { credits: { hasCredits: false, unlimited: false, balance: '0' } } }, 1000).credits.balance, 0);
+  assert.deepEqual(parseAccountUsage({ rateLimits: { credits: { hasCredits: true, unlimited: true, balance: null } } }, 1000).credits,
+    { hasCredits: true, unlimited: true });
+  for (const credits of [undefined, null, {}, { hasCredits: 'true', unlimited: false }, { hasCredits: false, unlimited: 'false' }])
+    assert.equal(sanitizeAccountUsage({ checkedAt: 1000, plan: 'plus', credits }).credits, undefined);
+  for (const balance of [NaN, Infinity, -1, Number.MAX_SAFE_INTEGER + 1, '1250'])
+    assert.equal(sanitizeAccountUsage({ checkedAt: 1000, credits: { hasCredits: true, unlimited: false, balance } }).credits.balance, undefined);
+  assert.equal(resetEligibility(usage, 1000), 'unknown', 'ordinary credits never authorize spending a banked reset');
+});
+
+test('credit tooltip stays on one line with precise balances and honest missing states', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../media/account-menu.js'), 'utf8');
+  const start = source.indexOf('  function creditSummary('), end = source.indexOf('\n  function tooltip(', start);
+  assert.ok(start > 0 && end > start);
+  const context = {}; vm.createContext(context);
+  vm.runInContext(source.slice(start, end) + '\nthis.format = creditSummary;', context);
+  for (const balance of [0, 1250, 1250.5, 0.000000001, Number.MAX_SAFE_INTEGER]) {
+    const line = context.format({ hasCredits: true, unlimited: false, balance });
+    assert.equal(line, 'Credits: ' + balance.toLocaleString(undefined, { maximumSignificantDigits: 17 }));
+    assert.equal(line.includes('\n'), false);
+  }
+  assert.equal(context.format(), 'Credits: unavailable');
+  assert.equal(context.format({ hasCredits: true, unlimited: true }), 'Credits: unlimited');
+  assert.equal(context.format({ hasCredits: true, unlimited: false }), 'Credits: available (balance unavailable)');
+  assert.equal(context.format({ hasCredits: false, unlimited: false }), 'Credits: none');
+  assert.equal(context.format({ hasCredits: true, unlimited: false, balance: 'SECRET' }).includes('SECRET'), false);
+});
+
 test('banked expiry uses the earliest valid available credit and survives the cache whitelist', () => {
   const credits = [
     { status: 'available', expiresAt: 5000, id: 'private' },

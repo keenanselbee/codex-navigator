@@ -109,6 +109,14 @@ function createNavigatorAccounts(api, navigation) {
       + (remaining < 0 ? ' (passed; refresh usage)' : '');
   }
 
+  function creditSummary(credits) {
+    if (typeof credits?.hasCredits !== 'boolean' || typeof credits?.unlimited !== 'boolean') return 'Credits: unavailable';
+    if (credits.unlimited) return 'Credits: unlimited';
+    if (typeof credits.balance === 'number' && Number.isFinite(credits.balance) && credits.balance >= 0 && credits.balance <= Number.MAX_SAFE_INTEGER)
+      return 'Credits: ' + credits.balance.toLocaleString(undefined, { maximumSignificantDigits: 17 });
+    return credits.hasCredits ? 'Credits: available (balance unavailable)' : 'Credits: none';
+  }
+
   function tooltip(account) {
     const usage = account.usage;
     const lines = [identity(account)];
@@ -122,7 +130,7 @@ function createNavigatorAccounts(api, navigation) {
       if (reset !== 'unavailable') lines.push(label + ' reset: ' + reset);
     }
     lines.push('Banked resets: ' + (Number.isSafeInteger(usage?.bankedResets) ? usage.bankedResets : 'unavailable') + bankedExpiry(usage));
-    lines.push('Checked: ' + when(usage?.checkedAt));
+    lines.push(creditSummary(usage?.credits));
     if (account.usageProblem) lines.push('Usage: ' + account.usageProblem);
     return lines.join('\n');
   }
