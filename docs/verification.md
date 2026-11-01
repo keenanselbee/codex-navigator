@@ -1,13 +1,48 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.1**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.2**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.2
+-------------------------------
+
+Public build revision: `f7ad352d47493c4936d99ef8dfce991d910f05d0`.
+SHA-256: `797a8cc6d4e0dfc2bfc5dbf6e97fcd46323e513a00ba5e1c1aa67afab2b636e7`.
+Verified and delivered on 2026-11-01; 442,255 bytes and 67 archive entries.
+
+The account tooltip shows ordinary Codex credits on one line, separately from
+banked resets, and omits the Checked line. Unlimited and unavailable states remain
+distinct. The installed Codex 26.1021.22027 schema supplies no ordinary-credit
+expiry field, so no expiry is inferred from banked resets.
+
+All 332 unit tests, public-only compilation, full build, and disposable production
+packaging pass in public-only-VxVvaH. Focused checks cover validated balance
+parsing, bucket isolation, cache persistence, missing values, and decimal display.
+Isolated VS Code 1.143.1 integration passes initial, restart, and second-window
+checks in integration-fOYlrM, including real account-tooltip assertions for
+balance, unlimited, unavailable, and omitted Checked states. Two earlier runs
+stopped at the keyboard-focus precondition; the successful run retained that
+assertion. Documentation links, whitespace, and release metadata checks pass.
+
+Exact-archive installed acceptance passes installed, expired-record, active-record,
+damaged-record, and reinstall phases in installed-acceptance-PLzSyb. Each phase
+verifies 64 installed files and the manifest, free row actions, saved synthetic
+credentials, and ordinary Navigator data. Synthetic fixtures do not establish
+authenticated account balances or native macOS/Linux/ARM64 acceptance.
+
+The Desktop VSIX and adjacent JSON receipt match the originals. The temporary
+installed extension was removed; the normal profile was unchanged. No Git push
+or Marketplace publication was performed. Local-only logs, reproduction details,
+and retained test profiles are recorded in
+.codex-temp/credits-release-20261101-154713/RETENTION.txt. Evidence-only updates
+to this excluded document preserve the packaged revision and payload hashes.
 
 
 Verified Desktop package: 2.2.1
