@@ -30,9 +30,9 @@ export class Accounts implements vscode.Disposable {
   private checkedAt = 0;
   private refreshing?: Promise<void>;
   private usageRefresh?: Promise<void>;
+  private usageMaxAge = 300000;
+  private usageMissingOnly = false;
   private usageAbort?: AbortController;
-  private usageAttempts = new Map<string, number>();
-  private missingUsageAttempts = new Map<string, number>();
   private usageProblems = new Map<string, string>();
   private reset?: { accountId: string; generation: number; token: string; credits: BankedReset[]; retry?: boolean; usage?: AccountUsage; problem?: string };
   private resetResult?: { accountId: string; message: string; usagePending: boolean };
@@ -42,6 +42,7 @@ export class Accounts implements vscode.Disposable {
   private disposed = false;
   private closing?: Promise<void>;
   private timer: ReturnType<typeof setInterval>;
+  private focusSubscription: vscode.Disposable;
   private watcher?: FSWatcher;
   private debounce?: ReturnType<typeof setTimeout>;
   private captureQueued = false;
@@ -57,7 +58,11 @@ export class Accounts implements vscode.Disposable {
     const resolvedHome = path.resolve(options.home);
     const namespace = createHash('sha256').update(process.platform === 'win32' ? resolvedHome.toLowerCase() : resolvedHome).digest('hex');
     this.rollbackKey = 'codexNavigator.accountRollback.' + namespace;
-    this.timer = setInterval(() => { void this.refresh(); }, 10000);
+    this.timer = setInterval(() => { void this.refresh(); void this.refreshUsage(); }, 10000);
+    this.focusSubscription = vscode.window.onDidChangeWindowState(state => {
+      if (state.focused) void this.refreshUsage(false, false, 60000);
+      else void this.stopUsage();
+    });
     void this.refresh();
   }
   private allowed() {
@@ -99,29 +104,30 @@ export class Accounts implements vscode.Disposable {
     ...(this.loginEmail ? { loginEmail: this.loginEmail } : {}) };
   }
   /** Display-only metadata uses access tokens, never a second refresh-token owner. */
-  async refreshUsage(force = false, missingOnly = false): Promise<void> {
-    if (this.usageRefresh) return this.usageRefresh;
-    if (!this.allowed() || !this.store.enabled || this.busy || this.acting || this.reloadNeeded) return;
+  async refreshUsage(force = false, missingOnly = false, maxAge = 300000): Promise<void> {
+    if (!this.allowed() || !this.store.enabled || this.busy || this.acting || this.reloadNeeded || this.reset
+        || !force && !vscode.window.state.focused) return;
+    if (this.usageRefresh) {
+      const followup = force || maxAge < this.usageMaxAge || this.usageMissingOnly && !missingOnly || this.usageAbort?.signal.aborted;
+      await this.usageRefresh;
+      if (followup) await this.refreshUsage(force, missingOnly, maxAge);
+      return;
+    }
+    this.usageMaxAge = maxAge; this.usageMissingOnly = missingOnly;
     const controller = new AbortController(); this.usageAbort = controller;
     this.usageRefresh = (async () => {
       await this.refresh();
       if (!this.options.binary || !this.capability.supported || !this.capability.isolatedLogin || controller.signal.aborted) return;
       const accounts = this.store.list().sort((a, b) => Number(b.id === this.identity) - Number(a.id === this.identity));
       for (const account of accounts) {
-        if (controller.signal.aborted || !this.allowed() || !this.store.enabled || this.busy || this.acting) break;
-        const now = Date.now(), usage = this.store.usage(account.id);
-        const hasQuota = !!(usage?.primary || usage?.secondary);
-        if (missingOnly && hasQuota) continue;
-        const retryDelay = hasQuota ? 300000 : Math.min(300000,
-          10000 * 2 ** Math.max(0, (this.missingUsageAttempts.get(account.id) || 0) - 1));
-        if (now - (this.usageAttempts.get(account.id) || 0) < (force ? 15000 : retryDelay) ||
-            !force && hasQuota && now - usage!.checkedAt < 300000) continue;
+        if (controller.signal.aborted || !this.allowed() || !this.store.enabled || this.busy || this.acting
+            || !force && !vscode.window.state.focused) break;
+        const now = Date.now();
         const owner = randomUUID();
         if (!this.store.acquireLease(owner, now, 60000)) break;
-        this.usageAttempts.set(account.id, now);
-        if (!hasQuota) this.missingUsageAttempts.set(account.id, Math.min(6, (this.missingUsageAttempts.get(account.id) || 0) + 1));
         const deadline = setTimeout(() => controller.abort(), 15000);
         try {
+          if (!this.store.claimUsageCheck(account.id, account.generation, now, maxAge, force, missingOnly)) continue;
           const raw = await this.store.load(account.id);
           if (!raw || controller.signal.aborted || !this.allowed() || !this.store.enabled) continue;
           const result = await readAccountUsage(this.options.binary, path.join(this.context.globalStorageUri.fsPath, 'account-usage'), raw, controller.signal);
@@ -130,7 +136,7 @@ export class Accounts implements vscode.Disposable {
               this.store.saveUsage(account.id, account.generation, result);
             this.store.savePlan(account.id, account.generation, result.plan);
             if (result.primary || result.secondary) {
-              this.missingUsageAttempts.delete(account.id);
+              this.store.completeUsageCheck(account.id, now);
               if (this.resetResult?.accountId === account.id) this.resetResult.usagePending = false;
             }
             this.usageProblems.delete(account.id);
@@ -228,8 +234,8 @@ export class Accounts implements vscode.Disposable {
       if (this.progress !== 'Using banked reset...') { this.reset = undefined; this.changed(); }
       return;
     }
-    if (action === 'refreshUsage') { await this.refreshUsage(force === true); return; }
-    if (action === 'retryUsage') { await this.refreshUsage(false, true); return; }
+    if (action === 'refreshUsage') { await this.refreshUsage(force === true, false, 60000); return; }
+    if (action === 'retryUsage') { await this.refreshUsage(false, true, 60000); return; }
     if (action === 'cancelUsage') { await this.stopUsage(); return; }
     if (action === 'cancelLogin') { this.login?.abort(); return; }
     if (action === 'copyEmail') {
@@ -517,7 +523,7 @@ export class Accounts implements vscode.Disposable {
   }
   dispose() {
     if (this.disposed) return this.closing;
-    this.disposed = true; clearInterval(this.timer); clearTimeout(this.debounce); this.watcher?.close(); this.login?.abort(); this.usageAbort?.abort();
+    this.disposed = true; clearInterval(this.timer); this.focusSubscription.dispose(); clearTimeout(this.debounce); this.watcher?.close(); this.login?.abort(); this.usageAbort?.abort();
     if (!this.busy && !this.acting) this.closing = Promise.allSettled([this.refreshing, this.usageRefresh]).then(() => this.store.dispose());
     return this.closing;
   }

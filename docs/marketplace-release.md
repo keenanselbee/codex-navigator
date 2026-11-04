@@ -1,7 +1,7 @@
 Release preparation
 ===================
 
-Product: Codex Navigator 2.2.2 (account credit summary)
+Product: Codex Navigator 2.2.3 (automatic account usage refresh)
 Extension identity: keenanselbee.codex-navigator
 License: proprietary, with selected source available for inspection; see [licence terms](../LICENSE.md).
 

@@ -19,15 +19,18 @@ async function fixture(t, overrides = {}, options = {}) {
   const home = path.join(root, 'home'); fs.mkdirSync(home);
   const values = new Map(), globals = new Map(), commands = [], messages = [], calls = { read: 0, preflight: 0, login: 0, usage: 0 };
   let answer = 'Switch Account and Reload', active = options.activeWork, reloadFails = options.reloadFails;
+  let tick, focusChanged;
   const secrets = { async get(k) { return values.get(k); }, async store(k,v) { values.set(k,v); }, async delete(k) { values.delete(k); } };
   const vscode = { workspace: { isTrusted: true, getConfiguration: () => ({ get: () => options.wsl || false }) },
     env: { openExternal: async () => true, clipboard: { async writeText() {} } },
     Uri: { parse: value => value },
     commands: { async executeCommand(...args) { commands.push(args); if (args[0] === 'workbench.action.reloadWindow' && reloadFails) throw Error('synthetic reload failure'); } },
-    window: { async showWarningMessage(message) { messages.push(message); return typeof answer === 'function' ? answer(message) : answer; }, async showInformationMessage(message) { messages.push(message); return answer; } } };
+    window: { state: { focused: true }, onDidChangeWindowState(listener) { focusChanged = listener; return { dispose() { focusChanged = undefined; } }; },
+      async showWarningMessage(message) { messages.push(message); return typeof answer === 'function' ? answer(message) : answer; }, async showInformationMessage(message) { messages.push(message); return answer; } } };
   const exports = {};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/accounts'), 'utf8'), {
-    exports, process: options.platform ? { ...process, platform: options.platform } : process, Date: options.clock || Date, setInterval: () => 1, clearInterval() {}, setTimeout, clearTimeout, AbortController,
+    exports, process: options.platform ? { ...process, platform: options.platform } : process, Date: options.clock || Date,
+    setInterval: callback => { tick = callback; return 1; }, clearInterval() { tick = undefined; }, setTimeout, clearTimeout, AbortController,
     require: name => name === 'vscode' ? vscode : name === './account-store' ? require('../dist/account-store')
       : name === './account-usage' ? { ...require('../dist/account-usage'), readAccountUsage: overrides.readAccountUsage || (async () => {
         calls.usage++; return { checkedAt: Date.now(), plan: 'plus', primary: { usedPercent: overrides.readBankedResets ? 96 : 25, windowDurationMins: 300 }, bankedResets: 2 };
@@ -54,6 +57,8 @@ async function fixture(t, overrides = {}, options = {}) {
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
   });
   return { controller, Accounts: exports.Accounts, context, home, commands, calls, values, globals, secrets, messages, vscode,
+    async tick() { tick?.(); await controller.refreshing; await controller.usageRefresh; },
+    async focus(value) { vscode.window.state.focused = value; focusChanged?.(vscode.window.state); await controller.usageRefresh; },
     answer(value) { answer = value; }, trust(value) { vscode.workspace.isTrusted = value; }, active(value) { active = value; }, reloadFailure(value) { reloadFails = value; } };
 }
 
@@ -392,6 +397,64 @@ test('missing usage retries after ten seconds, backs off, and stops once quota i
   succeed = true; now++; await f.controller.act({ action: 'retryUsage' }); assert.equal(reads, 4);
   now += 600000; await f.controller.act({ action: 'retryUsage' }); assert.equal(reads, 4);
   await f.controller.refreshUsage(); assert.equal(reads, 5);
+});
+
+test('background usage checks run every five minutes, pause unfocused, and catch up on focus', async t => {
+  let now = Date.now() - 3600000, reads = 0;
+  const f = await fixture(t, { readAccountUsage: async () => {
+    reads++; return { checkedAt: now, primary: { usedPercent: reads, windowDurationMins: 300 } };
+  } }, { clock: { now: () => now } });
+  await f.tick(); assert.equal(reads, 0, 'disabled accounts never query usage');
+  fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
+  await f.controller.enable(); await f.tick(); assert.equal(reads, 1);
+  now += 299999; await f.tick(); assert.equal(reads, 1);
+  now++; await f.tick(); assert.equal(reads, 2);
+  await f.focus(false); now += 600000; await f.tick(); assert.equal(reads, 2);
+  await f.focus(true); assert.equal(reads, 3, 'focus catches up immediately');
+  await f.focus(false); await f.focus(true); assert.equal(reads, 3, 'focus does not repeat fresh reads');
+  now += 60000; await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 4, 'visible page uses one-minute freshness');
+  await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 4);
+  await f.controller.disable(); now += 600000; await f.tick(); assert.equal(reads, 4);
+  await f.controller.dispose(); await f.tick(); assert.equal(reads, 4);
+});
+
+test('cached usage failures back off while preserving the snapshot and recover on a manual refresh', async t => {
+  let now = Date.now(), reads = 0, fail = false;
+  const f = await fixture(t, { readAccountUsage: async () => {
+    reads++; if (fail) throw Error('offline');
+    return { checkedAt: now, primary: { usedPercent: reads, windowDurationMins: 300 } };
+  } }, { clock: { now: () => now } });
+  fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
+  await f.controller.enable(); await f.controller.act({ action: 'refreshUsage' });
+  const original = f.controller.snapshot().accounts[0].usage.checkedAt;
+  fail = true;
+  now += 60000; await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 2);
+  now += 59999; await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 2);
+  now++; await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 3);
+  now += 60000; await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 3, 'second failure waits two minutes');
+  assert.equal(f.controller.snapshot().accounts[0].usage.checkedAt, original);
+  fail = false; await f.controller.act({ action: 'refreshUsage', force: true }); assert.equal(reads, 4);
+  assert.equal(f.controller.snapshot().accounts[0].usage.checkedAt, now);
+  now += 60000; await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 5, 'success clears backoff');
+});
+
+test('opening Accounts during a background check preserves the stronger freshness request', async t => {
+  const now = Date.now(), started = gate(), finish = gate(), reads = [];
+  const f = await fixture(t, { readAccountUsage: async (_binary, _directory, raw) => {
+    reads.push(raw);
+    if (reads.length === 1) { started.open(); await finish.promise; }
+    return { checkedAt: now, primary: { usedPercent: 10, windowDurationMins: 300 } };
+  } }, { clock: { now: () => now } });
+  fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
+  await f.controller.enable();
+  const second = await f.controller.store.capture(auth('second'), true);
+  f.controller.store.saveUsage(second.id, second.generation, { checkedAt: now - 120000,
+    primary: { usedPercent: 20, windowDurationMins: 300 } });
+  const background = f.controller.refreshUsage(); await started.promise;
+  const opened = f.controller.act({ action: 'refreshUsage' });
+  finish.open(); await Promise.all([background, opened]);
+  assert.equal(reads.length, 2, 'opening does not wait for the next visible-page timer');
+  assert.equal(f.controller.store.usage(second.id).checkedAt, now);
 });
 
 test('plan metadata survives missing quota without replacing the last quota snapshot', async t => {

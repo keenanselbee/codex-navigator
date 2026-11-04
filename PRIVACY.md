@@ -114,20 +114,25 @@ The plan can also come from the remembered sign-in's identity metadata. It is
 retained independently of quota availability and is a last known label, not
 verification of the account's current billing subscription.
 
-Opening the Accounts page can request quota metadata from OpenAI through a
+While account switching is enabled and VS Code is focused, Navigator requests
+quota metadata from OpenAI every five minutes in the background, or every minute
+while Accounts is visible. Opening Accounts or returning focus to VS Code also
+refreshes usage at least a minute old. These checks use a
 temporary native Codex helper. It uses the saved access token in ephemeral
 storage, without passing a refresh token or altering the live sign-in. Only
 validated plan, quota percentages/windows, reset timestamps, ordinary-credit
 balance and availability/unlimited flags, banked-reset count,
 the earliest reported banked-reset expiry and last-checked time are cached
 locally alongside the matching account. Credit IDs and descriptions are not cached. Reads
-are sequential and bounded. Successful quota results are cached for five minutes.
-While Accounts is visible, missing usage retries after ten seconds, then with
-increasing delays up to five minutes. Closing the page stops those retries;
-closing it or starting a switch cancels unfinished reads. Forgetting an account
-also removes its cache.
-Unavailable responses keep the last known snapshot and its internal timestamp;
-the account tooltip does not display a separate Checked line.
+are sequential and bounded. Retry timestamps and failure counts are stored in
+the same local catalog to coordinate windows. Failed reads back off up to fifteen
+minutes for cached usage. Missing usage retries after ten seconds, increasing to
+five minutes while Accounts is visible; background retries wait five minutes.
+Closing the page cancels unfinished reads and returns to background checks.
+Leaving VS Code or starting a switch cancels unfinished reads; unfocused windows
+do not poll. Forgetting an account removes its cache and retry state.
+Unavailable responses keep the last known snapshot and timestamp, shown as
+"Updated ... ago" in the account tooltip.
 
 Choosing Use banked reset requests the selected account's available credits from
 OpenAI's ChatGPT service using its saved access token and workspace identifier.

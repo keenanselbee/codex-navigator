@@ -57,6 +57,12 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     assert.ok(result.title.includes('Credits: ' + (1250).toLocaleString()));
     assert.equal(result.title.split('\n').filter(line => line.startsWith('Credits:')).length, 1);
     assert.ok(!result.title.includes('Checked:'));
+    assert.ok(result.title.includes('Updated just now'));
+    const checkedAt = first.usage.checkedAt;
+    first.usage.checkedAt = Date.now() - 5 * 60000;
+    await provider.publishAccounts();
+    assert.match((await probe()).title, /Updated 5m ago/);
+    first.usage.checkedAt = checkedAt;
     const credits = first.usage.credits;
     first.usage.credits = { hasCredits: true, unlimited: true };
     await provider.publishAccounts();
@@ -81,7 +87,8 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     assert.equal(result.horizontalOverflow, false);
     assert.ok(result.gridColumns >= 1);
     await until(() => calls.some(call => call.action === 'refreshUsage'), 'page open requests usage');
-    await until(() => calls.some(call => call.action === 'retryUsage'), 'visible Accounts retries missing usage after ten seconds');
+    const refreshes = calls.filter(call => call.action === 'refreshUsage').length;
+    await until(() => calls.filter(call => call.action === 'refreshUsage').length > refreshes, 'visible Accounts schedules freshness checks');
 
     second.plan = 'pro'; await provider.publishAccounts();
     assert.ok((await probe()).text.includes('Pro 200'), 'Pro 200 stays distinct from Pro 100');

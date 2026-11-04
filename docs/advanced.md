@@ -318,16 +318,22 @@ require a trusted native local workspace.
 
 The account's second line shows last known quota. Hover for full identity, usage
 windows, reset times, banked-reset count and a single `Credits: 1,250` line.
-The tooltip omits the Checked line. Credit balances are last known values from
+The tooltip shows "Updated ... ago" for cached usage. Credit balances are last known values from
 the same usage refresh; unlimited, unavailable balances and no credits are
 distinguished. Ordinary-credit expiry is omitted because the current Codex
 protocol does not supply it. Available banked-reset expiry
 details use local time and may be incomplete. A passed cached date does not prove
 that quota replenished or automatically reduce the banked-reset count.
 
-**Refresh usage** retries account checks. Accounts refreshes stale
-information on open and retries missing usage while visible. Closing it stops
-those retries. Missing data means unavailable, not zero. Expired sign-ins, older
+**Refresh usage** retries account checks. While VS Code is focused, saved usage
+refreshes every five minutes in the background and every minute while Accounts
+is visible. Opening Accounts shows cached values immediately and refreshes values
+at least a minute old. Returning focus to VS Code also checks for stale usage.
+Closing Accounts cancels unfinished reads and returns to the background schedule;
+leaving VS Code pauses checks. Failed reads back off across windows, up to fifteen
+minutes for cached usage. Missing usage retries from ten seconds up to five
+minutes while Accounts is visible, or every five minutes in the background.
+Missing data means unavailable, not zero. Expired sign-ins, older
 Codex runtimes or managed policies can prevent usage reads while switching remains
 usable. These checks do not refresh credentials or change the active sign-in.
 

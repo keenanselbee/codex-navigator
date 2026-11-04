@@ -1,6 +1,15 @@
 Release Notes
 =============
 
+2.2.3
+-----
+
+- Refresh saved account usage every five minutes while VS Code is focused and
+  every minute while Accounts is visible. Show cached values immediately and
+  refresh stale usage when opening Accounts or returning to VS Code.
+- Share retry delays across windows, back off after failed checks, and show
+  "Updated ... ago" in each account tooltip. Preserve last known usage on failure.
+
 2.2.2
 -----
 

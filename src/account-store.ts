@@ -148,6 +148,8 @@ export class AccountStore {
           INSERT OR IGNORE INTO credential_keys (secret_key, account_id) SELECT secret_key, id FROM accounts;
           CREATE TABLE IF NOT EXISTS exclusions (id TEXT PRIMARY KEY);
           CREATE TABLE IF NOT EXISTS account_usage (account_id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS usage_checks (account_id TEXT PRIMARY KEY, attempted_at INTEGER NOT NULL,
+            retry_at INTEGER NOT NULL, failures INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS reset_attempts (account_id TEXT PRIMARY KEY, snapshot TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS lease (id INTEGER PRIMARY KEY CHECK (id = 1), owner TEXT NOT NULL, expires INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS pending (id INTEGER PRIMARY KEY CHECK (id = 1), account_id TEXT NOT NULL,
@@ -195,6 +197,36 @@ export class AccountStore {
 
   clearUsage(id: string): void {
     this.transaction(() => this.db.prepare('DELETE FROM account_usage WHERE account_id = ?').run(id));
+  }
+
+  /** Claim under the account lease; freshness and retry delays are shared by all windows. */
+  claimUsageCheck(id: string, generation: number, now: number, maxAge: number, force: boolean, missingOnly: boolean): boolean {
+    return this.transaction(() => {
+      const account = this.db.prepare('SELECT generation FROM accounts WHERE id = ?').get(id);
+      if (!this.enabled || !account || Number(account.generation) !== generation) return false;
+      const usage = this.usage(id), hasQuota = !!(usage?.primary || usage?.secondary);
+      if (missingOnly && hasQuota) return false;
+      const check = this.db.prepare('SELECT * FROM usage_checks WHERE account_id = ?').get(id);
+      if (force) {
+        if (check && now - Number(check.attempted_at) < 15000) return false;
+      } else {
+        if (hasQuota && now >= usage!.checkedAt && now - usage!.checkedAt < maxAge) return false;
+        if (check && now >= Number(check.attempted_at) &&
+            (now < Number(check.retry_at) || maxAge === 300000 && now - Number(check.attempted_at) < maxAge)) return false;
+      }
+      const failures = Math.min(8, Number(check?.failures || 0) + 1);
+      const delay = Math.min(hasQuota ? 900000 : 300000, (hasQuota ? 60000 : 10000) * 2 ** (failures - 1));
+      // Reserve the retry delay before starting I/O, including failed or interrupted reads.
+      this.db.prepare(`INSERT INTO usage_checks VALUES (?, ?, ?, ?)
+        ON CONFLICT(account_id) DO UPDATE SET attempted_at = excluded.attempted_at,
+          retry_at = excluded.retry_at, failures = excluded.failures`).run(id, now, now + delay, failures);
+      return true;
+    });
+  }
+
+  completeUsageCheck(id: string, attemptedAt: number): void {
+    this.db.prepare('UPDATE usage_checks SET retry_at = 0, failures = 0 WHERE account_id = ? AND attempted_at = ?')
+      .run(id, attemptedAt);
   }
 
   resetAttempt(id: string): ResetAttempt | undefined {
@@ -401,6 +433,7 @@ export class AccountStore {
       if (!row || keys.some(key => key.secret_key === row.secret_key)) {
         this.db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
         this.db.prepare('DELETE FROM account_usage WHERE account_id = ?').run(id);
+        this.db.prepare('DELETE FROM usage_checks WHERE account_id = ?').run(id);
         this.db.prepare('DELETE FROM reset_attempts WHERE account_id = ?').run(id);
         this.db.prepare('DELETE FROM pending WHERE account_id = ?').run(id);
       }

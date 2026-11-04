@@ -14,10 +14,18 @@ offers label and management actions. Messages contain metadata and validated
 action IDs, never credentials. Chat context menus remain native.
 No code is injected into Codex, and no Codex or VS Code bundle is modified.
 
-Opening Accounts or choosing Refresh usage starts sequential checks under the
-account lease. Successful quota results are cached for five minutes. While the
-page is visible, missing usage retries after ten seconds, with increasing delays
-up to five minutes. Closing Accounts stops retries and cancels unfinished reads.
+The focused extension host checks saved usage every five minutes, even when
+Accounts is closed. The visible page requests one-minute freshness, including
+on open; returning window focus also requests one-minute freshness. The host's
+ten-second scheduler and page requests share sequential checks under the account
+lease. Freshness and retry reservations are checked atomically in the shared
+catalog after acquiring that lease, preventing duplicate reads across windows.
+Failures with cached quota back off from one minute up to fifteen minutes;
+missing quota backs off from ten seconds to five minutes. Background retries
+wait at least five minutes. Success clears backoff, and manual refresh bypasses
+it with a shared fifteen-second cooldown. Unfocused hosts do not poll.
+Closing Accounts cancels unfinished reads and returns to the background schedule.
+Usage tooltips show the age of the last successful snapshot.
 An isolated ephemeral helper receives only the access token and workspace ID;
 it cannot rotate a refresh token or replace the active auth file. Switching or
 closing the page cancels optional reads. The home-scoped catalog retains only

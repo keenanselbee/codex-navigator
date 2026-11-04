@@ -131,6 +131,10 @@ function createNavigatorAccounts(api, navigation) {
     }
     lines.push('Banked resets: ' + (Number.isSafeInteger(usage?.bankedResets) ? usage.bankedResets : 'unavailable') + bankedExpiry(usage));
     lines.push(creditSummary(usage?.credits));
+    if (Number.isFinite(usage?.checkedAt) && usage.checkedAt > 0) {
+      const minutes = Math.max(0, Math.floor((Date.now() - usage.checkedAt) / 60000));
+      lines.push(minutes === 0 ? 'Updated just now' : 'Updated ' + (minutes < 60 ? minutes + 'm' : Math.floor(minutes / 60) + 'h') + ' ago');
+    }
     if (account.usageProblem) lines.push('Usage: ' + account.usageProblem);
     return lines.join('\n');
   }
@@ -170,9 +174,15 @@ function createNavigatorAccounts(api, navigation) {
     usageRetry = setInterval(() => {
       if (page.hidden || resetAccountId || document.hidden || pendingAction || state?.busy || state?.usageRefreshing
           || !state?.enabled || !state?.supported) return;
-      if (state.accounts?.some(account => !account.usage?.primary && !account.usage?.secondary)) post('retryUsage');
+      post('refreshUsage');
     }, 10000);
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (page.hidden) return;
+    if (document.hidden) post('cancelUsage');
+    else post('refreshUsage');
+  });
 
   function startRename(account) {
     contextAccountId = undefined;

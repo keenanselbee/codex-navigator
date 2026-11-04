@@ -55,6 +55,28 @@ test('reset journal is shared across stores, retained while disabled, and remove
   await store.forget(account.id); assert.equal(peer.resetAttempt(account.id), undefined);
 });
 
+test('usage claims share freshness, failure backoff, and manual cooldown across windows', async t => {
+  const f = fixture(t), store = f.open(), peer = f.open();
+  await store.enable(); const account = await store.capture(auth(), true);
+  const claim = (target, now, force = false) => target.claimUsageCheck(account.id, account.generation, now, 60000, force, false);
+  assert.equal(claim(store, 1000000), true);
+  assert.equal(claim(peer, 1000000), false);
+  assert.equal(claim(peer, 1009999), false);
+  assert.equal(claim(peer, 1010000), true);
+  assert.equal(claim(store, 1029999), false, 'a failed peer read doubles the shared delay');
+  assert.equal(claim(store, 1030000), true);
+  store.saveUsage(account.id, account.generation, { checkedAt: 1030000, primary: { usedPercent: 25, windowDurationMins: 300 } });
+  store.completeUsageCheck(account.id, 1030000);
+  assert.equal(claim(peer, 1044999, true), false);
+  assert.equal(claim(peer, 1089999), false);
+  assert.equal(claim(peer, 1090000), true);
+  assert.equal(claim(store, 1090000), false);
+  await store.forget(account.id);
+  assert.equal(claim(peer, 2000000, true), false);
+  const remembered = await store.capture(auth(), true);
+  assert.equal(peer.claimUsageCheck(remembered.id, remembered.generation, 1090001, 60000, false, false), true, 'forget removes old retry state');
+});
+
 test('legacy account migrations exclude other writers and preserve saved metadata', t => {
   const { directory, secrets, open } = fixture(t);
   const { DatabaseSync } = require('node:sqlite');
