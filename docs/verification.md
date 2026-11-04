@@ -1,13 +1,47 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.2**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.3**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.3
+-------------------------------
+
+Public build revision: `b5df4f366512e668b88e4b3bc775ac7dcc9b4559`.
+SHA-256: `779b2c87a9f17ca9aa97899c1fd686ee0c8693c2346e3aed37422f8ea4b1cbf9`.
+Verified and delivered on 2026-11-04; 443,313 bytes and 67 archive entries.
+
+Saved usage refreshes every five minutes in focused windows and every minute
+while Accounts is visible. Opening Accounts and returning focus request fresh
+values once the cache is a minute old. Shared retry reservations prevent duplicate
+reads across windows, failures back off, and tooltips show the last update age.
+Opening Accounts during a background read preserves the stronger freshness request.
+
+All 336 unit tests, compilation, full build, and disposable production packaging
+pass in public-only-SMiDfV. Regression coverage includes polling intervals,
+focus pause/resume, concurrent requests, shared cooldown/backoff, cache retention,
+and manual recovery. Isolated VS Code 1.143.1 integration passes initial, restart,
+and second-window checks in integration-GTpfl9, including visible-page polling
+and update-age tooltips. Documentation links, hosted listing images, whitespace,
+and release metadata checks pass.
+
+The exact release archive passes installed, expired-record, active-record,
+damaged-record, and reinstall acceptance in installed-acceptance-uiDHsk. Each
+phase verifies 64 installed files and the manifest. Synthetic fixtures do not
+establish authenticated account usage or native macOS/Linux/ARM64 acceptance.
+
+The Desktop VSIX and receipt match the originals. The isolated installed extension
+was removed; the normal profile was unchanged. No Git push or Marketplace
+publication was performed. Local-only evidence and reproduction details are in
+.codex-temp/usage-refresh-d136eea7c6bb43c4ba93ea5a3d977a5a/RETENTION.txt.
+Superseded successful task snapshots were removed after retaining their logs.
+This excluded evidence document does not change the packaged revision or payload.
 
 
 Verified Desktop package: 2.2.2
