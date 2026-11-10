@@ -127,7 +127,8 @@ export class Accounts implements vscode.Disposable {
         if (!this.store.acquireLease(owner, now, 60000)) break;
         const deadline = setTimeout(() => controller.abort(), 15000);
         try {
-          if (!this.store.claimUsageCheck(account.id, account.generation, now, maxAge, force, missingOnly)) continue;
+          const accountMaxAge = account.id === this.identity ? Math.min(maxAge, 60000) : maxAge;
+          if (!this.store.claimUsageCheck(account.id, account.generation, now, accountMaxAge, force, missingOnly)) continue;
           const raw = await this.store.load(account.id);
           if (!raw || controller.signal.aborted || !this.allowed() || !this.store.enabled) continue;
           const result = await readAccountUsage(this.options.binary, path.join(this.context.globalStorageUri.fsPath, 'account-usage'), raw, controller.signal);

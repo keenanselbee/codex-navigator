@@ -399,7 +399,7 @@ test('missing usage retries after ten seconds, backs off, and stops once quota i
   await f.controller.refreshUsage(); assert.equal(reads, 5);
 });
 
-test('background usage checks run every five minutes, pause unfocused, and catch up on focus', async t => {
+test('selected account usage checks run every minute, pause unfocused, and catch up on focus', async t => {
   let now = Date.now() - 3600000, reads = 0;
   const f = await fixture(t, { readAccountUsage: async () => {
     reads++; return { checkedAt: now, primary: { usedPercent: reads, windowDurationMins: 300 } };
@@ -407,7 +407,7 @@ test('background usage checks run every five minutes, pause unfocused, and catch
   await f.tick(); assert.equal(reads, 0, 'disabled accounts never query usage');
   fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
   await f.controller.enable(); await f.tick(); assert.equal(reads, 1);
-  now += 299999; await f.tick(); assert.equal(reads, 1);
+  now += 59999; await f.tick(); assert.equal(reads, 1);
   now++; await f.tick(); assert.equal(reads, 2);
   await f.focus(false); now += 600000; await f.tick(); assert.equal(reads, 2);
   await f.focus(true); assert.equal(reads, 3, 'focus catches up immediately');
@@ -416,6 +416,21 @@ test('background usage checks run every five minutes, pause unfocused, and catch
   await f.controller.act({ action: 'refreshUsage' }); assert.equal(reads, 4);
   await f.controller.disable(); now += 600000; await f.tick(); assert.equal(reads, 4);
   await f.controller.dispose(); await f.tick(); assert.equal(reads, 4);
+});
+
+test('background checks keep other saved accounts on five-minute freshness', async t => {
+  let now = Date.now() - 3600000;
+  const reads = [];
+  const f = await fixture(t, { readAccountUsage: async (_binary, _directory, raw) => {
+    reads.push(raw); return { checkedAt: now, primary: { usedPercent: 20, windowDurationMins: 300 } };
+  } }, { clock: { now: () => now } });
+  const selected = auth('first'), other = auth('second');
+  fs.writeFileSync(path.join(f.home, 'auth.json'), selected);
+  await f.controller.enable(); await f.controller.store.capture(other, true);
+  await f.tick(); assert.deepEqual(reads, [selected, other]);
+  now += 60000; await f.tick(); assert.deepEqual(reads, [selected, other, selected]);
+  now += 239999; await f.tick(); assert.equal(reads.filter(raw => raw === other).length, 1);
+  now++; await f.tick(); assert.equal(reads.filter(raw => raw === other).length, 2);
 });
 
 test('cached usage failures back off while preserving the snapshot and recover on a manual refresh', async t => {

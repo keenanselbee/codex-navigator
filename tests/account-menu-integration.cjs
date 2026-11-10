@@ -9,7 +9,7 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     workspace: 'Personal workspace', selected: true, plan: 'Plus',
     usage: { checkedAt: Date.now(), primary: { usedPercent: 25, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 3600 },
       secondary: { usedPercent: 40, windowDurationMins: 10080, resetsAt: Math.floor(Date.now() / 1000) + 86400 }, bankedResets: 2,
-      bankedResetExpiresAt: Math.floor(Date.now() / 1000) + 86400, credits: { hasCredits: true, unlimited: false, balance: 1250 } } };
+      bankedResetExpiresAt: Math.floor(Date.now() / 1000) + 86400, credits: { hasCredits: true, unlimited: false, balance: 1250.99 } } };
   const second = { id: 'b'.repeat(32), generation: 2, name: '<script>Work</script>', email: 'second@example.invalid',
     workspace: 'Work workspace', selected: false, plan: 'prolite' };
   const state = { enabled: true, supported: true, label: 'Remembering accounts',
@@ -41,6 +41,13 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     assert.equal(result.rows, 2);
     assert.equal(result.add, true);
     assert.equal(result.selected, true);
+    assert.equal(companion.description, '60% left');
+    first.usage.secondary.usedPercent = 100;
+    await provider.publishAccounts();
+    assert.equal(companion.description, (1250).toLocaleString() + ' credits');
+    first.usage.secondary.usedPercent = 40;
+    await provider.publishAccounts();
+    assert.equal(companion.description, '60% left');
     assert.equal(result.script, false);
     assert.ok(result.text.includes('<script>Work</script>'), 'metadata remains literal text');
     assert.ok(result.text.includes('first@example.invalid'), 'email is the default title');
@@ -55,6 +62,7 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     assert.ok(result.title.includes(new Date(first.usage.bankedResetExpiresAt * 1000).toLocaleString(undefined,
       { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
     assert.ok(result.title.includes('Credits: ' + (1250).toLocaleString()));
+    assert.equal(result.title.split('\n').find(line => line.startsWith('Credits:')), 'Credits: ' + (1250).toLocaleString());
     assert.equal(result.title.split('\n').filter(line => line.startsWith('Credits:')).length, 1);
     assert.ok(!result.title.includes('Checked:'));
     assert.ok(result.title.includes('Updated just now'));

@@ -1,6 +1,16 @@
 Release Notes
 =============
 
+2.2.4
+-----
+
+- Show the selected account's remaining usage beside the Navigator heading,
+  switching to available credits when the displayed remaining quota reaches 0%.
+- Display credit balances as whole numbers, omitting the fractional part.
+- Refresh the selected account every minute while VS Code is focused. Other
+  saved accounts retain five-minute background checks and one-minute checks
+  while Accounts is visible.
+
 2.2.3
 -----
 

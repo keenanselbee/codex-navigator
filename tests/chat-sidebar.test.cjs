@@ -59,6 +59,45 @@ test('notification observation uses eligible rows and stops with the hidden view
   } finally { f.sidebar.dispose(); }
 });
 
+test('title usage follows the selected account and switches to whole credits at zero', async () => {
+  const f = fixture();
+  const quota = usedPercent => ({ usedPercent, windowDurationMins: 300 });
+  const selected = { selected: true, usage: { primary: quota(25), secondary: quota(60),
+    credits: { hasCredits: true, unlimited: false, balance: 1250.99 } } };
+  const state = { enabled: true, supported: true, accounts: [
+    { selected: false, usage: { primary: quota(99) } }, selected] };
+  f.sidebar.accounts = { snapshot: () => state };
+  try {
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '40% left');
+    await f.sidebar.refresh(); assert.equal(f.view.description, '40% left', 'chat refresh preserves usage');
+    selected.usage.secondary = quota(100);
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, (1250).toLocaleString() + ' credits');
+    selected.usage.secondary = quota(99.6);
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, (1250).toLocaleString() + ' credits');
+    selected.usage.credits = { hasCredits: true, unlimited: true };
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, 'Unlimited credits');
+    selected.usage.credits = { hasCredits: true, unlimited: false };
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, 'Credits available');
+    selected.usage.credits = { hasCredits: false, unlimited: false, balance: 0 };
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '0% left');
+    delete selected.usage.credits;
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '0% left');
+    selected.usage = {};
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
+    selected.usage = { primary: quota(10) };
+    state.enabled = false;
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
+    state.enabled = true; state.supported = false;
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
+    state.supported = true; selected.selected = false;
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
+    selected.selected = true;
+    f.sidebar.profiles = { current: { id: 'work', name: 'Work' }, get: (key, fallback) =>
+      key === 'profileView.v1' ? { workspaceOnly: true } : key === 'profileSelection.v1' ? {} : fallback };
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '90% left / Work / Workspace / Selected chats');
+  } finally { f.sidebar.dispose(); }
+});
+
 test('opening accounts delivers once whether the view becomes ready before or after focus', async () => {
   for (const readyFirst of [true, false]) {
     const f = fixture();

@@ -113,7 +113,7 @@ function createNavigatorAccounts(api, navigation) {
     if (typeof credits?.hasCredits !== 'boolean' || typeof credits?.unlimited !== 'boolean') return 'Credits: unavailable';
     if (credits.unlimited) return 'Credits: unlimited';
     if (typeof credits.balance === 'number' && Number.isFinite(credits.balance) && credits.balance >= 0 && credits.balance <= Number.MAX_SAFE_INTEGER)
-      return 'Credits: ' + credits.balance.toLocaleString(undefined, { maximumSignificantDigits: 17 });
+      return 'Credits: ' + Math.floor(credits.balance).toLocaleString();
     return credits.hasCredits ? 'Credits: available (balance unavailable)' : 'Credits: none';
   }
 

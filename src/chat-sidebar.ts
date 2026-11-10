@@ -13,7 +13,7 @@ import { normaliseColour } from './colours';
 import { chatPins, placePinnedChats } from './chat-pins';
 import { highlightMode } from './highlight-settings';
 import { HookAdmission, HookReadiness } from './hook-admission';
-import type { Accounts } from './accounts';
+import type { Accounts, AccountMenuState } from './accounts';
 
 export interface SidebarChat extends RecentConversation {
   label: string;
@@ -40,6 +40,26 @@ const actions: Record<string, string> = {
   automatic: 'useAutomaticScope', clear: 'clearRepository',
 };
 const nameActions = ['rename', 'originalName', 'resetName'];
+
+function accountUsageLabel(state?: AccountMenuState): string {
+  if (!state?.enabled || !state.supported) return '';
+  const usage = state.accounts.find(account => account.selected)?.usage;
+  const windows = [usage?.primary, usage?.secondary].filter(window => window && Number.isFinite(window.usedPercent)
+    && window.usedPercent >= 0 && window.usedPercent <= 100);
+  if (!windows.length) return '';
+  const remaining = Math.round(Math.min(...windows.map(window => 100 - window!.usedPercent)));
+  const credits = usage?.credits;
+  if (remaining === 0 && credits) {
+    if (credits.unlimited) return 'Unlimited credits';
+    if (credits.hasCredits) {
+      if (typeof credits.balance === 'number' && Number.isFinite(credits.balance)
+          && credits.balance > 0 && credits.balance <= Number.MAX_SAFE_INTEGER)
+        return Math.floor(credits.balance).toLocaleString() + ' credits';
+      if (credits.balance === undefined) return 'Credits available';
+    }
+  }
+  return remaining + '% left';
+}
 
 function chatNames(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -76,7 +96,17 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
   private accountsViewReady = false;
   get hasActiveWork() { return this.rows.some(row => row.activity === 'working' || row.activity === 'waiting'); }
   async publishAccounts() {
-    if (this.accounts && this.view) await this.view.webview.postMessage({ type: 'accounts', state: this.accounts.snapshot() });
+    const state = this.accounts?.snapshot();
+    this.updateDescription(state);
+    if (state && this.view) await this.view.webview.postMessage({ type: 'accounts', state });
+  }
+  private updateDescription(state = this.accounts?.snapshot()) {
+    if (!this.view) return;
+    const profile = this.profiles?.current;
+    const preferences = this.profiles?.get<{ workspaceOnly?: boolean }>('profileView.v1', {}) ?? {};
+    const selection = this.profiles?.get<Record<string, RecentConversation>>('profileSelection.v1');
+    this.view.description = [accountUsageLabel(state), profile && profile.id !== 'default' ? profile.name : '',
+      preferences.workspaceOnly ? 'Workspace' : '', selection ? 'Selected chats' : ''].filter(Boolean).join(' / ');
   }
   async showAccounts() {
     this.accountsRequested = true;
@@ -206,7 +236,7 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     if (this.profiles?.shared('browsingCompleted', false)) this.hookAdmission.completed = true;
     const { welcome, notice } = this.hookAdmission.update(readiness);
     if (readiness.ready && this.profiles && !this.profiles.shared('browsingCompleted', false)) await this.profiles.updateShared('browsingCompleted', true);
-    if (this.view) this.view.description = [profile && profile.id !== 'default' ? profile.name : '', preferences.workspaceOnly ? 'Workspace' : '', selection ? 'Selected chats' : ''].filter(Boolean).join(' / ');
+    this.updateDescription();
     const profileToken = profile?.id ?? 'default';
     const profileChanged = profileToken !== this.publishedProfile;
     this.publishedProfile = profileToken;

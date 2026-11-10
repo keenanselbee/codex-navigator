@@ -73,15 +73,15 @@ test('ordinary credits use the Codex bucket and preserve only validated balance 
   assert.equal(resetEligibility(usage, 1000), 'unknown', 'ordinary credits never authorize spending a banked reset');
 });
 
-test('credit tooltip stays on one line with precise balances and honest missing states', () => {
+test('credit tooltip shows whole balances and honest missing states', () => {
   const source = fs.readFileSync(path.join(__dirname, '../media/account-menu.js'), 'utf8');
   const start = source.indexOf('  function creditSummary('), end = source.indexOf('\n  function tooltip(', start);
   assert.ok(start > 0 && end > start);
   const context = {}; vm.createContext(context);
   vm.runInContext(source.slice(start, end) + '\nthis.format = creditSummary;', context);
-  for (const balance of [0, 1250, 1250.5, 0.000000001, Number.MAX_SAFE_INTEGER]) {
+  for (const balance of [0, 1250, 1250.5, 1250.99, 0.000000001, Number.MAX_SAFE_INTEGER]) {
     const line = context.format({ hasCredits: true, unlimited: false, balance });
-    assert.equal(line, 'Credits: ' + balance.toLocaleString(undefined, { maximumSignificantDigits: 17 }));
+    assert.equal(line, 'Credits: ' + Math.floor(balance).toLocaleString());
     assert.equal(line.includes('\n'), false);
   }
   assert.equal(context.format(), 'Credits: unavailable');
