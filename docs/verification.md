@@ -1,13 +1,45 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.3**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.4**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.4
+-------------------------------
+
+Public build revision: `be02b48619ffc77e6b8d98a3088d4dc4c20bf9e1`.
+SHA-256: `abf6bab973a5fb190f757344bea5612f2a19e14e78f1ea6162b2d81e0f8c05fc`.
+Verified and delivered on 2026-11-10; 444,355 bytes and 67 archive entries.
+
+The Navigator heading shows the selected account's remaining quota, switching to
+whole-number credits when quota is zero and credits are available. Account credit
+balances omit fractions. The selected account refreshes every minute while the
+window is focused; other accounts retain their existing refresh schedule.
+
+All 341 unit tests, compilation, full build, and disposable production packaging
+pass in public-only-9lBzz8. Isolated VS Code 1.143.1 integration passes initial,
+restart, and second-window checks in integration-OBmxKS, including heading changes
+and whole-credit tooltips. Documentation links, whitespace, and release metadata
+checks pass. Pre-existing test-cleanup changes used by the verification harness
+remain outside the release commit and packaged payload.
+
+Production packaging used a clean detached worktree of the public build revision.
+The exact archive passes installed, expired-record, active-record, damaged-record,
+and reinstall acceptance in installed-acceptance-tTFFRk. Each phase verifies 64
+installed files and the manifest. Synthetic fixtures do not establish authenticated
+account usage or native macOS/Linux/ARM64 acceptance.
+
+The Desktop VSIX and paired receipt match the originals in dist/. The isolated
+installed extension was removed; the normal profile was unchanged. No Git push
+or Marketplace publication was performed. Local-only evidence and reproduction
+details are retained in .codex-temp/heading-release-fDZ7V2/RETENTION.txt.
+This excluded evidence document preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.3
