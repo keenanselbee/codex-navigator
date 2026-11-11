@@ -1,13 +1,48 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.4**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.5**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.5
+-------------------------------
+
+Public build revision: `8a88d9131b0c39cccc076dec663cfc76af385627`.
+SHA-256: `1d87659292107a88248227b6d606f086dc8a9c0953ce223988cd50edff07b808`.
+Verified and delivered on 2026-11-11; 533,644 bytes and 274 archive entries.
+
+The native toolbar shows one usage ring after Accounts, with five-hour priority,
+weekly-only fallback, and a weekly hard stop. Available credits replace exhausted
+quota with a neutral icon. Missing or expired usage stays unknown. The heading
+retains profile/filter labels, and clicking the indicator shows current details.
+Light/dark icon assets and hidden command contributions cover percentage states.
+
+All 345 unit tests, compilation, full build, and disposable production packaging
+pass in public-only-KbNQZI. Focused checks cover fractional remaining quota,
+window selection, credits, unknown states, context updates, and toolbar ordering.
+Isolated VS Code 1.143.1 integration passes initial, restart, and second-window
+checks in integration-HZCgyw. Documentation links and whitespace checks pass.
+Pre-existing test-cleanup and verification-policy edits remain outside the release
+commit; the verification harness used the current local test-cleanup tools.
+
+Production packaging used a clean detached worktree of the build revision. The
+exact archive passes installed, expired-record, active-record, damaged-record,
+and reinstall acceptance in installed-acceptance-gylexx. Each phase verifies
+271 installed files and the manifest. Synthetic fixtures do not establish
+provider-authenticated usage, native toolbar appearance, or macOS/Linux/ARM64
+acceptance. Owner acceptance and the website demo update remain pending.
+
+Desktop archive and receipt hashes match dist/. The isolated installed extension
+was removed; the normal profile was unchanged. No Git push or Marketplace
+publication was performed. Local-only evidence and reproduction details are in
+.codex-temp/usage-ring-release-Wuc1Rc/RETENTION.txt. This excluded evidence document
+preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.4
