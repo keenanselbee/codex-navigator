@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path');
 const states = [...Array.from({ length: 101 }, (_, value) => String(value)), 'credits', 'unknown'];
 function contributions() {
   return states.map(state => ({ command: 'codexNavigator.usage.' + state,
-    title: state === 'credits' ? 'Credits available - show balance' : state === 'unknown' ? 'Usage unavailable - show details' : `Usage: ${state}% remaining - show details`,
+    title: 'Toggle usage details',
     category: 'Codex Navigator', icon: { light: `dist/usage-icons/light-${state}.svg`, dark: `dist/usage-icons/dark-${state}.svg` } }));
 }
 function buildUsageIcons(root) {

@@ -41,14 +41,23 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     assert.equal(result.rows, 2);
     assert.equal(result.add, true);
     assert.equal(result.selected, true);
-    assert.equal(companion.description, '');
+    const summary = '5h 75% · Week 60% · ' + (1250).toLocaleString() + ' credits';
+    if (process.env.REPO_COMPANION_TEST_PHASE === 'restart') {
+      assert.equal(companion.description, summary, 'expanded preference survives the full host restart');
+      await vscode.commands.executeCommand('codexNavigator.usage.75');
+    }
+    assert.equal(companion.description, '', 'details start hidden or can be hidden again');
+    await vscode.commands.executeCommand('codexNavigator.usage.75');
+    assert.equal(companion.description, summary, 'click reveals inline usage without a dialog');
     assert.equal(provider.usageIndicator.key, '75');
     first.usage.secondary.usedPercent = 100;
     await provider.publishAccounts();
-    assert.equal(companion.description, '');
+    assert.equal(companion.description, '5h 75% · Week 0% · ' + (1250).toLocaleString() + ' credits');
     assert.equal(provider.usageIndicator.key, 'credits');
     first.usage.secondary.usedPercent = 40;
     await provider.publishAccounts();
+    assert.equal(companion.description, summary, 'usage refresh updates expanded title details');
+    await vscode.commands.executeCommand('codexNavigator.usage.75');
     assert.equal(companion.description, '');
     assert.equal(provider.usageIndicator.key, '75');
     assert.equal(result.script, false);
@@ -250,6 +259,7 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     await click('add');
     await until(() => calls.some(call => call.action === 'add'), 'final grid tile starts Add account');
   } finally {
+    if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') await vscode.commands.executeCommand('codexNavigator.usage.75');
     await send({ type: 'fixture:resetSize' });
     await key('Escape'); provider.accounts = original; await provider.publishAccounts();
   }

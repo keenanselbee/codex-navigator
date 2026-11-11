@@ -23,9 +23,14 @@ windows remain unknown. Native title actions have fixed labels and asset paths:
 one of 101 percentage actions, a credits action, or an unknown action is selected
 by context. They share one toolbar position and stay out of the command palette.
 Theme-specific SVGs are generated during build; the credits shape matches the
-installed Codex credits-light-16 symbol. Clicking any state computes current
-details from the selected account, never from the action's older state. The view
-description retains profile and filter labels without quota text.
+installed Codex credits-light-16 symbol. Clicking any state toggles inline details
+from the selected account, never from the action's older state. The preference is
+off by default and saved in extension global state as usageDetails.visible.v1.
+The native view description places profile/filter labels first, then five-hour
+and weekly allowance when present, with whole credits last. Account refreshes
+update visible text; expired windows and missing credits remain unavailable.
+All indicator states use the fixed action label "Toggle usage details" and open
+no dialog. Existing usage scheduling is unchanged.
 The visible page requests one-minute freshness for all saved accounts, including
 on open; returning window focus also requests one-minute freshness. The host's
 ten-second scheduler and page requests share sequential checks under the account

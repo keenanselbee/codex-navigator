@@ -323,13 +323,17 @@ A single usage ring sits immediately to the right of Accounts, with normal
 toolbar spacing. It shows the selected account's five-hour allowance, or weekly
 allowance for a weekly-only plan. An exhausted weekly allowance overrides a
 healthy five-hour reading. Green means above 25% remaining, amber means 11-25%,
-and red means 1-10%. Hover for the remaining percentage; click for both quota
-windows, whole-number credits, and the last check time. Positive fractions show
+and red means 1-10%. Click the ring to toggle inline details before the toolbar:
+`5h 75% · Week 60% · 1,250 credits`. Weekly-only plans omit the five-hour field;
+credits stay last. Details are hidden by default, remember the choice across
+restarts, and update with each usage refresh. Clicking again hides them without
+opening a dialog. The native action tooltip reads "Toggle usage details".
+Positive fractions show
 at least 1%. At exhaustion, available credits replace the ring with a neutral
 credits icon; without credits, a red empty ring remains. A neutral dotted ring
 means usage is unavailable or its reset time has passed. These are cached values,
-not a guarantee of the next request's admission. The heading retains only profile
-and filter labels. Accounts and its usage indicator are hidden when disabled.
+not a guarantee of the next request's admission. Profile and filter labels remain
+before any expanded usage text. Accounts and its usage indicator are hidden when disabled.
 The tooltip shows "Updated ... ago" for cached usage. Credit balances are last known values from
 the same usage refresh; unlimited, unavailable balances and no credits are
 distinguished. Ordinary-credit expiry is omitted because the current Codex

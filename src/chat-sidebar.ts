@@ -78,6 +78,7 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
   get hasActiveWork() { return this.rows.some(row => row.activity === 'working' || row.activity === 'waiting'); }
   get usageIndicator() { return usageIndicator(this.accounts?.snapshot()); }
   private usageKey?: string;
+  private usageDetailsVisible: boolean;
   async publishAccounts() {
     const state = this.accounts?.snapshot();
     const indicator = usageIndicator(state);
@@ -94,7 +95,8 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     const preferences = this.profiles?.get<{ workspaceOnly?: boolean }>('profileView.v1', {}) ?? {};
     const selection = this.profiles?.get<Record<string, RecentConversation>>('profileSelection.v1');
     this.view.description = [profile && profile.id !== 'default' ? profile.name : '',
-      preferences.workspaceOnly ? 'Workspace' : '', selection ? 'Selected chats' : ''].filter(Boolean).join(' / ');
+      preferences.workspaceOnly ? 'Workspace' : '', selection ? 'Selected chats' : '',
+      this.usageDetailsVisible ? this.usageIndicator.summary : ''].filter(Boolean).join(' / ');
   }
   async showAccounts() {
     this.accountsRequested = true;
@@ -136,12 +138,13 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     private readRepositories: () => { root: string; label: string; colour?: string }[] = () => [],
     private activityReady: () => Promise<HookReadiness> = async () => ({ ready: false, message: 'Install and verify Navigator hooks to show your chats.' }),
     private readStartup?: () => Promise<SidebarChat[]>, private profiles?: ChatProfiles) {
+    this.usageDetailsVisible = context.globalState.get<boolean>('usageDetails.visible.v1', false) === true;
     this.hookAdmission = new HookAdmission(profiles?.shared('browsingCompleted', false) || context.workspaceState.get('navigatorSetup.completed.v1', false));
     for (const state of usageIndicatorStates) {
       this.subscriptions.push(vscode.commands.registerCommand('codexNavigator.usage.' + state, async () => {
-        const answer = await vscode.window.showInformationMessage('Account usage',
-          { modal: true, detail: this.usageIndicator.detail }, 'Accounts');
-        if (answer === 'Accounts') await this.showAccounts();
+        this.usageDetailsVisible = !this.usageDetailsVisible;
+        this.updateDescription();
+        await context.globalState.update('usageDetails.visible.v1', this.usageDetailsVisible);
       }));
     }
     for (const action of [...Object.keys(actions).filter(action => action !== 'star'), ...nameActions, 'clearQuestions']) {

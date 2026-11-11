@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function fixture() {
+function fixture(stored = new Map()) {
   const id = '00000000-0000-0000-0000-000000000001', calls = [], contexts = [], sent = [], commands = new Map();
   let receive, disposed, visibleChanged;
   const uri = value => ({ ...value, fsPath: value.path, toString: () => `${value.scheme}://${value.authority}${value.path}` });
@@ -18,7 +18,6 @@ function fixture() {
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/chat-sidebar'), 'utf8'), { exports,
     require: name => name === 'vscode' ? vscode : name.startsWith('./') ? require('../dist/' + name.slice(2)) : require(name),
     setInterval: () => 1, clearInterval() {} });
-  const stored = new Map();
   const context = { globalState: { get: (key, fallback) => stored.get(key) ?? fallback, update: async (key, value) => { stored.set(key, value); } }, extensionUri: { fsPath: path.resolve('.') }, extensionPath: path.resolve('.') };
   context.workspaceState = context.globalState;
   const sidebar = new exports.ChatSidebar(context, async () => [{ id, title: 'A', label: 'Repo', colour: '#123456', starred: false }]);
@@ -59,7 +58,7 @@ test('notification observation uses eligible rows and stops with the hidden view
   } finally { f.sidebar.dispose(); }
 });
 
-test('usage actions update context while the heading retains only profile information', async () => {
+test('usage actions toggle live title details without opening a dialog', async () => {
   const f = fixture();
   const selected = { selected: true, usage: { primary: { usedPercent: 25, windowDurationMins: 300 },
     secondary: { usedPercent: 60, windowDurationMins: 10080 }, credits: { hasCredits: true, unlimited: false, balance: 1250.99 } } };
@@ -71,12 +70,40 @@ test('usage actions update context while the heading retains only profile inform
     await f.sidebar.refresh(); assert.equal(f.view.description, '');
     selected.usage.secondary.usedPercent = 100;
     await f.sidebar.publishAccounts(); assert.equal(context(), 'credits');
-    await f.commands.get('codexNavigator.usage.credits')(); assert.ok(f.calls.some(call => call[0] === 'info' && call[1] === 'Account usage'));
+    await f.commands.get('codexNavigator.usage.credits')();
+    assert.equal(f.view.description, '5h 75% · Week 0% · ' + (1250).toLocaleString() + ' credits');
+    assert.ok(!f.calls.some(call => call[0] === 'info'), 'click does not open a dialog');
     state.enabled = false; await f.sidebar.publishAccounts(); assert.equal(context(), '');
     f.sidebar.profiles = { current: { id: 'work', name: 'Work' }, get: (key, fallback) =>
       key === 'profileView.v1' ? { workspaceOnly: true } : key === 'profileSelection.v1' ? {} : fallback };
     await f.sidebar.publishAccounts(); assert.equal(f.view.description, 'Work / Workspace / Selected chats');
   } finally { f.sidebar.dispose(); }
+});
+
+test('usage detail preference survives recreation, updates on refresh, and remembers hiding', async () => {
+  const first = fixture();
+  const state = { enabled: true, supported: true, accounts: [{ selected: true,
+    usage: { primary: { usedPercent: 20, windowDurationMins: 10080 }, credits: { hasCredits: true, balance: 900.99 } } }] };
+  first.sidebar.accounts = { snapshot: () => state };
+  await first.sidebar.publishAccounts(); assert.equal(first.view.description, '');
+  await first.commands.get('codexNavigator.usage.80')();
+  assert.equal(first.view.description, 'Week 80% · 900 credits');
+  first.sidebar.dispose();
+  const restored = fixture(first.stored);
+  restored.sidebar.accounts = { snapshot: () => state };
+  try {
+    await restored.sidebar.publishAccounts(); assert.equal(restored.view.description, 'Week 80% · 900 credits');
+    state.accounts[0].usage.primary.usedPercent = 85;
+    state.accounts[0].usage.credits.balance = 800.5;
+    await restored.sidebar.publishAccounts(); assert.equal(restored.view.description, 'Week 15% · 800 credits');
+    await restored.commands.get('codexNavigator.usage.80')();
+    assert.equal(restored.view.description, '', 'even an older icon action toggles current details');
+    assert.equal(restored.stored.get('usageDetails.visible.v1'), false);
+    assert.ok(!restored.calls.some(call => call[0] === 'info'));
+  } finally { restored.sidebar.dispose(); }
+  const hidden = fixture(first.stored);
+  try { hidden.sidebar.accounts = { snapshot: () => state }; await hidden.sidebar.publishAccounts(); assert.equal(hidden.view.description, ''); }
+  finally { hidden.sidebar.dispose(); }
 });
 
 test('opening accounts delivers once whether the view becomes ready before or after focus', async () => {

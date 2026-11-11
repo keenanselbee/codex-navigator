@@ -17,11 +17,11 @@ test('five-hour allowance drives the ring, with weekly-only fallback and weekly 
 test('credits replace only exhausted quota and details omit fractions', () => {
   const usage = { primary: window(100), credits: { hasCredits: true, unlimited: false, balance: 1250.99 } };
   assert.equal(usageIndicator(state(usage)).key, 'credits');
-  assert.ok(usageIndicator(state(usage)).detail.includes('Credits: ' + (1250).toLocaleString()));
-  assert.ok(!usageIndicator(state(usage)).detail.includes('1250.99'));
+  assert.ok(usageIndicator(state(usage)).summary.includes((1250).toLocaleString() + ' credits'));
+  assert.ok(!usageIndicator(state(usage)).summary.includes('1250.99'));
   usage.credits.balance = 0; assert.equal(usageIndicator(state(usage)).key, '0');
   delete usage.credits.balance; assert.equal(usageIndicator(state(usage)).key, 'credits');
-  usage.credits.unlimited = true; assert.match(usageIndicator(state(usage)).detail, /unlimited/);
+  usage.credits.unlimited = true; assert.match(usageIndicator(state(usage)).summary, /Unlimited/);
   usage.primary.usedPercent = 10; assert.equal(usageIndicator(state(usage)).key, '90');
 });
 
@@ -31,6 +31,18 @@ test('missing, expired, invalid, or unsupported quota never appears healthy', ()
   assert.equal(usageIndicator({ ...state({}), enabled: false }).key, '');
   assert.equal(usageIndicator({ ...state({}), supported: false }).key, '');
   assert.equal(usageIndicator({ ...state({}), accounts: [] }).key, '');
+});
+
+test('title summary orders available windows before credits without inventing missing data', () => {
+  const usage = { primary: window(25), secondary: window(40, 10080), credits: { hasCredits: true, unlimited: false, balance: 1250.99 } };
+  assert.equal(usageIndicator(state(usage)).summary, '5h 75% · Week 60% · ' + (1250).toLocaleString() + ' credits');
+  delete usage.primary;
+  assert.equal(usageIndicator(state(usage)).summary, 'Week 60% · ' + (1250).toLocaleString() + ' credits');
+  delete usage.credits;
+  assert.equal(usageIndicator(state(usage)).summary, 'Week 60% · Credits unavailable');
+  usage.secondary.resetsAt = 1;
+  assert.equal(usageIndicator(state(usage)).summary, 'Week unavailable · Credits unavailable');
+  assert.equal(usageIndicator({ ...state(usage), enabled: false }).summary, '');
 });
 
 test('native usage actions occupy one slot after Accounts and stay out of the command palette', () => {

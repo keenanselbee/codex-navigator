@@ -1,6 +1,15 @@
 Release Notes
 =============
 
+2.2.6
+-----
+
+- Make the usage ring toggle inline allowance and credit text before the title
+  toolbar, replacing the click popup. Details start hidden and remember the
+  choice across restarts.
+- Show five-hour allowance when present, then weekly allowance, with whole-number
+  credits last. Refresh visible text with the existing usage checks.
+
 2.2.5
 -----
 
