@@ -1,6 +1,11 @@
 Release Notes
 =============
 
+2.2.8
+-----
+
+- Enlarge usage rings and credits to match the neighboring Accounts icon.
+
 2.2.7
 -----
 

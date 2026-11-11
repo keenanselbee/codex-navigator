@@ -1,7 +1,7 @@
 Release preparation
 ===================
 
-Product: Codex Navigator 2.2.7 (muted toolbar credits icon)
+Product: Codex Navigator 2.2.8 (consistent toolbar usage icon size)
 Extension identity: keenanselbee.codex-navigator
 License: proprietary, with selected source available for inspection; see [licence terms](../LICENSE.md).
 
