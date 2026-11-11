@@ -1,13 +1,47 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.6**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.7**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.7
+-------------------------------
+
+Public build revision: `344382c2d02862c10d6989176738325ae402b785`.
+SHA-256: `33e0fc41ed7e33f4ffb439ac95390e53107e942903a64c82c36dc658b11e7076`.
+Verified and delivered on 2026-11-11; 533,429 bytes and 274 archive entries.
+
+The dark-theme credits icon now uses muted #a0a0a0. It blends with the requested
+toolbar appearance; fixed SVG assets do not dynamically inherit theme tokens.
+A comparison of all 206 generated icons confirms only dark-credits.svg changed;
+light credits, unknown states, and allowance colours are unchanged.
+
+Five focused usage checks and all 347 public-only tests pass, with compilation,
+full build, and disposable production packaging in public-only-lOREbn. Isolated
+VS Code 1.143.1 initial, restart, and second-window assertions pass in
+integration-oS3gsq. The runner then encountered an EPERM retaining logs; after
+confirming host shutdown, log retention and fixture cleanup completed separately.
+No behavior check was rerun to resolve that cleanup-only failure.
+
+The exact clean-worktree production archive passes installed, expired-record,
+active-record, damaged-record, and reinstall acceptance in
+installed-acceptance-N1hfJC, verifying 271 installed files and the manifest in
+each phase. Desktop archive and receipt hashes match dist/. The normal profile
+was unchanged. Synthetic tests do not prove authenticated provider behavior or
+native appearance across themes and platforms. Pre-existing test-cleanup and
+verification-policy changes remain outside the release commit.
+
+The owner accepted the 2.2.6 inline layout and requested this colour refinement
+and the matching website demo update. No extension Git push or Marketplace
+publication was performed. Local-only evidence and reproduction details are in
+.codex-temp/credits-release-h3EHIg/RETENTION.txt. This excluded evidence document
+preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.6
