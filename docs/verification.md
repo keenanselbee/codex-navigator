@@ -1,13 +1,41 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.7**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.8**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.8
+-------------------------------
+
+Public build revision: `2acd5c64760bc87f37c0cbad6b12c7ecd1a6caed`.
+SHA-256: `c0e1d5b0b0327f6ff6110c077fa943cff0b674700b64cb4be19b2e9b68cf4da6`.
+Verified and delivered on 2026-11-11; 534,307 bytes.
+
+Usage and unknown rings now paint a 16px diameter, matching Accounts. Credits
+fill the same height while preserving proportions. Button spacing, colours,
+commands, and preference behavior are unchanged. Geometry and palette checks
+cover all 206 generated icons; the original credits source SVG is unchanged.
+
+Five focused usage checks and all 347 public-only tests pass, with compilation,
+full build, and disposable production packaging in public-only-dd3e4L. Isolated
+VS Code 1.143.1 initial, restart, and second-window checks pass in integration-Ys8ibz.
+The exact clean-worktree production archive passes all five installation and
+reinstallation phases in installed-acceptance-fZLQQ9, verifying 271 installed
+files and the manifest per phase. Desktop archive and receipt hashes match dist/.
+The normal profile was unchanged. Synthetic checks do not establish authenticated
+provider behavior or native visual acceptance across themes and platforms.
+Pre-existing test-cleanup and verification-policy edits remain outside the release.
+
+The owner requested matching icon sizes in the extension and website demo.
+No extension Git push or Marketplace publication was performed. Local-only
+evidence and reproduction details are in .codex-temp/size-release-r3I5IL/RETENTION.txt.
+This excluded evidence document preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.7
