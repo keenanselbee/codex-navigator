@@ -1,6 +1,11 @@
 Release Notes
 =============
 
+2.2.7
+-----
+
+- Dim the dark-theme credits icon to blend with the neighboring toolbar icons.
+
 2.2.6
 -----
 
