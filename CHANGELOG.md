@@ -1,6 +1,13 @@
 Release Notes
 =============
 
+2.3.0
+-----
+
+- Add Usage Icon Colours in Settings. Turn it off for a neutral grey allowance
+  ring without changing its fill or click-to-toggle details. The preference
+  applies immediately and defaults to the existing coloured display.
+
 2.2.9
 -----
 

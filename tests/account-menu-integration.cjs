@@ -5,6 +5,8 @@ const { resetEligibility } = require('../dist/account-usage');
 // Exercises Navigator's actual webview and toolbar command with metadata-only fixtures.
 exports.run = async ({ vscode, companion, provider, probe, until }) => {
   const original = provider.accounts, calls = [];
+  const configuration = vscode.workspace.getConfiguration('codexNavigator');
+  const originalColours = configuration.inspect('usageIconColours').globalValue;
   const first = { id: 'a'.repeat(32), generation: 1, name: '', email: 'first@example.invalid',
     workspace: 'Personal workspace', selected: true, plan: 'Plus',
     usage: { checkedAt: Date.now(), primary: { usedPercent: 25, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 3600 },
@@ -50,6 +52,15 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     await vscode.commands.executeCommand('codexNavigator.usage.75');
     assert.equal(companion.description, summary, 'click reveals inline usage without a dialog');
     assert.equal(provider.usageIndicator.key, '75');
+    await configuration.update('usageIconColours', false, vscode.ConfigurationTarget.Global);
+    await until(() => provider.usageKey === 'neutral75', 'changing the colour setting refreshes the native toolbar context without restart');
+    assert.equal(companion.description, summary, 'changing colour preserves expanded usage text');
+    await vscode.commands.executeCommand('codexNavigator.usage.neutral75');
+    assert.equal(companion.description, '', 'neutral icon command keeps the details toggle');
+    await vscode.commands.executeCommand('codexNavigator.usage.neutral75');
+    assert.equal(companion.description, summary);
+    await configuration.update('usageIconColours', true, vscode.ConfigurationTarget.Global);
+    await until(() => provider.usageKey === '75', 'colour setting can be restored immediately');
     first.usage.secondary.usedPercent = 100;
     await provider.publishAccounts();
     assert.equal(companion.description, '5h 75% · Week 0% · ' + (1250).toLocaleString() + ' credits');
@@ -259,6 +270,7 @@ exports.run = async ({ vscode, companion, provider, probe, until }) => {
     await click('add');
     await until(() => calls.some(call => call.action === 'add'), 'final grid tile starts Add account');
   } finally {
+    await configuration.update('usageIconColours', originalColours, vscode.ConfigurationTarget.Global);
     if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') await vscode.commands.executeCommand('codexNavigator.usage.75');
     await send({ type: 'fixture:resetSize' });
     await key('Escape'); provider.accounts = original; await provider.publishAccounts();

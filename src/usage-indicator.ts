@@ -1,10 +1,10 @@
 import type { AccountMenuState } from './accounts';
 import type { AccountUsageWindow } from './account-usage';
 
-export const usageIndicatorStates = [...Array.from({ length: 101 }, (_, value) => String(value)), 'credits', 'unknown'];
+export const usageIndicatorStates = [...Array.from({ length: 101 }, (_, value) => [String(value), 'neutral' + value]).flat(), 'credits', 'unknown'];
 
 /** Native title actions use fixed icons/labels; context selects one at a time. */
-export function usageIndicator(state?: AccountMenuState, now = Date.now()): { key: string; summary: string } {
+export function usageIndicator(state?: AccountMenuState, now = Date.now(), useColours = true): { key: string; summary: string } {
   const account = state?.enabled && state.supported ? state.accounts.find(item => item.selected) : undefined;
   if (!account) return { key: '', summary: '' };
   const usage = account.usage;
@@ -32,5 +32,5 @@ export function usageIndicator(state?: AccountMenuState, now = Date.now()): { ke
   // to credits merely because a positive fractional allowance rounds to zero.
   const exhausted = chosen.usedPercent === 100 || weekly?.usedPercent === 100;
   const key = exhausted ? hasCredits ? 'credits' : '0' : String(Math.max(1, Math.ceil(100 - chosen.usedPercent)));
-  return { key, summary };
+  return { key: !useColours && /^\d+$/.test(key) ? 'neutral' + key : key, summary };
 }

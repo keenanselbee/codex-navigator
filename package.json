@@ -2,7 +2,7 @@
   "name": "codex-navigator",
   "displayName": "Codex Navigator",
   "description": "Organise Codex chats, switch saved accounts and get completion alerts in one compact sidebar.",
-  "version": "2.2.9",
+  "version": "2.3.0",
   "publisher": "keenanselbee",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -251,12 +251,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral0",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral0.svg",
+          "dark": "dist/usage-icons/dark-neutral0.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.1",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-1.svg",
           "dark": "dist/usage-icons/dark-1.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral1",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral1.svg",
+          "dark": "dist/usage-icons/dark-neutral1.svg"
         }
       },
       {
@@ -269,12 +287,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral2",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral2.svg",
+          "dark": "dist/usage-icons/dark-neutral2.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.3",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-3.svg",
           "dark": "dist/usage-icons/dark-3.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral3",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral3.svg",
+          "dark": "dist/usage-icons/dark-neutral3.svg"
         }
       },
       {
@@ -287,12 +323,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral4",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral4.svg",
+          "dark": "dist/usage-icons/dark-neutral4.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.5",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-5.svg",
           "dark": "dist/usage-icons/dark-5.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral5",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral5.svg",
+          "dark": "dist/usage-icons/dark-neutral5.svg"
         }
       },
       {
@@ -305,12 +359,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral6",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral6.svg",
+          "dark": "dist/usage-icons/dark-neutral6.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.7",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-7.svg",
           "dark": "dist/usage-icons/dark-7.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral7",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral7.svg",
+          "dark": "dist/usage-icons/dark-neutral7.svg"
         }
       },
       {
@@ -323,12 +395,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral8",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral8.svg",
+          "dark": "dist/usage-icons/dark-neutral8.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.9",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-9.svg",
           "dark": "dist/usage-icons/dark-9.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral9",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral9.svg",
+          "dark": "dist/usage-icons/dark-neutral9.svg"
         }
       },
       {
@@ -341,12 +431,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral10",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral10.svg",
+          "dark": "dist/usage-icons/dark-neutral10.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.11",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-11.svg",
           "dark": "dist/usage-icons/dark-11.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral11",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral11.svg",
+          "dark": "dist/usage-icons/dark-neutral11.svg"
         }
       },
       {
@@ -359,12 +467,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral12",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral12.svg",
+          "dark": "dist/usage-icons/dark-neutral12.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.13",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-13.svg",
           "dark": "dist/usage-icons/dark-13.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral13",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral13.svg",
+          "dark": "dist/usage-icons/dark-neutral13.svg"
         }
       },
       {
@@ -377,12 +503,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral14",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral14.svg",
+          "dark": "dist/usage-icons/dark-neutral14.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.15",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-15.svg",
           "dark": "dist/usage-icons/dark-15.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral15",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral15.svg",
+          "dark": "dist/usage-icons/dark-neutral15.svg"
         }
       },
       {
@@ -395,12 +539,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral16",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral16.svg",
+          "dark": "dist/usage-icons/dark-neutral16.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.17",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-17.svg",
           "dark": "dist/usage-icons/dark-17.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral17",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral17.svg",
+          "dark": "dist/usage-icons/dark-neutral17.svg"
         }
       },
       {
@@ -413,12 +575,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral18",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral18.svg",
+          "dark": "dist/usage-icons/dark-neutral18.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.19",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-19.svg",
           "dark": "dist/usage-icons/dark-19.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral19",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral19.svg",
+          "dark": "dist/usage-icons/dark-neutral19.svg"
         }
       },
       {
@@ -431,12 +611,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral20",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral20.svg",
+          "dark": "dist/usage-icons/dark-neutral20.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.21",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-21.svg",
           "dark": "dist/usage-icons/dark-21.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral21",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral21.svg",
+          "dark": "dist/usage-icons/dark-neutral21.svg"
         }
       },
       {
@@ -449,12 +647,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral22",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral22.svg",
+          "dark": "dist/usage-icons/dark-neutral22.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.23",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-23.svg",
           "dark": "dist/usage-icons/dark-23.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral23",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral23.svg",
+          "dark": "dist/usage-icons/dark-neutral23.svg"
         }
       },
       {
@@ -467,12 +683,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral24",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral24.svg",
+          "dark": "dist/usage-icons/dark-neutral24.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.25",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-25.svg",
           "dark": "dist/usage-icons/dark-25.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral25",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral25.svg",
+          "dark": "dist/usage-icons/dark-neutral25.svg"
         }
       },
       {
@@ -485,12 +719,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral26",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral26.svg",
+          "dark": "dist/usage-icons/dark-neutral26.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.27",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-27.svg",
           "dark": "dist/usage-icons/dark-27.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral27",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral27.svg",
+          "dark": "dist/usage-icons/dark-neutral27.svg"
         }
       },
       {
@@ -503,12 +755,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral28",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral28.svg",
+          "dark": "dist/usage-icons/dark-neutral28.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.29",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-29.svg",
           "dark": "dist/usage-icons/dark-29.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral29",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral29.svg",
+          "dark": "dist/usage-icons/dark-neutral29.svg"
         }
       },
       {
@@ -521,12 +791,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral30",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral30.svg",
+          "dark": "dist/usage-icons/dark-neutral30.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.31",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-31.svg",
           "dark": "dist/usage-icons/dark-31.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral31",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral31.svg",
+          "dark": "dist/usage-icons/dark-neutral31.svg"
         }
       },
       {
@@ -539,12 +827,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral32",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral32.svg",
+          "dark": "dist/usage-icons/dark-neutral32.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.33",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-33.svg",
           "dark": "dist/usage-icons/dark-33.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral33",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral33.svg",
+          "dark": "dist/usage-icons/dark-neutral33.svg"
         }
       },
       {
@@ -557,12 +863,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral34",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral34.svg",
+          "dark": "dist/usage-icons/dark-neutral34.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.35",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-35.svg",
           "dark": "dist/usage-icons/dark-35.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral35",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral35.svg",
+          "dark": "dist/usage-icons/dark-neutral35.svg"
         }
       },
       {
@@ -575,12 +899,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral36",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral36.svg",
+          "dark": "dist/usage-icons/dark-neutral36.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.37",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-37.svg",
           "dark": "dist/usage-icons/dark-37.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral37",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral37.svg",
+          "dark": "dist/usage-icons/dark-neutral37.svg"
         }
       },
       {
@@ -593,12 +935,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral38",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral38.svg",
+          "dark": "dist/usage-icons/dark-neutral38.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.39",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-39.svg",
           "dark": "dist/usage-icons/dark-39.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral39",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral39.svg",
+          "dark": "dist/usage-icons/dark-neutral39.svg"
         }
       },
       {
@@ -611,12 +971,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral40",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral40.svg",
+          "dark": "dist/usage-icons/dark-neutral40.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.41",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-41.svg",
           "dark": "dist/usage-icons/dark-41.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral41",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral41.svg",
+          "dark": "dist/usage-icons/dark-neutral41.svg"
         }
       },
       {
@@ -629,12 +1007,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral42",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral42.svg",
+          "dark": "dist/usage-icons/dark-neutral42.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.43",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-43.svg",
           "dark": "dist/usage-icons/dark-43.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral43",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral43.svg",
+          "dark": "dist/usage-icons/dark-neutral43.svg"
         }
       },
       {
@@ -647,12 +1043,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral44",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral44.svg",
+          "dark": "dist/usage-icons/dark-neutral44.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.45",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-45.svg",
           "dark": "dist/usage-icons/dark-45.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral45",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral45.svg",
+          "dark": "dist/usage-icons/dark-neutral45.svg"
         }
       },
       {
@@ -665,12 +1079,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral46",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral46.svg",
+          "dark": "dist/usage-icons/dark-neutral46.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.47",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-47.svg",
           "dark": "dist/usage-icons/dark-47.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral47",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral47.svg",
+          "dark": "dist/usage-icons/dark-neutral47.svg"
         }
       },
       {
@@ -683,12 +1115,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral48",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral48.svg",
+          "dark": "dist/usage-icons/dark-neutral48.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.49",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-49.svg",
           "dark": "dist/usage-icons/dark-49.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral49",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral49.svg",
+          "dark": "dist/usage-icons/dark-neutral49.svg"
         }
       },
       {
@@ -701,12 +1151,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral50",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral50.svg",
+          "dark": "dist/usage-icons/dark-neutral50.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.51",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-51.svg",
           "dark": "dist/usage-icons/dark-51.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral51",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral51.svg",
+          "dark": "dist/usage-icons/dark-neutral51.svg"
         }
       },
       {
@@ -719,12 +1187,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral52",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral52.svg",
+          "dark": "dist/usage-icons/dark-neutral52.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.53",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-53.svg",
           "dark": "dist/usage-icons/dark-53.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral53",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral53.svg",
+          "dark": "dist/usage-icons/dark-neutral53.svg"
         }
       },
       {
@@ -737,12 +1223,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral54",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral54.svg",
+          "dark": "dist/usage-icons/dark-neutral54.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.55",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-55.svg",
           "dark": "dist/usage-icons/dark-55.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral55",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral55.svg",
+          "dark": "dist/usage-icons/dark-neutral55.svg"
         }
       },
       {
@@ -755,12 +1259,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral56",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral56.svg",
+          "dark": "dist/usage-icons/dark-neutral56.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.57",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-57.svg",
           "dark": "dist/usage-icons/dark-57.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral57",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral57.svg",
+          "dark": "dist/usage-icons/dark-neutral57.svg"
         }
       },
       {
@@ -773,12 +1295,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral58",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral58.svg",
+          "dark": "dist/usage-icons/dark-neutral58.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.59",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-59.svg",
           "dark": "dist/usage-icons/dark-59.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral59",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral59.svg",
+          "dark": "dist/usage-icons/dark-neutral59.svg"
         }
       },
       {
@@ -791,12 +1331,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral60",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral60.svg",
+          "dark": "dist/usage-icons/dark-neutral60.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.61",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-61.svg",
           "dark": "dist/usage-icons/dark-61.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral61",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral61.svg",
+          "dark": "dist/usage-icons/dark-neutral61.svg"
         }
       },
       {
@@ -809,12 +1367,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral62",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral62.svg",
+          "dark": "dist/usage-icons/dark-neutral62.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.63",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-63.svg",
           "dark": "dist/usage-icons/dark-63.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral63",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral63.svg",
+          "dark": "dist/usage-icons/dark-neutral63.svg"
         }
       },
       {
@@ -827,12 +1403,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral64",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral64.svg",
+          "dark": "dist/usage-icons/dark-neutral64.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.65",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-65.svg",
           "dark": "dist/usage-icons/dark-65.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral65",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral65.svg",
+          "dark": "dist/usage-icons/dark-neutral65.svg"
         }
       },
       {
@@ -845,12 +1439,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral66",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral66.svg",
+          "dark": "dist/usage-icons/dark-neutral66.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.67",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-67.svg",
           "dark": "dist/usage-icons/dark-67.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral67",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral67.svg",
+          "dark": "dist/usage-icons/dark-neutral67.svg"
         }
       },
       {
@@ -863,12 +1475,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral68",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral68.svg",
+          "dark": "dist/usage-icons/dark-neutral68.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.69",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-69.svg",
           "dark": "dist/usage-icons/dark-69.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral69",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral69.svg",
+          "dark": "dist/usage-icons/dark-neutral69.svg"
         }
       },
       {
@@ -881,12 +1511,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral70",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral70.svg",
+          "dark": "dist/usage-icons/dark-neutral70.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.71",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-71.svg",
           "dark": "dist/usage-icons/dark-71.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral71",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral71.svg",
+          "dark": "dist/usage-icons/dark-neutral71.svg"
         }
       },
       {
@@ -899,12 +1547,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral72",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral72.svg",
+          "dark": "dist/usage-icons/dark-neutral72.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.73",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-73.svg",
           "dark": "dist/usage-icons/dark-73.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral73",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral73.svg",
+          "dark": "dist/usage-icons/dark-neutral73.svg"
         }
       },
       {
@@ -917,12 +1583,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral74",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral74.svg",
+          "dark": "dist/usage-icons/dark-neutral74.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.75",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-75.svg",
           "dark": "dist/usage-icons/dark-75.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral75",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral75.svg",
+          "dark": "dist/usage-icons/dark-neutral75.svg"
         }
       },
       {
@@ -935,12 +1619,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral76",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral76.svg",
+          "dark": "dist/usage-icons/dark-neutral76.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.77",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-77.svg",
           "dark": "dist/usage-icons/dark-77.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral77",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral77.svg",
+          "dark": "dist/usage-icons/dark-neutral77.svg"
         }
       },
       {
@@ -953,12 +1655,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral78",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral78.svg",
+          "dark": "dist/usage-icons/dark-neutral78.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.79",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-79.svg",
           "dark": "dist/usage-icons/dark-79.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral79",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral79.svg",
+          "dark": "dist/usage-icons/dark-neutral79.svg"
         }
       },
       {
@@ -971,12 +1691,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral80",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral80.svg",
+          "dark": "dist/usage-icons/dark-neutral80.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.81",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-81.svg",
           "dark": "dist/usage-icons/dark-81.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral81",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral81.svg",
+          "dark": "dist/usage-icons/dark-neutral81.svg"
         }
       },
       {
@@ -989,12 +1727,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral82",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral82.svg",
+          "dark": "dist/usage-icons/dark-neutral82.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.83",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-83.svg",
           "dark": "dist/usage-icons/dark-83.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral83",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral83.svg",
+          "dark": "dist/usage-icons/dark-neutral83.svg"
         }
       },
       {
@@ -1007,12 +1763,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral84",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral84.svg",
+          "dark": "dist/usage-icons/dark-neutral84.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.85",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-85.svg",
           "dark": "dist/usage-icons/dark-85.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral85",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral85.svg",
+          "dark": "dist/usage-icons/dark-neutral85.svg"
         }
       },
       {
@@ -1025,12 +1799,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral86",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral86.svg",
+          "dark": "dist/usage-icons/dark-neutral86.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.87",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-87.svg",
           "dark": "dist/usage-icons/dark-87.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral87",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral87.svg",
+          "dark": "dist/usage-icons/dark-neutral87.svg"
         }
       },
       {
@@ -1043,12 +1835,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral88",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral88.svg",
+          "dark": "dist/usage-icons/dark-neutral88.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.89",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-89.svg",
           "dark": "dist/usage-icons/dark-89.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral89",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral89.svg",
+          "dark": "dist/usage-icons/dark-neutral89.svg"
         }
       },
       {
@@ -1061,12 +1871,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral90",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral90.svg",
+          "dark": "dist/usage-icons/dark-neutral90.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.91",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-91.svg",
           "dark": "dist/usage-icons/dark-91.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral91",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral91.svg",
+          "dark": "dist/usage-icons/dark-neutral91.svg"
         }
       },
       {
@@ -1079,12 +1907,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral92",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral92.svg",
+          "dark": "dist/usage-icons/dark-neutral92.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.93",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-93.svg",
           "dark": "dist/usage-icons/dark-93.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral93",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral93.svg",
+          "dark": "dist/usage-icons/dark-neutral93.svg"
         }
       },
       {
@@ -1097,12 +1943,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral94",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral94.svg",
+          "dark": "dist/usage-icons/dark-neutral94.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.95",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-95.svg",
           "dark": "dist/usage-icons/dark-95.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral95",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral95.svg",
+          "dark": "dist/usage-icons/dark-neutral95.svg"
         }
       },
       {
@@ -1115,12 +1979,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral96",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral96.svg",
+          "dark": "dist/usage-icons/dark-neutral96.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.97",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-97.svg",
           "dark": "dist/usage-icons/dark-97.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral97",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral97.svg",
+          "dark": "dist/usage-icons/dark-neutral97.svg"
         }
       },
       {
@@ -1133,6 +2015,15 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral98",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral98.svg",
+          "dark": "dist/usage-icons/dark-neutral98.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.99",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
@@ -1142,12 +2033,30 @@
         }
       },
       {
+        "command": "codexNavigator.usage.neutral99",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral99.svg",
+          "dark": "dist/usage-icons/dark-neutral99.svg"
+        }
+      },
+      {
         "command": "codexNavigator.usage.100",
         "title": "Toggle usage details",
         "category": "Codex Navigator",
         "icon": {
           "light": "dist/usage-icons/light-100.svg",
           "dark": "dist/usage-icons/dark-100.svg"
+        }
+      },
+      {
+        "command": "codexNavigator.usage.neutral100",
+        "title": "Toggle usage details",
+        "category": "Codex Navigator",
+        "icon": {
+          "light": "dist/usage-icons/light-neutral100.svg",
+          "dark": "dist/usage-icons/dark-neutral100.svg"
         }
       },
       {
@@ -1303,7 +2212,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral0",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.1",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral1",
           "when": "false"
         },
         {
@@ -1311,7 +2228,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral2",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.3",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral3",
           "when": "false"
         },
         {
@@ -1319,7 +2244,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral4",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.5",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral5",
           "when": "false"
         },
         {
@@ -1327,7 +2260,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral6",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.7",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral7",
           "when": "false"
         },
         {
@@ -1335,7 +2276,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral8",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.9",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral9",
           "when": "false"
         },
         {
@@ -1343,7 +2292,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral10",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.11",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral11",
           "when": "false"
         },
         {
@@ -1351,7 +2308,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral12",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.13",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral13",
           "when": "false"
         },
         {
@@ -1359,7 +2324,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral14",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.15",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral15",
           "when": "false"
         },
         {
@@ -1367,7 +2340,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral16",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.17",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral17",
           "when": "false"
         },
         {
@@ -1375,7 +2356,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral18",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.19",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral19",
           "when": "false"
         },
         {
@@ -1383,7 +2372,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral20",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.21",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral21",
           "when": "false"
         },
         {
@@ -1391,7 +2388,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral22",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.23",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral23",
           "when": "false"
         },
         {
@@ -1399,7 +2404,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral24",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.25",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral25",
           "when": "false"
         },
         {
@@ -1407,7 +2420,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral26",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.27",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral27",
           "when": "false"
         },
         {
@@ -1415,7 +2436,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral28",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.29",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral29",
           "when": "false"
         },
         {
@@ -1423,7 +2452,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral30",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.31",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral31",
           "when": "false"
         },
         {
@@ -1431,7 +2468,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral32",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.33",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral33",
           "when": "false"
         },
         {
@@ -1439,7 +2484,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral34",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.35",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral35",
           "when": "false"
         },
         {
@@ -1447,7 +2500,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral36",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.37",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral37",
           "when": "false"
         },
         {
@@ -1455,7 +2516,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral38",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.39",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral39",
           "when": "false"
         },
         {
@@ -1463,7 +2532,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral40",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.41",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral41",
           "when": "false"
         },
         {
@@ -1471,7 +2548,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral42",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.43",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral43",
           "when": "false"
         },
         {
@@ -1479,7 +2564,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral44",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.45",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral45",
           "when": "false"
         },
         {
@@ -1487,7 +2580,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral46",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.47",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral47",
           "when": "false"
         },
         {
@@ -1495,7 +2596,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral48",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.49",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral49",
           "when": "false"
         },
         {
@@ -1503,7 +2612,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral50",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.51",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral51",
           "when": "false"
         },
         {
@@ -1511,7 +2628,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral52",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.53",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral53",
           "when": "false"
         },
         {
@@ -1519,7 +2644,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral54",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.55",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral55",
           "when": "false"
         },
         {
@@ -1527,7 +2660,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral56",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.57",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral57",
           "when": "false"
         },
         {
@@ -1535,7 +2676,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral58",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.59",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral59",
           "when": "false"
         },
         {
@@ -1543,7 +2692,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral60",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.61",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral61",
           "when": "false"
         },
         {
@@ -1551,7 +2708,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral62",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.63",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral63",
           "when": "false"
         },
         {
@@ -1559,7 +2724,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral64",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.65",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral65",
           "when": "false"
         },
         {
@@ -1567,7 +2740,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral66",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.67",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral67",
           "when": "false"
         },
         {
@@ -1575,7 +2756,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral68",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.69",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral69",
           "when": "false"
         },
         {
@@ -1583,7 +2772,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral70",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.71",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral71",
           "when": "false"
         },
         {
@@ -1591,7 +2788,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral72",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.73",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral73",
           "when": "false"
         },
         {
@@ -1599,7 +2804,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral74",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.75",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral75",
           "when": "false"
         },
         {
@@ -1607,7 +2820,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral76",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.77",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral77",
           "when": "false"
         },
         {
@@ -1615,7 +2836,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral78",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.79",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral79",
           "when": "false"
         },
         {
@@ -1623,7 +2852,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral80",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.81",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral81",
           "when": "false"
         },
         {
@@ -1631,7 +2868,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral82",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.83",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral83",
           "when": "false"
         },
         {
@@ -1639,7 +2884,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral84",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.85",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral85",
           "when": "false"
         },
         {
@@ -1647,7 +2900,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral86",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.87",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral87",
           "when": "false"
         },
         {
@@ -1655,7 +2916,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral88",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.89",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral89",
           "when": "false"
         },
         {
@@ -1663,7 +2932,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral90",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.91",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral91",
           "when": "false"
         },
         {
@@ -1671,7 +2948,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral92",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.93",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral93",
           "when": "false"
         },
         {
@@ -1679,7 +2964,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral94",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.95",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral95",
           "when": "false"
         },
         {
@@ -1687,7 +2980,15 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral96",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.97",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral97",
           "when": "false"
         },
         {
@@ -1695,11 +2996,23 @@
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral98",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.99",
           "when": "false"
         },
         {
+          "command": "codexNavigator.usage.neutral99",
+          "when": "false"
+        },
+        {
           "command": "codexNavigator.usage.100",
+          "when": "false"
+        },
+        {
+          "command": "codexNavigator.usage.neutral100",
           "when": "false"
         },
         {
@@ -1738,8 +3051,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral0",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral0'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.1",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '1'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral1",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral1'",
           "group": "navigation@4"
         },
         {
@@ -1748,8 +3071,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral2",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral2'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.3",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '3'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral3",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral3'",
           "group": "navigation@4"
         },
         {
@@ -1758,8 +3091,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral4",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral4'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.5",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '5'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral5",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral5'",
           "group": "navigation@4"
         },
         {
@@ -1768,8 +3111,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral6",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral6'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.7",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '7'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral7",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral7'",
           "group": "navigation@4"
         },
         {
@@ -1778,8 +3131,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral8",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral8'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.9",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '9'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral9",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral9'",
           "group": "navigation@4"
         },
         {
@@ -1788,8 +3151,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral10",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral10'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.11",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '11'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral11",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral11'",
           "group": "navigation@4"
         },
         {
@@ -1798,8 +3171,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral12",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral12'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.13",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '13'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral13",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral13'",
           "group": "navigation@4"
         },
         {
@@ -1808,8 +3191,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral14",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral14'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.15",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '15'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral15",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral15'",
           "group": "navigation@4"
         },
         {
@@ -1818,8 +3211,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral16",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral16'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.17",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '17'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral17",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral17'",
           "group": "navigation@4"
         },
         {
@@ -1828,8 +3231,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral18",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral18'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.19",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '19'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral19",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral19'",
           "group": "navigation@4"
         },
         {
@@ -1838,8 +3251,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral20",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral20'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.21",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '21'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral21",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral21'",
           "group": "navigation@4"
         },
         {
@@ -1848,8 +3271,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral22",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral22'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.23",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '23'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral23",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral23'",
           "group": "navigation@4"
         },
         {
@@ -1858,8 +3291,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral24",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral24'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.25",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '25'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral25",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral25'",
           "group": "navigation@4"
         },
         {
@@ -1868,8 +3311,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral26",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral26'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.27",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '27'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral27",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral27'",
           "group": "navigation@4"
         },
         {
@@ -1878,8 +3331,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral28",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral28'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.29",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '29'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral29",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral29'",
           "group": "navigation@4"
         },
         {
@@ -1888,8 +3351,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral30",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral30'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.31",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '31'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral31",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral31'",
           "group": "navigation@4"
         },
         {
@@ -1898,8 +3371,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral32",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral32'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.33",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '33'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral33",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral33'",
           "group": "navigation@4"
         },
         {
@@ -1908,8 +3391,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral34",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral34'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.35",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '35'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral35",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral35'",
           "group": "navigation@4"
         },
         {
@@ -1918,8 +3411,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral36",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral36'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.37",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '37'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral37",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral37'",
           "group": "navigation@4"
         },
         {
@@ -1928,8 +3431,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral38",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral38'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.39",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '39'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral39",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral39'",
           "group": "navigation@4"
         },
         {
@@ -1938,8 +3451,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral40",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral40'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.41",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '41'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral41",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral41'",
           "group": "navigation@4"
         },
         {
@@ -1948,8 +3471,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral42",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral42'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.43",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '43'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral43",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral43'",
           "group": "navigation@4"
         },
         {
@@ -1958,8 +3491,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral44",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral44'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.45",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '45'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral45",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral45'",
           "group": "navigation@4"
         },
         {
@@ -1968,8 +3511,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral46",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral46'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.47",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '47'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral47",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral47'",
           "group": "navigation@4"
         },
         {
@@ -1978,8 +3531,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral48",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral48'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.49",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '49'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral49",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral49'",
           "group": "navigation@4"
         },
         {
@@ -1988,8 +3551,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral50",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral50'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.51",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '51'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral51",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral51'",
           "group": "navigation@4"
         },
         {
@@ -1998,8 +3571,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral52",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral52'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.53",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '53'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral53",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral53'",
           "group": "navigation@4"
         },
         {
@@ -2008,8 +3591,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral54",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral54'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.55",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '55'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral55",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral55'",
           "group": "navigation@4"
         },
         {
@@ -2018,8 +3611,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral56",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral56'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.57",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '57'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral57",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral57'",
           "group": "navigation@4"
         },
         {
@@ -2028,8 +3631,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral58",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral58'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.59",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '59'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral59",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral59'",
           "group": "navigation@4"
         },
         {
@@ -2038,8 +3651,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral60",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral60'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.61",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '61'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral61",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral61'",
           "group": "navigation@4"
         },
         {
@@ -2048,8 +3671,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral62",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral62'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.63",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '63'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral63",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral63'",
           "group": "navigation@4"
         },
         {
@@ -2058,8 +3691,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral64",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral64'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.65",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '65'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral65",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral65'",
           "group": "navigation@4"
         },
         {
@@ -2068,8 +3711,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral66",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral66'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.67",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '67'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral67",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral67'",
           "group": "navigation@4"
         },
         {
@@ -2078,8 +3731,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral68",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral68'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.69",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '69'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral69",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral69'",
           "group": "navigation@4"
         },
         {
@@ -2088,8 +3751,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral70",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral70'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.71",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '71'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral71",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral71'",
           "group": "navigation@4"
         },
         {
@@ -2098,8 +3771,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral72",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral72'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.73",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '73'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral73",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral73'",
           "group": "navigation@4"
         },
         {
@@ -2108,8 +3791,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral74",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral74'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.75",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '75'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral75",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral75'",
           "group": "navigation@4"
         },
         {
@@ -2118,8 +3811,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral76",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral76'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.77",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '77'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral77",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral77'",
           "group": "navigation@4"
         },
         {
@@ -2128,8 +3831,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral78",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral78'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.79",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '79'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral79",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral79'",
           "group": "navigation@4"
         },
         {
@@ -2138,8 +3851,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral80",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral80'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.81",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '81'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral81",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral81'",
           "group": "navigation@4"
         },
         {
@@ -2148,8 +3871,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral82",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral82'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.83",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '83'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral83",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral83'",
           "group": "navigation@4"
         },
         {
@@ -2158,8 +3891,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral84",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral84'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.85",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '85'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral85",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral85'",
           "group": "navigation@4"
         },
         {
@@ -2168,8 +3911,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral86",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral86'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.87",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '87'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral87",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral87'",
           "group": "navigation@4"
         },
         {
@@ -2178,8 +3931,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral88",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral88'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.89",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '89'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral89",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral89'",
           "group": "navigation@4"
         },
         {
@@ -2188,8 +3951,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral90",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral90'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.91",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '91'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral91",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral91'",
           "group": "navigation@4"
         },
         {
@@ -2198,8 +3971,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral92",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral92'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.93",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '93'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral93",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral93'",
           "group": "navigation@4"
         },
         {
@@ -2208,8 +3991,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral94",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral94'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.95",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '95'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral95",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral95'",
           "group": "navigation@4"
         },
         {
@@ -2218,8 +4011,18 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral96",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral96'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.97",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '97'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral97",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral97'",
           "group": "navigation@4"
         },
         {
@@ -2228,13 +4031,28 @@
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral98",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral98'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.99",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '99'",
           "group": "navigation@4"
         },
         {
+          "command": "codexNavigator.usage.neutral99",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral99'",
+          "group": "navigation@4"
+        },
+        {
           "command": "codexNavigator.usage.100",
           "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == '100'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "codexNavigator.usage.neutral100",
+          "when": "view == codexNavigator.chats && codexNavigator.accountsEnabled && codexNavigator.usageIndicator == 'neutral100'",
           "group": "navigation@4"
         },
         {
@@ -2358,6 +4176,13 @@
             "default": false,
             "description": "Show chat details when hovering over a chat title or repository label. Button, activity, goal and account tooltips are unaffected.",
             "order": 5
+          },
+          "codexNavigator.usageIconColours": {
+            "type": "boolean",
+            "scope": "application",
+            "default": true,
+            "markdownDescription": "Use green, amber, and red for the usage ring. Turn off to use neutral grey while keeping the remaining-allowance ring and usage-details toggle.",
+            "order": 7
           }
         }
       },

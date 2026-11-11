@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 
-const states = [...Array.from({ length: 101 }, (_, value) => String(value)), 'credits', 'unknown'];
+const states = [...Array.from({ length: 101 }, (_, value) => [String(value), 'neutral' + value]).flat(), 'credits', 'unknown'];
 function contributions() {
   return states.map(state => ({ command: 'codexNavigator.usage.' + state,
     title: 'Toggle usage details',
@@ -13,7 +13,8 @@ function buildUsageIcons(root) {
   const credit = fs.readFileSync(path.join(root, 'media', 'usage-credits.svg'), 'utf8');
   for (const theme of ['light', 'dark']) for (const state of states) {
     const neutral = theme === 'light' ? '#424242' : '#c5c5c5';
-    const value = Number(state), colour = value > 25 ? (theme === 'light' ? '#16813d' : '#73c991')
+    const value = Number(state.replace('neutral', '')), colour = state.startsWith('neutral') ? (theme === 'light' ? '#424242' : '#a0a0a0')
+      : value > 25 ? (theme === 'light' ? '#16813d' : '#73c991')
       : value > 10 ? (theme === 'light' ? '#996500' : '#e2b75d') : (theme === 'light' ? '#c52b2b' : '#f48771');
     let svg;
     if (state === 'credits') svg = credit.replace('viewBox="0 0 16 16"', 'viewBox="1.9453 1.9453 12.1094 12.1094"').replaceAll('currentColor', theme === 'light' ? neutral : '#a0a0a0');

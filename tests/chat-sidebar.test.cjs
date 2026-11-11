@@ -73,6 +73,10 @@ test('usage actions toggle live title details without opening a dialog', async (
     await f.commands.get('codexNavigator.usage.credits')();
     assert.equal(f.view.description, '5h 75% · Week 0% · ' + (1250).toLocaleString() + ' credits');
     assert.ok(!f.calls.some(call => call[0] === 'info'), 'click does not open a dialog');
+    selected.usage.secondary.usedPercent = 60;
+    f.vscode.workspace.getConfiguration = () => ({ get: (key, fallback) => key === 'usageIconColours' ? false : fallback, inspect: () => undefined });
+    await f.sidebar.publishAccounts(); assert.equal(context(), 'neutral75');
+    await f.commands.get('codexNavigator.usage.neutral75')(); assert.equal(f.view.description, '');
     state.enabled = false; await f.sidebar.publishAccounts(); assert.equal(context(), '');
     f.sidebar.profiles = { current: { id: 'work', name: 'Work' }, get: (key, fallback) =>
       key === 'profileView.v1' ? { workspaceOnly: true } : key === 'profileSelection.v1' ? {} : fallback };

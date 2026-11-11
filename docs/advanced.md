@@ -328,9 +328,12 @@ and red means 1-10%. Click the ring to toggle inline details before the toolbar:
 credits stay last. Details are hidden by default, remember the choice across
 restarts, and update with each usage refresh. Clicking again hides them without
 opening a dialog. The native action tooltip reads "Toggle usage details".
+Turn off **Usage Icon Colours** (`codexNavigator.usageIconColours`) in Settings
+to use a neutral grey ring at every allowance level. Colours are enabled by
+default. The change applies immediately and preserves the ring fill and details toggle.
 Positive fractions show
 at least 1%. At exhaustion, available credits replace the ring with a neutral
-credits icon; without credits, a red empty ring remains. A neutral dotted ring
+credits icon; without credits, an empty ring remains (red when colours are enabled). A neutral dotted ring
 means usage is unavailable or its reset time has passed. These are cached values,
 not a guarantee of the next request's admission. Profile and filter labels remain
 before any expanded usage text. Accounts and its usage indicator are hidden when disabled.

@@ -20,7 +20,7 @@ title action shows a single usage ring after Accounts. The five-hour window take
 priority over a weekly-only fallback; an exhausted weekly window overrides it.
 Only actual exhaustion switches to the neutral credits icon. Missing or expired
 windows remain unknown. Native title actions have fixed labels and asset paths:
-one of 101 percentage actions, a credits action, or an unknown action is selected
+one of 101 coloured or 101 neutral percentage actions, a credits action, or an unknown action is selected
 by context. They share one toolbar position and stay out of the command palette.
 Theme-specific SVGs are generated during build; the credits shape matches the
 installed Codex credits-light-16 symbol. Clicking any state toggles inline details
@@ -30,7 +30,9 @@ The native view description places profile/filter labels first, then five-hour
 and weekly allowance when present, with whole credits last. Account refreshes
 update visible text; expired windows and missing credits remain unavailable.
 All indicator states use the fixed action label "Toggle usage details" and open
-no dialog. Existing usage scheduling is unchanged.
+no dialog. The application-scoped usageIconColours setting defaults to true;
+configuration refresh selects the matching neutral action when disabled, without
+changing quota selection, ring fill, or summary text. Existing usage scheduling is unchanged.
 The visible page requests one-minute freshness for all saved accounts, including
 on open; returning window focus also requests one-minute freshness. The host's
 ten-second scheduler and page requests share sequential checks under the account
