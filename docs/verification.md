@@ -1,13 +1,45 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.9**. Last verified Marketplace release:
+Current verified Desktop release: **2.3.0**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.3.0
+-------------------------------
+
+Public build revision: `b7c95bc944d95baf25932083109c969aaa6039da`.
+SHA-256: `3efcee33b4ff703090fbdd66c16250fa3fd055516dedc2dcec20b17ecf15c9a7`.
+Verified and delivered on 2026-11-11; 622,363 bytes.
+
+Usage Icon Colours (codexNavigator.usageIconColours) is application-scoped and
+on by default. Disabling it selects neutral grey percentage artwork through the
+existing configuration refresh, preserving quota fill, credits behavior, summary
+text, and the details toggle. No website change was requested or made.
+
+All 28 focused tests pass, including every neutral percentage asset's geometry
+and palette, default/scope metadata, quota-state preservation, and neutral-command
+dispatch. All 349 public-only tests, compilation, full build, and disposable
+production packaging pass in public-only-xeDe23. Isolated VS Code 1.143.1 initial,
+restart, and second-window checks pass in integration-LUtMU0, including changing
+the setting off and on, observing toolbar context updates without a restart,
+and using the neutral icon's details toggle. Documentation links and whitespace pass.
+
+The clean-worktree production archive passes all five installation and
+reinstallation phases in installed-acceptance-18aeVT, verifying 473 installed
+files and the manifest per phase. Desktop archive and receipt hashes match dist/.
+The normal profile was unchanged. Synthetic checks do not establish authenticated
+provider behavior or native appearance across themes and platforms. Pre-existing
+verification-policy and test-cleanup edits remain outside the release commit.
+
+No extension Git push or Marketplace publication was performed. Local-only
+evidence and reproduction details are in .codex-temp/neutral-release-cipvwE/RETENTION.txt.
+This excluded evidence document preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.9
