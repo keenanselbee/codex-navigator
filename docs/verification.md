@@ -1,13 +1,48 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.5**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.6**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.6
+-------------------------------
+
+Public build revision: `fb74bc88b444a2e1c29738e0775ba0e7fb4e3829`.
+SHA-256: `12419568f26c2bb707c28ebe19cbadcd448df5cea7c46721c85599b9e61ac09d`.
+Verified and delivered on 2026-11-11; 533,403 bytes and 274 archive entries.
+
+The usage ring toggles inline five-hour and weekly allowance, with whole-number
+credits last. Details start hidden, persist across restarts, and update on the
+existing usage refresh. Weekly-only plans omit the five-hour field. Clicking
+opens no dialog; the native action label is "Toggle usage details".
+
+All 347 unit tests, compilation, full build, and disposable production packaging
+pass in public-only-0NnahO. The 26 focused checks cover formatting, toggle
+behavior, persistence, refresh, and existing sidebar behavior. Isolated VS Code
+1.143.1 integration passes initial, restart, and second-window checks in
+integration-Fd2O0I, including the expanded preference across a full host restart.
+Documentation links, whitespace, and version metadata checks pass. Pre-existing
+verification-policy and test-cleanup edits remain outside the release commit;
+the verification harness used the current local test-cleanup tools.
+
+Production packaging used a clean detached worktree of the build revision. The
+exact archive passes installed, expired-record, active-record, damaged-record,
+and reinstall acceptance in installed-acceptance-3jCSe5. Each phase verifies
+271 installed files and the manifest. Synthetic fixtures do not establish
+provider-authenticated usage, native toolbar appearance, or macOS/Linux/ARM64
+acceptance. Owner acceptance and the website demo update remain pending.
+
+Desktop archive and receipt hashes match dist/. The isolated installed extension
+was removed; the normal profile was unchanged. No Git push or Marketplace
+publication was performed. Local-only evidence and reproduction details are in
+.codex-temp/usage-toggle-release-EFw1cW/RETENTION.txt. This excluded evidence
+document preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.5
