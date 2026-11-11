@@ -18,7 +18,7 @@ function buildUsageIcons(root) {
     let svg;
     if (state === 'credits') svg = credit.replace('viewBox="0 0 16 16"', 'viewBox="1.9453 1.9453 12.1094 12.1094"').replaceAll('currentColor', theme === 'light' ? neutral : '#a0a0a0');
     else if (state === 'unknown') svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.4" fill="none" stroke="${neutral}" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="8" cy="8" r="1" fill="${neutral}"/></svg>`;
-    else svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.375" fill="none" stroke="${colour}" stroke-opacity="${value ? '.22' : '1'}" stroke-width="1.25"/><circle cx="8" cy="8" r="7.375" fill="none" stroke="${colour}" stroke-width="1.25" stroke-linecap="round" stroke-dasharray="${(value / 100 * 46.338492).toFixed(4)} 46.338492" transform="rotate(-90 8 8)" opacity="${value ? 1 : 0}"/><path d="M8 5.5 10.5 8 8 10.5 5.5 8Z" fill="${colour}"/></svg>`;
+    else svg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.375" fill="none" stroke="${colour}" stroke-opacity="${value ? '.22' : '1'}" stroke-width="1.25"/><circle cx="8" cy="8" r="7.375" fill="none" stroke="${colour}" stroke-width="1.25" stroke-linecap="round" stroke-dasharray="${(value / 100 * 46.338492).toFixed(4)} 46.338492" transform="rotate(-90 8 8)" opacity="${value ? 1 : 0}"/><path d="M8 4.5 11.5 8 8 11.5 4.5 8Z" fill="${colour}"/></svg>`;
     fs.writeFileSync(path.join(folder, `${theme}-${state}.svg`), svg + '\n');
   }
 }

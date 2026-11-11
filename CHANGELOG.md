@@ -1,6 +1,12 @@
 Release Notes
 =============
 
+2.2.9
+-----
+
+- Enlarge the usage ring centre diamond while preserving the outer ring, colours,
+  and toolbar spacing.
+
 2.2.8
 -----
 
