@@ -16,8 +16,16 @@ No code is injected into Codex, and no Codex or VS Code bundle is modified.
 
 The focused extension host checks selected-account usage every minute and other
 saved usage every five minutes, even when Accounts is closed. The native view
-description shows the selected account's lowest remaining quota, switching to
-whole-number credits when that quota rounds to zero and credits are available.
+title action shows a single usage ring after Accounts. The five-hour window takes
+priority over a weekly-only fallback; an exhausted weekly window overrides it.
+Only actual exhaustion switches to the neutral credits icon. Missing or expired
+windows remain unknown. Native title actions have fixed labels and asset paths:
+one of 101 percentage actions, a credits action, or an unknown action is selected
+by context. They share one toolbar position and stay out of the command palette.
+Theme-specific SVGs are generated during build; the credits shape matches the
+installed Codex credits-light-16 symbol. Clicking any state computes current
+details from the selected account, never from the action's older state. The view
+description retains profile and filter labels without quota text.
 The visible page requests one-minute freshness for all saved accounts, including
 on open; returning window focus also requests one-minute freshness. The host's
 ten-second scheduler and page requests share sequential checks under the account

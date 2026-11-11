@@ -47,6 +47,9 @@ function payload(root) {
   for (const name of ['package.json', 'README.md', 'LICENSE.md', 'PRIVACY.md', 'CHANGELOG.md', 'docs/advanced.md', 'tools/chat-activity.cjs']) include(name);
   for (const name of ['media/notification-balafon.wav', 'docs/notification-sound-license.txt']) include(name);
   for (const name of fs.readdirSync(path.join(root, 'media')).filter(name => /\.(js|css|html|png)$/.test(name))) include('media/' + name);
+  for (const command of require('./usage-icons.cjs').contributions()) {
+    include(command.icon.light); include(command.icon.dark);
+  }
   for (const [source, output] of [['src', 'dist']]) {
     for (const name of fs.readdirSync(path.join(root, source)).filter(name => name.endsWith('.ts') && !name.endsWith('.d.ts'))) {
       include(output + '/' + name.replace(/\.ts$/, '.js'));

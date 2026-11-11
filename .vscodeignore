@@ -28,6 +28,7 @@ dist/legacy-restore.js
 !PRIVACY.md
 !CHANGELOG.md
 !dist/!(license*).js
+!dist/usage-icons/*.svg
 !media/*.js
 !media/*.css
 !media/*.html

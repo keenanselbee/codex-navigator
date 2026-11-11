@@ -319,11 +319,17 @@ require a trusted native local workspace.
 The account's second line shows last known quota. Hover for full identity, usage
 windows, reset times, banked-reset count and a single `Credits: 1,250` line.
 Credit balances display whole numbers, with the fractional part omitted.
-Beside the Navigator heading, the selected account's lowest remaining quota
-appears as `42% left`. When that rounds to 0% and credits are available, it shows
-the credit balance instead, such as `1,250 credits`. Unlimited credits or an
-available balance with no reported amount are labelled accordingly. This uses
-the same last known values as Accounts; missing quota is not treated as zero.
+A single usage ring sits immediately to the right of Accounts, with normal
+toolbar spacing. It shows the selected account's five-hour allowance, or weekly
+allowance for a weekly-only plan. An exhausted weekly allowance overrides a
+healthy five-hour reading. Green means above 25% remaining, amber means 11-25%,
+and red means 1-10%. Hover for the remaining percentage; click for both quota
+windows, whole-number credits, and the last check time. Positive fractions show
+at least 1%. At exhaustion, available credits replace the ring with a neutral
+credits icon; without credits, a red empty ring remains. A neutral dotted ring
+means usage is unavailable or its reset time has passed. These are cached values,
+not a guarantee of the next request's admission. The heading retains only profile
+and filter labels. Accounts and its usage indicator are hidden when disabled.
 The tooltip shows "Updated ... ago" for cached usage. Credit balances are last known values from
 the same usage refresh; unlimited, unavailable balances and no credits are
 distinguished. Ordinary-credit expiry is omitted because the current Codex

@@ -1,6 +1,16 @@
 Release Notes
 =============
 
+2.2.5
+-----
+
+- Replace heading usage text with a single coloured ring immediately after
+  Accounts, using native toolbar spacing and theme-specific icons.
+- Show five-hour allowance when available, otherwise weekly allowance. Respect
+  a weekly hard stop, and switch to neutral credits only at actual exhaustion.
+- Show green above 25%, amber at 11-25%, red at 1-10%, and a neutral unknown state
+  for unavailable or expired quota. Click for quota, whole credits, and check time.
+
 2.2.4
 -----
 

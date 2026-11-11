@@ -6,13 +6,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 function fixture() {
-  const id = '00000000-0000-0000-0000-000000000001', calls = [], sent = [], commands = new Map();
+  const id = '00000000-0000-0000-0000-000000000001', calls = [], contexts = [], sent = [], commands = new Map();
   let receive, disposed, visibleChanged;
   const uri = value => ({ ...value, fsPath: value.path, toString: () => `${value.scheme}://${value.authority}${value.path}` });
   const vscode = { Uri: { from: uri, file: root => uri({ scheme: 'file', path: root }), joinPath: (base, ...parts) => ({ fsPath: path.join(base.fsPath, ...parts) }) },
     env: { uriScheme: 'vscode' }, workspace: { isTrusted: true, getConfiguration: () => ({ get: (_key, fallback) => fallback, inspect: () => undefined }) }, window: { showInformationMessage: async text => calls.push(['info', text]) },
     extensions: { getExtension: () => ({ activate: async () => {} }) },
-    commands: { executeCommand: async (...args) => { calls.push(args); },
+    commands: { executeCommand: async (...args) => { (args[0] === 'setContext' ? contexts : calls).push(args); },
       registerCommand: (name, fn) => { commands.set(name, fn); return { dispose: () => commands.delete(name) }; } } };
   const exports = {};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/chat-sidebar'), 'utf8'), { exports,
@@ -27,7 +27,7 @@ function fixture() {
     onDidDispose: fn => { disposed = fn; return { dispose() {} }; }, onDidChangeVisibility: fn => { visibleChanged = fn; return { dispose() {} }; } };
   sidebar.activityReady = async () => ({ ready: true, message: 'Hook delivery is verified.' });
   sidebar.resolveWebviewView(view);
-  return { sidebar, calls, sent, id, view, exports, vscode, commands, stored, visibilityChanged: () => visibleChanged(), receive: m => sidebar.receive(m) };
+  return { sidebar, calls, contexts, sent, id, view, exports, vscode, commands, stored, visibilityChanged: () => visibleChanged(), receive: m => sidebar.receive(m) };
 }
 
 test('external chat links preserve VS Code window routing and reject nonlocal or invalid chats', async () => {
@@ -59,42 +59,23 @@ test('notification observation uses eligible rows and stops with the hidden view
   } finally { f.sidebar.dispose(); }
 });
 
-test('title usage follows the selected account and switches to whole credits at zero', async () => {
+test('usage actions update context while the heading retains only profile information', async () => {
   const f = fixture();
-  const quota = usedPercent => ({ usedPercent, windowDurationMins: 300 });
-  const selected = { selected: true, usage: { primary: quota(25), secondary: quota(60),
-    credits: { hasCredits: true, unlimited: false, balance: 1250.99 } } };
-  const state = { enabled: true, supported: true, accounts: [
-    { selected: false, usage: { primary: quota(99) } }, selected] };
+  const selected = { selected: true, usage: { primary: { usedPercent: 25, windowDurationMins: 300 },
+    secondary: { usedPercent: 60, windowDurationMins: 10080 }, credits: { hasCredits: true, unlimited: false, balance: 1250.99 } } };
+  const state = { enabled: true, supported: true, accounts: [selected] };
   f.sidebar.accounts = { snapshot: () => state };
+  const context = () => f.contexts.filter(call => call[0] === 'setContext' && call[1] === 'codexNavigator.usageIndicator').at(-1)?.[2];
   try {
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '40% left');
-    await f.sidebar.refresh(); assert.equal(f.view.description, '40% left', 'chat refresh preserves usage');
-    selected.usage.secondary = quota(100);
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, (1250).toLocaleString() + ' credits');
-    selected.usage.secondary = quota(99.6);
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, (1250).toLocaleString() + ' credits');
-    selected.usage.credits = { hasCredits: true, unlimited: true };
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, 'Unlimited credits');
-    selected.usage.credits = { hasCredits: true, unlimited: false };
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, 'Credits available');
-    selected.usage.credits = { hasCredits: false, unlimited: false, balance: 0 };
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '0% left');
-    delete selected.usage.credits;
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '0% left');
-    selected.usage = {};
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
-    selected.usage = { primary: quota(10) };
-    state.enabled = false;
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
-    state.enabled = true; state.supported = false;
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
-    state.supported = true; selected.selected = false;
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '');
-    selected.selected = true;
+    await f.sidebar.publishAccounts(); assert.equal(context(), '75'); assert.equal(f.view.description, '');
+    await f.sidebar.refresh(); assert.equal(f.view.description, '');
+    selected.usage.secondary.usedPercent = 100;
+    await f.sidebar.publishAccounts(); assert.equal(context(), 'credits');
+    await f.commands.get('codexNavigator.usage.credits')(); assert.ok(f.calls.some(call => call[0] === 'info' && call[1] === 'Account usage'));
+    state.enabled = false; await f.sidebar.publishAccounts(); assert.equal(context(), '');
     f.sidebar.profiles = { current: { id: 'work', name: 'Work' }, get: (key, fallback) =>
       key === 'profileView.v1' ? { workspaceOnly: true } : key === 'profileSelection.v1' ? {} : fallback };
-    await f.sidebar.publishAccounts(); assert.equal(f.view.description, '90% left / Work / Workspace / Selected chats');
+    await f.sidebar.publishAccounts(); assert.equal(f.view.description, 'Work / Workspace / Selected chats');
   } finally { f.sidebar.dispose(); }
 });
 
@@ -102,7 +83,7 @@ test('opening accounts delivers once whether the view becomes ready before or af
   for (const readyFirst of [true, false]) {
     const f = fixture();
     let releaseFocus;
-    f.vscode.commands.executeCommand = () => new Promise(resolve => { releaseFocus = resolve; });
+    f.vscode.commands.executeCommand = name => name === 'setContext' ? Promise.resolve() : new Promise(resolve => { releaseFocus = resolve; });
     f.sidebar.accounts = { snapshot: () => ({}), refresh: async () => {} };
     try {
       const opening = f.sidebar.showAccounts();
