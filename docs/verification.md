@@ -1,13 +1,42 @@
 Verification
 ============
 
-Current verified Desktop release: **2.2.8**. Last verified Marketplace release:
+Current verified Desktop release: **2.2.9**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.2.9
+-------------------------------
+
+Public build revision: `09b5bbcb5826b8bb2a2eafb9992948c30476f4d5`.
+SHA-256: `585fd2f0ce4aa0e1b5e457dc0f88d80697606aee2ffbd6a31fc25af2bc65af30`.
+Verified and delivered on 2026-11-11; 534,335 bytes.
+
+The usage-ring centre diamond grows from 5px to 7px. An exact source comparison
+confirms this path is the only icon-generation change; outer rings, credits,
+colours, and toolbar spacing remain unchanged.
+
+All 347 public-only tests, compilation, full build, and disposable production
+packaging pass in public-only-Eeu9Eo. Isolated VS Code 1.143.1 initial, restart,
+and second-window assertions pass in integration-dkSqzR. The runner encountered
+an EPERM while retaining logs after the checks; log retention and fixture cleanup
+completed separately after confirming host shutdown, without rerunning checks.
+
+The clean-worktree production archive passes all five installation and
+reinstallation phases in installed-acceptance-r46b6O, verifying 271 installed
+files and the manifest per phase. Desktop archive and receipt hashes match dist/.
+The normal profile was unchanged. Synthetic checks do not establish authenticated
+provider behavior or native appearance across themes and platforms. Pre-existing
+verification-policy and test-cleanup edits remain outside the release commit.
+
+No extension Git push or Marketplace publication was performed. Local-only
+evidence and reproduction details are in .codex-temp/centre-release-cnMJ5O/RETENTION.txt.
+This excluded evidence document preserves the packaged revision and payload.
 
 
 Verified Desktop package: 2.2.8
