@@ -1,13 +1,40 @@
 Verification
 ============
 
-Current verified Desktop release: **2.3.1**. Last verified Marketplace release:
+Current verified Desktop release: **2.3.2**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.3.2
+-------------------------------
+
+Public build revision: `029d92f01db70aaabbcddf2c7108583ff9d1cdf1`.
+SHA-256: `7975894ec1f433f6c885a8cfe5ef3b90ccd51e50383611f87058f109c7594b10`.
+Verified and delivered on 2026-12-13, 627,081 bytes.
+
+All 353 public-only tests, the full build, and disposable packaging passed in
+public-only-abRQFk. The tests included local runner cleanup checks excluded
+from the release commit. The hosted images are unchanged from 2.3.1.
+Isolated VS Code 1.150.0 passed initial, restart, and second-window checks in
+integration-y8y3OY. The first attempt (integration-eFwFq2) encountered a
+Windows rename error on a synthetic hook record. The retry used the same
+code and assertions in a fresh profile.
+
+Synthetic turns verified changing and resetting Keep Awake Target during work.
+Native Windows checks confirmed system-only and system-plus-display requests
+on the same thread, simulated power transitions, and timeout after lost
+renewals. Physical display timeout, laptop unplugging, and authenticated
+Codex work were not tested.
+
+The clean build passed all five install and reinstall phases in
+installed-acceptance-80owOE, each verifying 474 files and the manifest.
+Desktop archive and receipt hashes matched dist/. The regular profile and
+interactive demo were unchanged. Marketplace publication remains separate.
 
 
 Verified Desktop package: 2.3.1
