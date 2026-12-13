@@ -1,13 +1,40 @@
 Verification
 ============
 
-Current verified Desktop release: **2.3.0**. Last verified Marketplace release:
+Current verified Desktop release: **2.3.1**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.3.1
+-------------------------------
+
+Public build revision: `4482f57a25ef6a7bdf78c40498f6f1747089c7d3`.
+SHA-256: `8447fd762b6b0875e5e26a657c99609a4335de5ef872e76d5658d1757ad4214c`.
+Verified and delivered on 2026-12-13, 626,413 bytes.
+
+Keep Awake While Working defaults to Off. The public-only run
+public-only-nbBt37 passed 352 tests, the full build, and disposable packaging.
+That run included local test-runner cleanup checks excluded from the release
+commit. A clean detached checkout of the revision above produced the VSIX.
+Documentation links, hosted listing images, and whitespace checks passed.
+
+Isolated VS Code 1.150.0 passed initial, restart, and second-window checks in
+integration-rZoLLC after focusing the test window for the keyboard check.
+Synthetic activity and a substitute power request verified live preference
+changes and release on completion. Separate Windows checks exercised the native
+display and system requests, pipe closure, the 20-second timeout, and simulated
+AC, battery, and unknown power transitions. Physical unplugging, unattended
+sleep, and authenticated Codex activity were not tested.
+
+All five installation and reinstallation phases in installed-acceptance-CgBDws
+verified 474 files and the manifest against the exact delivery. Desktop VSIX and
+receipt hashes matched dist/. The normal profile and interactive demo were
+unchanged. Marketplace publication remains separate.
 
 
 Verified Desktop package: 2.3.0
