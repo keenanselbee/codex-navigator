@@ -4,6 +4,7 @@ import { ChatActivity } from './chat-activity';
 import { threadIdPattern } from './history';
 
 type Mode = 'off' | 'pluggedIn' | 'always';
+type Target = 'computerOnly' | 'computerAndScreen';
 
 export function keepAwakeMode(value: unknown, platform: string, remote?: string): Mode {
   return platform === 'win32' && !remote && (value === 'pluggedIn' || value === 'always') ? value : 'off';
@@ -35,26 +36,32 @@ public static class NavigatorPower {
         var input = new StreamReader(Console.OpenStandardInput());
         var next = input.ReadLineAsync();
         var elapsed = Stopwatch.StartNew();
-        bool held = false;
+        uint held = continuous, requested = continuous;
         string mode = null;
         try {
             while (elapsed.ElapsedMilliseconds < 20000) {
                 if (next.Wait(2000)) {
-                    mode = next.Result;
+                    var fields = next.Result == null ? null : next.Result.Split(':');
+                    if (fields == null || fields.Length != 2) return;
+                    mode = fields[0];
                     if (mode != "always" && mode != "pluggedIn") return;
+                    if (fields[1] == "computerOnly") requested = continuous | system;
+                    else if (fields[1] == "computerAndScreen") requested = continuous | system | display;
+                    else return;
                     elapsed.Restart();
                     next = input.ReadLineAsync();
                 }
                 PowerStatus power;
                 bool needed = mode == "always" || (mode == "pluggedIn" &&
                     GetSystemPowerStatus(out power) && power.ACLineStatus == 1);
-                if (held == needed) continue;
-                if (SetThreadExecutionState(needed ? continuous | system | display : continuous) == 0)
+                uint flags = needed ? requested : continuous;
+                if (held == flags) continue;
+                if (SetThreadExecutionState(flags) == 0)
                     throw new InvalidOperationException();
-                held = needed;
+                held = flags;
             }
         } finally {
-            if (held) SetThreadExecutionState(continuous);
+            if (held != continuous) SetThreadExecutionState(continuous);
         }
     }
 }
@@ -67,7 +74,7 @@ export class WindowsPowerRequest {
   private retryAt = 0;
   constructor(private report: (message: string) => void) {}
 
-  update(mode: Mode) {
+  update(mode: Mode, target: Target = 'computerAndScreen') {
     if (mode === 'off') {
       this.child?.stdin?.end();
       this.child = undefined;
@@ -88,7 +95,7 @@ export class WindowsPowerRequest {
       child.once('exit', failed);
       child.stdin.on('error', failed);
     }
-    this.child.stdin!.write(mode + '\n');
+    this.child.stdin!.write(mode + ':' + target + '\n');
   }
 }
 
@@ -96,6 +103,7 @@ export class WindowsPowerRequest {
 // active/waiting chats and changes since the previous sample, without UI work.
 export class KeepAwake {
   private mode: Mode = 'off';
+  private target: Target = 'computerAndScreen';
   private timer?: ReturnType<typeof setInterval>;
   private epoch = 0;
   private reading = false;
@@ -112,8 +120,13 @@ export class KeepAwake {
     if (this.candidates.size > 200) this.candidates.delete(this.candidates.values().next().value!);
   }
 
-  configure(mode: Mode) {
-    if (this.mode === mode) return;
+  configure(mode: Mode, target?: unknown) {
+    const previous = this.target;
+    this.target = target === 'computerOnly' ? target : 'computerAndScreen';
+    if (this.mode === mode) {
+      if (this.target !== previous) void this.refresh();
+      return;
+    }
     this.dispose();
     if (mode === 'off') return;
     this.mode = mode;
@@ -145,7 +158,7 @@ export class KeepAwake {
         if (status === 'working' || status === 'waiting') this.track(id);
         if (status === 'working') working = true;
       }
-      this.power.update(working && this.enabled() ? this.mode : 'off');
+      this.power.update(working && this.enabled() ? this.mode : 'off', this.target);
     } catch {
       if (epoch === this.epoch) {
         this.power.update('off');

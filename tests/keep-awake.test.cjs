@@ -20,6 +20,35 @@ test('keep awake is opt-in per machine and limited to local Windows hosts', () =
   assert.equal(keepAwakeMode(true, 'win32'), 'off');
 });
 
+test('the machine target defaults to the previous behavior and can change during work without reloading history', async t => {
+  const setting = require('../package.json').contributes.configuration
+    .find(group => group.properties['codexNavigator.keepAwakeTarget']).properties['codexNavigator.keepAwakeTarget'];
+  assert.equal(setting.scope, 'machine');
+  assert.equal(setting.default, 'computerAndScreen');
+  assert.deepEqual(setting.enum, ['computerOnly', 'computerAndScreen']);
+  const requests = [];
+  let reads = 0;
+  const monitor = new KeepAwake(() => true, async () => { reads++; return [{ id: id(1) }]; },
+    async ids => new Map([...ids].map(key => [key, 'working'])),
+    { update: (mode, target) => requests.push([mode, target]) });
+  t.after(() => monitor.dispose());
+  monitor.configure('off', 'computerOnly');
+  await settled();
+  assert.equal(requests.length, 0);
+  for (const mode of ['pluggedIn', 'always']) {
+    monitor.configure(mode);
+    await settled();
+    assert.deepEqual(requests.at(-1), [mode, 'computerAndScreen']);
+    const before = requests.length;
+    monitor.configure(mode, 'computerOnly');
+    await settled();
+    monitor.configure(mode, 'computerAndScreen');
+    await settled();
+    assert.deepEqual(requests.slice(before), [[mode, 'computerOnly'], [mode, 'computerAndScreen']]);
+  }
+  assert.equal(reads, 2);
+});
+
 test('initial work, concurrent chats, waiting, resumed work and disabled hooks without a sidebar', async t => {
   const updates = [], samples = [];
   let hooks = true, first = 'working', second = 'waiting';

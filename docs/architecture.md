@@ -169,7 +169,10 @@ The monitor seeds up to 200 recent IDs, then samples changed, working, and
 waiting chats every five seconds using the existing watchers, VS Code session
 metadata, runtime status, and cached transcript reader. It runs independently of
 view visibility and alert delivery. Only working chats renew a hidden Windows
-PowerShell child's execution state request. That thread checks AC power every
+PowerShell child's execution state request. Both targets use ES_SYSTEM_REQUIRED.
+The default Computer and Screen target also requests ES_DISPLAY_REQUIRED.
+Changing the target updates the same thread's flags without restarting the
+monitor or losing tracked chats. That thread checks AC power every
 two seconds in plugged-in mode. Closing stdin or missing renewals for 20 seconds
 releases the request. No power plan settings are written.
 

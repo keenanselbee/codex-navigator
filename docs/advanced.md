@@ -216,6 +216,14 @@ On a local Windows computer, open **Extension Settings** and search for
 **Plugged In Only** for external power or **Always** to include battery power.
 The setting defaults to **Off** on each machine. Set up activity hooks first.
 
+**Keep Awake Target** (`codexNavigator.keepAwakeTarget`) controls what stays
+awake. **Computer and Screen** preserves the original behavior. Choose
+**Computer Only** to let the display turn off on its normal schedule while
+Codex continues working. For example, with **Plugged In Only** and **Computer
+Only**, the screen can turn off after five minutes and a plugged-in laptop can
+continue working past its one-hour idle sleep timeout. Locking Windows keeps
+the session open. Signing out closes the session.
+
 With either option enabled, Navigator monitors local VS Code chats even when
 the sidebar is hidden or VS Code is minimized. Normal idle timeouts resume
 when no monitored chat is working, including when all are waiting for input.

@@ -108,8 +108,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
       return statuses;
     }, new WindowsPowerRequest(message => output.appendLine(message)));
-  const configureKeepAwake = () => keepAwake.configure(keepAwakeMode(
-    vscode.workspace.getConfiguration('codexNavigator').get('keepAwakeWhileWorking'), process.platform, vscode.env.remoteName));
+  const configureKeepAwake = () => {
+    const settings = vscode.workspace.getConfiguration('codexNavigator');
+    keepAwake.configure(keepAwakeMode(settings.get('keepAwakeWhileWorking'), process.platform, vscode.env.remoteName),
+      settings.get('keepAwakeTarget'));
+  };
   context.subscriptions.push(keepAwake);
   const accounts = new Accounts(context, { home, binary: !vscode.env.remoteName ? codexBinary(codexPath) : undefined,
     cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
@@ -950,7 +953,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.tabGroups.onDidChangeTabGroups(() => refresh()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => { void publishRouting().catch(error => report(error)); scheduleScopeRefresh(); refresh(); }),
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('codexNavigator.keepAwakeWhileWorking')) configureKeepAwake();
+      if (event.affectsConfiguration('codexNavigator.keepAwakeWhileWorking')
+        || event.affectsConfiguration('codexNavigator.keepAwakeTarget')) configureKeepAwake();
       if (['instructionRouting', 'mainInstructionsFile', 'instructionScope', 'instructionFallbackNames'].some(key => event.affectsConfiguration('codexNavigator.' + key))) {
         void publishRouting().catch(error => report(error));
       }

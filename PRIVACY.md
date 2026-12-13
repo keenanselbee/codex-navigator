@@ -29,8 +29,9 @@ and query an existing local runtime. It does not answer approvals or store messa
 
 Keep Awake While Working is off by default. When enabled on Windows, Navigator
 checks local activity in the background even with its view hidden. A local
-PowerShell process receives only the selected power mode, checks external power
-when required, and temporarily requests that Windows keep the system and display awake.
+PowerShell process receives only the power mode and target, checks external power
+when required, and temporarily requests that Windows keep the computer awake.
+The Computer and Screen target also requests that the display stay on.
 
 Sound and desktop alerts use the visible Navigator view's existing refresh.
 A local SQLite file in extension storage shares window process IDs, focus flags,

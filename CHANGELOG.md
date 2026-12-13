@@ -1,6 +1,13 @@
 Release Notes
 =============
 
+2.3.2
+-----
+
+- Add **Keep Awake Target** on Windows. Choose **Computer Only** to let the
+  screen turn off while Codex works. **Computer and Screen** keeps the existing
+  behavior. Keep Awake While Working remains off by default.
+
 2.3.1
 -----
 

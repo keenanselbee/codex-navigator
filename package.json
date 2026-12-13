@@ -2,7 +2,7 @@
   "name": "codex-navigator",
   "displayName": "Codex Navigator",
   "description": "Organise Codex chats, switch saved accounts and get completion alerts in one compact sidebar.",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "publisher": "keenanselbee",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -4183,7 +4183,7 @@
             "enum": ["off", "pluggedIn", "always"],
             "enumItemLabels": ["Off", "Plugged In Only", "Always"],
             "default": "off",
-            "description": "Keep your screen and computer awake while Codex works in local VS Code chats, even with Navigator hidden. Requires Windows and activity hooks.",
+            "description": "Choose when to prevent automatic sleep while Codex works in local VS Code chats, even with Navigator hidden. Requires Windows and activity hooks.",
             "enumDescriptions": [
               "Use normal Windows idle timeouts.",
               "Stay awake during work only while connected to external power.",
@@ -4191,12 +4191,25 @@
             ],
             "order": 6
           },
+          "codexNavigator.keepAwakeTarget": {
+            "type": "string",
+            "scope": "machine",
+            "enum": ["computerOnly", "computerAndScreen"],
+            "enumItemLabels": ["Computer Only", "Computer and Screen"],
+            "default": "computerAndScreen",
+            "markdownDescription": "Choose what stays awake while `#codexNavigator.keepAwakeWhileWorking#` is enabled on Windows.",
+            "enumDescriptions": [
+              "Let the screen turn off on schedule while Codex keeps working.",
+              "Prevent automatic sleep and keep the screen on while Codex works."
+            ],
+            "order": 7
+          },
           "codexNavigator.usageIconColours": {
             "type": "boolean",
             "scope": "application",
             "default": true,
             "markdownDescription": "Use green, amber, and red for the usage ring. Turn off to use neutral grey while keeping the remaining-allowance ring and usage-details toggle.",
-            "order": 7
+            "order": 8
           }
         }
       },

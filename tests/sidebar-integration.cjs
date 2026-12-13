@@ -529,21 +529,30 @@ exports.run = async function (context, fixtureVscode) {
     await companionContext.globalState.update('activityHooks.enabled',true);
     const { recordEvent } = require('../tools/chat-activity.cjs');
     assert.equal(notificationConfig.get('keepAwakeWhileWorking'), 'off');
+    assert.equal(notificationConfig.get('keepAwakeTarget'), 'computerAndScreen');
     if (process.platform === 'win32') {
       const { WindowsPowerRequest } = require('../dist/keep-awake');
       const originalUpdate = WindowsPowerRequest.prototype.update, requests = [];
-      WindowsPowerRequest.prototype.update = mode => requests.push(mode);
+      WindowsPowerRequest.prototype.update = (mode, target) => requests.push({ mode, target });
       try {
         await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'power-test',hook_event_name:'UserPromptSubmit'});
         await notificationConfig.update('keepAwakeWhileWorking','pluggedIn',vscode.ConfigurationTarget.Global);
-        await until(() => requests.at(-1) === 'pluggedIn', 'keep awake detects a running VS Code chat');
+        await until(() => requests.at(-1)?.mode === 'pluggedIn', 'keep awake detects a running VS Code chat');
+        assert.equal(requests.at(-1).target, 'computerAndScreen');
+        await notificationConfig.update('keepAwakeTarget','computerOnly',vscode.ConfigurationTarget.Global);
+        await until(() => requests.at(-1)?.mode === 'pluggedIn' && requests.at(-1).target === 'computerOnly',
+          'switching targets lets the display time out during the same turn');
         await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'power-test',hook_event_name:'Stop'});
-        await until(() => requests.at(-1) === 'off', 'completion releases power despite an active goal');
+        await until(() => requests.at(-1)?.mode === 'off', 'completion releases power despite an active goal');
         await notificationConfig.update('keepAwakeWhileWorking','always',vscode.ConfigurationTarget.Global);
         await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'power-second',hook_event_name:'UserPromptSubmit'});
-        await until(() => requests.at(-1) === 'always', 'new work uses the new power setting');
+        await until(() => requests.at(-1)?.mode === 'always', 'new work uses the new power setting');
+        assert.equal(requests.at(-1).target, 'computerOnly');
+        await notificationConfig.update('keepAwakeTarget',undefined,vscode.ConfigurationTarget.Global);
+        await until(() => requests.at(-1)?.mode === 'always' && requests.at(-1).target === 'computerAndScreen',
+          'resetting the target restores the display request');
         await notificationConfig.update('keepAwakeWhileWorking',undefined,vscode.ConfigurationTarget.Global);
-        await until(() => requests.at(-1) === 'off', 'turning off releases power during work');
+        await until(() => requests.at(-1)?.mode === 'off', 'turning off releases power during work');
       } finally {
         WindowsPowerRequest.prototype.update = originalUpdate;
       }
