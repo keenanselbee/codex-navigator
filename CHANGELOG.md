@@ -1,6 +1,13 @@
 Release Notes
 =============
 
+2.3.1
+-----
+
+- Add **Keep Awake While Working** for local Windows sessions. Choose **Plugged
+  In Only** or **Always** to prevent display timeout and automatic sleep while
+  Codex works, even with the sidebar hidden. The setting defaults to **Off**.
+
 2.3.0
 -----
 

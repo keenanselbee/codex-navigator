@@ -1,7 +1,7 @@
 Release preparation
 ===================
 
-Product: Codex Navigator 2.3.0 (optional neutral usage icon)
+Product: Codex Navigator 2.3.1 (optional Windows Keep Awake)
 Extension identity: keenanselbee.codex-navigator
 License: proprietary, with selected source available for inspection; see [licence terms](../LICENSE.md).
 

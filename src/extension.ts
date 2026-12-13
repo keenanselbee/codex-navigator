@@ -14,7 +14,8 @@ import { ChatGoals } from './chat-goals';
 import { ChatSidebar, externalChatLink } from './chat-sidebar';
 import { ActivityDiagnostics, TranscriptActivity, combineActivity } from './activity-events';
 import { RuntimeActivity } from './activity-runtime';
-import { readChatActivity } from './chat-activity';
+import { ChatActivity, readChatActivity } from './chat-activity';
+import { KeepAwake, keepAwakeMode, WindowsPowerRequest } from './keep-awake';
 import { inheritedColour, readColours, repositoryColourKey } from './colours';
 import { labelColourKey, migrateLabelColours, readLabelColours } from './label-colours';
 import { chooseColour } from './colour-picker';
@@ -94,6 +95,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const chatGoals = new ChatGoals(!vscode.env.remoteName ? codexBinary(codexPath) : undefined, home,
     message => output.appendLine(JSON.stringify({ time: new Date().toISOString(), event: 'chat-goals', message })));
   context.subscriptions.push(runtimeActivity, chatGoals);
+  const keepAwake = new KeepAwake(() => context.globalState.get('activityHooks.enabled', false),
+    () => readRecentConversations(home), async ids => {
+      const statuses = new Map<string, ChatActivity>();
+      const live = await runtimeActivity.read(ids, true);
+      for (const id of ids) {
+        // Hooks can also fire for CLI chats. Confirm VS Code session metadata.
+        const filename = await sessions.fileFor(id);
+        if (!filename) continue;
+        const activity = live.get(id) ?? combineActivity(await readChatActivity(home, id), await transcriptActivity.read(filename));
+        statuses.set(id, activity.status);
+      }
+      return statuses;
+    }, new WindowsPowerRequest(message => output.appendLine(message)));
+  const configureKeepAwake = () => keepAwake.configure(keepAwakeMode(
+    vscode.workspace.getConfiguration('codexNavigator').get('keepAwakeWhileWorking'), process.platform, vscode.env.remoteName));
+  context.subscriptions.push(keepAwake);
   const accounts = new Accounts(context, { home, binary: !vscode.env.remoteName ? codexBinary(codexPath) : undefined,
     cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     beforeReload: () => { runtimeActivity.stop(); chatGoals.stop(); }, hasActiveWork: () => sidebar.hasActiveWork });
@@ -222,6 +239,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
           inputId: live.status === 'waiting' && activity.status === 'waiting' ? activity.inputId : undefined,
           workedAt: Math.max(activity.workedAt, live.workedAt) };
         if (items.length < 200) activityDiagnostics.record(item.id, hook, transcript, live, activity);
+        if (filename && (activity.status === 'working' || activity.status === 'waiting')) keepAwake.track(item.id);
         if (notifications) {
           try { activity = { ...activity, questions: notifications.visibleQuestions(item.id, activity.questions) }; }
           catch { notificationReport('Cleared question indicators could not be read.'); }
@@ -932,6 +950,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.window.tabGroups.onDidChangeTabGroups(() => refresh()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => { void publishRouting().catch(error => report(error)); scheduleScopeRefresh(); refresh(); }),
     vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('codexNavigator.keepAwakeWhileWorking')) configureKeepAwake();
       if (['instructionRouting', 'mainInstructionsFile', 'instructionScope', 'instructionFallbackNames'].some(key => event.affectsConfiguration('codexNavigator.' + key))) {
         void publishRouting().catch(error => report(error));
       }
@@ -954,6 +973,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   await mkdir(activityDirectory, { recursive: true });
   const activityWatcher = watch(activityDirectory, (_event, filename) => {
     if (filename?.toString().endsWith('.json') && context.globalState.get('activityHooks.enabled', false)) {
+      keepAwake.track(filename.toString().slice(0, -5));
       void sidebar.refresh();
     }
   });
@@ -964,6 +984,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const id = sessionThreadId(filename?.toString() ?? '');
       if (!id || !threadIdPattern.test(id)) { return; }
       if (event === 'rename') sessions.invalidate();
+      keepAwake.track(id);
       const key = 'local/' + id;
       if (effectiveMode(modes[key], assignments[key]) !== 'auto') { return; }
       if (!vscode.workspace.getConfiguration('codexNavigator').get('detectChatFocus', false)) { return; }
@@ -982,6 +1003,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     sessionWatcher.on('error', error => report(error));
     context.subscriptions.push({ dispose() { sessionWatcher.close(); } });
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') { report(error); } }
+  configureKeepAwake();
   // Bounded history initialization also labels rows before opening them.
   for (const kind of ['reports', 'corrections'] as const) {
     for (const id of await reportedThreadIds(home, kind)) { knownKeys.add('local/' + id); }

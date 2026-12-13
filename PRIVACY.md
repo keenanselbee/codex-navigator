@@ -27,9 +27,14 @@ stderr or conversation contents.
 Activity detection can also read bounded local transcript lifecycle/tool records
 and query an existing local runtime. It does not answer approvals or store messages.
 
-Sound and desktop alerts use the visible Navigator view's existing refresh;
-there is no additional background activity poll. A local SQLite file in extension
-storage shares window process IDs, focus flags, event identifiers and timestamps
+Keep Awake While Working is off by default. When enabled on Windows, Navigator
+checks local activity in the background even with its view hidden. A local
+PowerShell process receives only the selected power mode, checks external power
+when required, and temporarily requests that Windows keep the system and display awake.
+
+Sound and desktop alerts use the visible Navigator view's existing refresh.
+A local SQLite file in extension storage shares window process IDs, focus flags,
+event identifiers and timestamps
 to apply your focus preferences and suppress duplicate alerts. To cancel answered
 question alerts, it also stores question call IDs and reply timestamps for up to
 seven days, without storing question or answer text. Structured reply records are

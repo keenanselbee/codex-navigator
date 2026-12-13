@@ -164,6 +164,15 @@ suffix. The reader chooses the newest filename timestamp, verifies session ident
 and refreshes cached paths on file creation/removal or after 30 seconds. Activity
 refresh is independent of optional repository-focus detection.
 
+Keep Awake While Working is machine-scoped and opt-in for local Windows hosts.
+The monitor seeds up to 200 recent IDs, then samples changed, working, and
+waiting chats every five seconds using the existing watchers, VS Code session
+metadata, runtime status, and cached transcript reader. It runs independently of
+view visibility and alert delivery. Only working chats renew a hidden Windows
+PowerShell child's execution state request. That thread checks AC power every
+two seconds in plugged-in mode. Closing stdin or missing renewals for 20 seconds
+releases the request. No power plan settings are written.
+
 
 Chat layout and notifications
 -----------------------------

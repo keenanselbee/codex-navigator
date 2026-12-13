@@ -65,7 +65,7 @@ export class RuntimeActivity {
     try { return await this.connecting; } finally { this.connecting = undefined; }
   }
 
-  async read(ids: Set<string>): Promise<Map<string, ActivitySnapshot>> {
+  async read(ids: Set<string>, statusOnly = false): Promise<Map<string, ActivitySnapshot>> {
     const result = new Map<string, ActivitySnapshot>();
     if (!await this.connect()) return result;
     const response = await this.request('thread/list', { limit: 200, sortKey: 'updated_at', useStateDbOnly: true });
@@ -82,6 +82,10 @@ export class RuntimeActivity {
       } else if (status?.type === 'systemError') {
         result.set(thread.id, { status: 'error', workedAt: 0, detail: 'Codex reported a system error' });
       } else if (status?.type === 'idle') {
+        if (statusOnly) {
+          result.set(thread.id, { status: 'idle', workedAt: 0 });
+          continue;
+        }
         const cached = this.completed.get(thread.id);
         if (cached && cached.updated === thread.updatedAt) { result.set(thread.id,cached.snapshot); continue; }
         const turns = await this.request('thread/turns/list', { threadId: thread.id, limit: 1, sortDirection: 'desc', itemsView: 'notLoaded' });

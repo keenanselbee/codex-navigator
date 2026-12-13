@@ -211,6 +211,18 @@ alone do not establish a completed task. A blue ready dot marks a completed turn
 since the chat was opened through Navigator; native Codex navigation is not
 tracked reliably.
 
+On a local Windows computer, open **Extension Settings** and search for
+**Keep Awake While Working** (`codexNavigator.keepAwakeWhileWorking`). Choose
+**Plugged In Only** for external power or **Always** to include battery power.
+The setting defaults to **Off** on each machine. Set up activity hooks first.
+
+With either option enabled, Navigator monitors local VS Code chats even when
+the sidebar is hidden or VS Code is minimized. Normal idle timeouts resume
+when no monitored chat is working, including when all are waiting for input.
+A pending question can coexist with ongoing work. Detection depends on fresh
+activity signals and can take a few seconds. Windows PowerShell must be available.
+Your power plan, manual sleep, lid settings, and screen lock stay unchanged.
+
 A question mark identifies a detected unanswered question. Its ring spins while
 Codex continues working and stops when Codex is waiting for your answer. Answering
 one question leaves the others visible; opening the chat does not clear them.

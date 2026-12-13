@@ -528,6 +528,26 @@ exports.run = async function (context, fixtureVscode) {
     await until(async () => (await probe()).goalStatus==='active'&&(await probe()).spinners===1,'resuming restores goal animation');
     await companionContext.globalState.update('activityHooks.enabled',true);
     const { recordEvent } = require('../tools/chat-activity.cjs');
+    assert.equal(notificationConfig.get('keepAwakeWhileWorking'), 'off');
+    if (process.platform === 'win32') {
+      const { WindowsPowerRequest } = require('../dist/keep-awake');
+      const originalUpdate = WindowsPowerRequest.prototype.update, requests = [];
+      WindowsPowerRequest.prototype.update = mode => requests.push(mode);
+      try {
+        await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'power-test',hook_event_name:'UserPromptSubmit'});
+        await notificationConfig.update('keepAwakeWhileWorking','pluggedIn',vscode.ConfigurationTarget.Global);
+        await until(() => requests.at(-1) === 'pluggedIn', 'keep awake detects a running VS Code chat');
+        await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'power-test',hook_event_name:'Stop'});
+        await until(() => requests.at(-1) === 'off', 'completion releases power despite an active goal');
+        await notificationConfig.update('keepAwakeWhileWorking','always',vscode.ConfigurationTarget.Global);
+        await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'power-second',hook_event_name:'UserPromptSubmit'});
+        await until(() => requests.at(-1) === 'always', 'new work uses the new power setting');
+        await notificationConfig.update('keepAwakeWhileWorking',undefined,vscode.ConfigurationTarget.Global);
+        await until(() => requests.at(-1) === 'off', 'turning off releases power during work');
+      } finally {
+        WindowsPowerRequest.prototype.update = originalUpdate;
+      }
+    }
     await recordEvent(process.env.CODEX_HOME,{session_id:id(12),turn_id:'fixture-a',hook_event_name:'UserPromptSubmit'});
     await until(async () => (await probe()).spinners===1,'hook record starts spinner via watcher');
     await until(async () => (await probe()).goalStatus==='active','active goal appears');

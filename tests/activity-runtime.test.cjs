@@ -6,6 +6,7 @@ test('runtime observer only reads state, distinguishes approval/input and termin
   const m=JSON.parse(line);calls.push(m.method);if(!m.id)return;
   let result={};
   if(m.method==='thread/list')result={data:[
+   {id:'running',status:{type:'active',activeFlags:[]}},
    {id:'approval',status:{type:'active',activeFlags:['waitingOnApproval']}},
    {id:'input',status:{type:'active',activeFlags:['waitingOnUserInput']}},
    {id:'failed',updatedAt:10,status:{type:'idle'}},
@@ -16,6 +17,12 @@ test('runtime observer only reads state, distinguishes approval/input and termin
  }};
  const exports={};vm.runInNewContext(fs.readFileSync(require.resolve('../dist/activity-runtime'),'utf8'),{exports,require:name=>name==='node:child_process'?{spawn:()=>child}:name==='./chat-goals'?require('../dist/chat-goals'):require(name),process,setTimeout,clearTimeout});
  const runtime=new exports.RuntimeActivity('fixture','fixture',()=>{});
+ const power=await runtime.read(new Set(['approval','input','running','complete']),true);
+ assert.equal(power.get('running').status,'working');
+ assert.equal(power.get('approval').status,'waiting');
+ assert.equal(power.get('input').status,'waiting');
+ assert.equal(power.get('complete').status,'idle');
+ assert.equal(calls.includes('thread/turns/list'),false,'power checks skip idle chat history');
  const result=await runtime.read(new Set(['approval','input','failed','complete','unloaded']));
  assert.equal(result.get('approval').detail,'Waiting for approval');assert.equal(result.get('input').status,'waiting');
  assert.equal(result.get('failed').status,'error');assert.equal(result.get('complete').status,'ready');

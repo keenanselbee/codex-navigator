@@ -2,7 +2,7 @@
   "name": "codex-navigator",
   "displayName": "Codex Navigator",
   "description": "Organise Codex chats, switch saved accounts and get completion alerts in one compact sidebar.",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "publisher": "keenanselbee",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -4176,6 +4176,20 @@
             "default": false,
             "description": "Show chat details when hovering over a chat title or repository label. Button, activity, goal and account tooltips are unaffected.",
             "order": 5
+          },
+          "codexNavigator.keepAwakeWhileWorking": {
+            "type": "string",
+            "scope": "machine",
+            "enum": ["off", "pluggedIn", "always"],
+            "enumItemLabels": ["Off", "Plugged In Only", "Always"],
+            "default": "off",
+            "description": "Keep your screen and computer awake while Codex works in local VS Code chats, even with Navigator hidden. Requires Windows and activity hooks.",
+            "enumDescriptions": [
+              "Use normal Windows idle timeouts.",
+              "Stay awake during work only while connected to external power.",
+              "Stay awake during work even on battery power."
+            ],
+            "order": 6
           },
           "codexNavigator.usageIconColours": {
             "type": "boolean",
