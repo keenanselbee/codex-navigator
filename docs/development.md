@@ -29,9 +29,12 @@ and complete authenticated UI acceptance must be reported separately.
 The isolated launchers detect common VS Code locations on each OS. For a custom
 location, set `VSCODE_EXECUTABLE` to the absolute Electron executable, not the
 `code` shell script. Installed-package tests also accept `VSCODE_CLI` for that
-installation's `resources/app/out/cli.js`. Test profiles remain under
-`.codex-temp`; the normal installation is not changed. A desktop session is
-required. On Windows, set `REPO_COMPANION_VISIBLE_TEST_HOST=1` for the
+installation's `resources/app/out/cli.js`. Tests use isolated profiles under
+`.codex-temp`. After successful acceptance runs, these directories retain logs
+and result receipts, and the temporary profiles, extension copies, and fixtures
+are removed. Failed runs retain their full working directories for diagnosis.
+A desktop session is required. On Windows, set
+`REPO_COMPANION_VISIBLE_TEST_HOST=1` for the
 isolated integration host when exercising keyboard focus; the fixture verifies
 document focus before its focus-ring assertion. Hidden launch remains the default.
 Run `tools/render-icon.ps1` to copy the approved
@@ -51,6 +54,38 @@ run with the unit tests; a passing fixture is not an approved production release
 does not install or reserve a release version.
 Packaging, installation, commits and publication are distinct operations.
 Development and redistribution permissions are governed by [the license](../LICENSE.md).
+
+
+Verification scope
+------------------
+
+Before running checks, name the changed behavior, affected consumers, and what
+the selected checks prove. Use the smallest relevant checks during development;
+the release requirements below remain separate.
+
+| Change | Development checks |
+| --- | --- |
+| Non-runtime documentation or agent policy | Local links, whitespace, and instruction consistency; no compilation, browser, or package run |
+| Account credit formatting or heading state | Compile TypeScript when changed; focused account-usage, account-menu, or chat-sidebar unit tests; isolated UI integration for changed rendered behavior |
+| Usage refresh scheduling | Focused accounts tests for intervals, focus, cache freshness, concurrent reads, and failure backoff; isolated integration for visible-page behavior |
+| Shared runtime, persistence, or activation | Unit tests for affected consumers and isolated integration; explain any broader coverage |
+| Packaging or installation tools | Relevant package-contract tests and disposable package/install checks for the changed boundary |
+
+For example, `node tools/compile.cjs` followed by
+`node --test tests/account-usage.test.cjs tests/chat-sidebar.test.cjs` checks
+TypeScript and account-heading behavior without launching a full release run.
+Choose test files from the actual diff; this example is not a universal checklist.
+
+Runtime releases still require the unit, public-only, and isolated integration
+checks in [Release preparation](marketplace-release.md). A successful
+`test:public-only` already includes the complete unit suite, full build, and
+disposable production packaging; do not then repeat `npm test`, `npm run build`,
+or `test:package` for unchanged inputs. Production packaging and acceptance of
+the exact delivery archive remain distinct requirements. Reuse evidence only
+when relevant inputs and the execution environment are unchanged, and record
+which checks were reused. Stop when required checks pass. Diagnose an unrelated
+failure separately; repair it in this task only if it blocks required verification
+and the repair is within scope.
 
 
 See [Architecture](architecture.md) for component responsibilities and

@@ -2,11 +2,13 @@
 const fs = require('node:fs'), path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { hash, payload, inspectVsix } = require('./release-evidence.cjs');
+const { createTestRun } = require('./test-run.cjs');
 
 async function createTestPackage(prepareFixture) {
   const root = path.resolve(__dirname, '..'), scratch = path.join(root, '.codex-temp');
-  fs.mkdirSync(scratch, { recursive: true });
-  const fixture = fs.mkdtempSync(path.join(scratch, 'package-acceptance-'));
+  const run = createTestRun(scratch, 'package-acceptance-');
+  const fixture = run.directory;
+  console.log('Disposable package fixture: ' + fixture);
   const expected = payload(root);
   for (const name of expected.keys()) {
     const relative = name.slice('extension/'.length), destination = path.join(fixture, relative);
@@ -42,7 +44,8 @@ async function createTestPackage(prepareFixture) {
   const receipt = { testOnly: true, installed: false, target: 'universal', fixtureChanges, sha256: hash(fs.readFileSync(archive)), files };
   fs.writeFileSync(path.join(fixture, 'result.json'), JSON.stringify(receipt, null, 2) + '\n');
   console.log(JSON.stringify({ fixture, verifiedEntries: Object.keys(files).length, privateSourceIncluded: false }));
-  return { fixture, archive, receipt };
+  return { fixture, archive, receipt, clean: () => run.clean(['result.json']) };
 }
 module.exports = { createTestPackage };
-if (require.main === module) createTestPackage().catch(error => { console.error(error.message); process.exitCode = 1; });
+if (require.main === module) createTestPackage().then(testPackage => testPackage.clean())
+  .catch(error => { console.error(error.message); process.exitCode = 1; });

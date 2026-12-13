@@ -2,9 +2,11 @@
 const fs=require('node:fs'),path=require('node:path');
 const {spawnSync,execFileSync}=require('node:child_process');
 const {publicFiles}=require('./public-source.cjs');
+const {createTestRun}=require('./test-run.cjs');
 const root=path.resolve(__dirname,'..'),scratch=path.join(root,'.codex-temp');
-fs.mkdirSync(scratch,{recursive:true});
-const snapshot=fs.mkdtempSync(path.join(scratch,'public-only-'));
+const snapshotRun=createTestRun(scratch,'public-only-');
+const snapshot=snapshotRun.directory;
+console.log('Public-only test snapshot: '+snapshot);
 fs.mkdirSync(path.join(snapshot,'.codex-temp'));
 for(const relative of publicFiles(root)) {
   const destination=path.join(snapshot,relative);fs.mkdirSync(path.dirname(destination),{recursive:true});
@@ -35,4 +37,8 @@ git(['-c','user.name=Fixture','-c','user.email=fixture@example.invalid','-c','co
 const packaged=run(['tools/package.cjs']);
 if(packaged.error||packaged.status!==0) throw new Error('Public-only production packaging failed: '+snapshot);
 if(fs.existsSync(path.join(snapshot,'proprietary'))) throw new Error('Public snapshot contains private source.');
+snapshotRun.clean([],[
+  [path.join('.codex-temp','checks.log'),'checks.log'],
+  [path.join('dist','codex-navigator-0.0.0.vsix.json'),'package-receipt.json'],
+]);
 console.log(JSON.stringify({snapshot,publicTests:'passed',fullBuild:'passed',productionPackaging:'passed',fixtureVersion:'0.0.0',privateSourceIncluded:false},null,2));

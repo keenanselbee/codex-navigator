@@ -4,16 +4,20 @@ const { execFileSync, spawn } = require('node:child_process');
 const { createTestPackage } = require('./test-package.cjs');
 const { hash } = require('./release-evidence.cjs');
 const { vscodeExecutable, vscodeCli } = require('./vscode-runtime.cjs');
+const { createTestRun, runLoggedHost, hostLogEvidence } = require('./test-run.cjs');
 
 async function testInstalledPackage(prepared, acceptance = {}) {
   const root = path.resolve(__dirname, '..'), scratch = path.join(root, '.codex-temp');
-  const { fixture, archive, receipt } = prepared ?? await createTestPackage();
+  const ownedPackage = prepared == null ? await createTestPackage() : undefined;
+  const { fixture, archive, receipt } = prepared ?? ownedPackage;
   if (!fs.realpathSync(fixture).startsWith(fs.realpathSync(scratch) + path.sep)
       || path.dirname(fs.realpathSync(archive)) !== fs.realpathSync(fixture)) throw new Error('Prepared package escaped scratch.');
   if (hash(fs.readFileSync(archive)) !== receipt.sha256) throw new Error('Prepared archive no longer matches its receipt.');
   const developmentFixture = acceptance.fixture ?? path.join(root, 'tests', 'fixture');
   if (!fs.realpathSync(developmentFixture).startsWith(fs.realpathSync(root) + path.sep)) throw new Error('Acceptance fixture escaped the repository.');
-  const testRoot = fs.mkdtempSync(path.join(scratch, 'installed-acceptance-'));
+  const run = createTestRun(scratch, 'installed-acceptance-');
+  const testRoot = run.directory;
+  console.log('Installed test profile: ' + testRoot);
   const profile = path.join(testRoot, 'profile'), extensions = path.join(testRoot, 'extensions');
   for (const directory of [profile, extensions]) {
     fs.mkdirSync(directory, { recursive: true });
@@ -37,7 +41,7 @@ async function testInstalledPackage(prepared, acceptance = {}) {
   fs.writeFileSync(path.join(testRoot, 'archive-receipt.json'), JSON.stringify(receipt));
   fs.copyFileSync(path.join(fixture, 'package.json'), path.join(testRoot, 'expected-package.json'));
   const codexHome = path.join(testRoot, 'codex-home'); fs.mkdirSync(codexHome);
-  console.log('Installed test profile: ' + testRoot);
+  const evidence = ['archive-receipt.json', 'expected-package.json'];
   for (const phase of acceptance.phases ?? ['installed', 'expired', 'active', 'damaged', 'reinstalled']) {
     if (phase === 'reinstalled') {
       console.log(command(['--uninstall-extension', 'keenanselbee.codex-navigator']));
@@ -54,20 +58,19 @@ async function testInstalledPackage(prepared, acceptance = {}) {
     const child = spawn(executable, [workspace, ...scoped, '--extensionDevelopmentPath=' + developmentFixture,
       '--disable-telemetry', '--disable-updates', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--new-window'],
     { cwd: root, windowsHide: true, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    const log = fs.createWriteStream(path.join(testRoot, 'host-' + phase + '.log'));
-    child.stdout.pipe(log, { end: false }); child.stderr.pipe(log, { end: false });
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { child.kill(); reject(new Error('Installed test host exceeded 90 seconds.')); }, 90000);
-      child.once('error', error => { clearTimeout(timer); reject(error); });
-      child.once('exit', code => { clearTimeout(timer); code === 0 ? resolve() : reject(new Error('Installed test host exited with ' + code)); });
-    });
-    log.end();
-    const result = path.join(testRoot, 'result-' + phase + '.json');
-    if (!fs.existsSync(result)) throw new Error(fs.existsSync(path.join(testRoot, 'failure.txt')) ? fs.readFileSync(path.join(testRoot, 'failure.txt'), 'utf8') : 'Installed fixture produced no result.');
+    const log = 'host-' + phase + '.log', resultName = 'result-' + phase + '.json';
+    await runLoggedHost(child, path.join(testRoot, log), 90000, 'Installed test host');
+    const result = path.join(testRoot, resultName);
+    const failure = path.join(testRoot, 'failure.txt');
+    if (fs.existsSync(failure)) throw new Error(fs.readFileSync(failure, 'utf8'));
+    if (!fs.existsSync(result)) throw new Error('Installed fixture produced no result.');
     console.log(fs.readFileSync(result, 'utf8'));
+    evidence.push(log, resultName);
   }
   console.log(command(['--uninstall-extension', 'keenanselbee.codex-navigator']));
   console.log('Disposable installed extension removed. Normal VS Code profile was not changed.');
+  run.clean(evidence, hostLogEvidence(testRoot));
+  ownedPackage?.clean();
   return testRoot;
 }
 module.exports = { testInstalledPackage };

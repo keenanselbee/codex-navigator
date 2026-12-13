@@ -28,6 +28,11 @@ Prepare and verify
    releases, validate links, whitespace and release metadata, then compare runtime
    payload hashes with the last verified archive. Reuse prior runtime evidence
    only when those files are unchanged.
+   Use [Development verification scope](development.md#verification-scope) to
+   select focused checks while iterating. A successful public-only run includes
+   the unit suite, full build, and disposable production packaging; count that
+   evidence once rather than rerunning its component checks for unchanged inputs.
+   Explain any broader run by the affected contract or release requirement.
 5. Review and commit the release inputs before production packaging. The public
    checkout must be clean; the retired private checkout is not a release input. Keep any private retirement commit separate and never include private
    source in the public repository.
