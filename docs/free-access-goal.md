@@ -63,7 +63,7 @@ is included in deployed website release 0.7.6. See [Verification](verification.m
 for identities and timing.
 
 The independent private checkout is preserved at local-only
-Z:\Backup\Codex Navigator\proprietary, outside the public checkout and its source
+Z:\Archive\Software\Codex Navigator\proprietary, outside the public checkout and its source
 and package boundaries. All 166 file hashes matched across the move before Git
 pointer repair; both linked worktrees remain usable. The owner chose to leave
 existing workspace and shared-instruction path references unchanged, and authorized

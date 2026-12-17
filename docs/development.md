@@ -15,7 +15,7 @@ then builds and tests the complete free extension. `npm run build` requires only
 checkout and the pinned development dependencies.
 
 The independent `codex-navigator-private` repository at local-only
-`Z:\Backup\Codex Navigator\proprietary` is retired
+`Z:\Archive\Software\Codex Navigator\proprietary` is retired
 historical material outside the public checkout. Preserve its source, history,
 and separate Git boundary; do not stage it in the parent. It is not a build or
 packaging dependency. Credentials belong in neither repository.
