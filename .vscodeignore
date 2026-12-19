@@ -33,6 +33,9 @@ dist/legacy-restore.js
 !media/*.css
 !media/*.html
 !media/*.png
+!media/dashboard-star.svg
+!media/dashboard-light.svg
+!media/dashboard-dark.svg
 !media/notification-balafon.wav
 !docs/advanced.md
 !docs/notification-sound-license.txt

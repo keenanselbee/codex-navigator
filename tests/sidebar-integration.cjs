@@ -209,13 +209,38 @@ exports.run = async function (context, fixtureVscode) {
             if (!box) return;
             submitted = true;
             if (initialRun) {
+              // The isolated host can start too narrow to display all three dividers.
+              send('layout', { sizes: { history: 0.45, activity: 0.35, todo: 0.25 } });
+              const canvas = document.createElement('canvas');
+              canvas.width = 17; canvas.height = 9;
+              canvas.toBlob(blob => {
+                const clipboardData = new DataTransfer();
+                clipboardData.items.add(new File([blob], 'note.png', {type: 'image/png'}));
+                box.dispatchEvent(new ClipboardEvent('paste', {clipboardData, cancelable: true}));
+              });
               for (const value of ['Fixture', 'Fixture no', 'Fixture note']) {
                 box.value = value;
                 box.dispatchEvent(new Event('input'));
               }
-            } else send('fixture:dashboard', { text: box.value });
+            } else {
+              const splits = ['history', 'activity', 'todo'].map(name => {
+                const bar = document.getElementById(name + 'Split');
+                return bar.parentElement.style.getPropertyValue('--' + name);
+              });
+              const ready = () => {
+                const image = document.querySelector('#todos .attachment img');
+                if (!image) return;
+                observer.disconnect();
+                image.loading = 'eager';
+                image.decode().then(() => send('fixture:dashboard', { text: box.value, splits,
+                  width: image.naturalWidth, height: image.naturalHeight }));
+              };
+              const observer = new MutationObserver(ready);
+              observer.observe(document.getElementById('todos'), { childList: true, subtree: true });
+              ready();
+            }
           }
-          if (data.type === 'saved' && initialRun && data.edit === 3) send('fixture:dashboard', { saved: data.saved });
+          if (data.type === 'saved' && initialRun && data.edit === 4) send('fixture:dashboard', { saved: data.saved });
         });
       </script></body>`);
     };
@@ -223,7 +248,14 @@ exports.run = async function (context, fixtureVscode) {
       await vscode.commands.executeCommand('codexNavigator.dashboard');
       await until(() => dashboardResult, 'dashboard rendered and notes accessible');
       if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') assert.equal(dashboardResult.saved, true);
-      else assert.equal(dashboardResult.text, 'Fixture note');
+      else {
+        assert.equal(dashboardResult.text, 'Fixture note');
+        assert.equal(dashboardResult.width, 17);
+        assert.equal(dashboardResult.height, 9);
+        for (const [i, percent] of [45, 35, 25].entries()) {
+          assert.ok(dashboardResult.splits[i].includes(percent + '%'), 'dashboard restores the saved split after restart');
+        }
+      }
     } finally { Dashboard.prototype.show = originalShow; panel?.dispose(); }
     const migratedHighlights = vscode.workspace.getConfiguration('codexNavigator');
     assert.equal(migratedHighlights.inspect('highlightOnlyLastViewedChat').workspaceValue, undefined, 'old workspace highlight switch removed');

@@ -3,6 +3,16 @@ import { mkdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 
+export type NoteUpload = { id: string; bytes: Uint8Array };
+const imageId = /^[a-f0-9]{32}$/;
+function validNotePng(bytes: Uint8Array): boolean {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 45 || bytes.length > 8 * 1024 * 1024) return false;
+  const header = Buffer.from(bytes.buffer, bytes.byteOffset, 24);
+  if (header.toString('hex', 0, 16) !== '89504e470d0a1a0a0000000d49484452') return false;
+  const width = header.readUInt32BE(16), height = header.readUInt32BE(20);
+  return width > 0 && height > 0 && width <= 8192 && height <= 8192 && width * height <= 16777216;
+}
+
 type Data = Record<string, any>;
 export interface ChatProfile { id: string; name: string; data: Data }
 export interface SavedState { get<T>(key: string, fallback?: T): T | undefined; update(key: string, value: any): Thenable<void> | Promise<void> }
@@ -37,7 +47,9 @@ export class ChatProfiles {
     const normalizedHome = process.platform === 'win32' ? path.resolve(home).toLowerCase() : path.resolve(home);
     const namespace = createHash('sha256').update(normalizedHome).digest('hex').slice(0, 16);
     this.db = new DatabaseSync(path.join(directory, `chat-profiles-${namespace}.sqlite`));
-    this.db.exec('PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS state (id TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    this.db.exec(`PRAGMA busy_timeout=3000;
+      CREATE TABLE IF NOT EXISTS state (id TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS todo_images (repo TEXT NOT NULL, id TEXT NOT NULL, png BLOB NOT NULL, PRIMARY KEY (repo, id))`);
     this.transaction(() => {
       if (!this.read('profiles')) this.write('profiles', [{ id: 'default', name: 'Default', data: {} }]);
     });
@@ -85,16 +97,46 @@ export class ChatProfiles {
     this.snapshots.set(target, clone(remote));
   }
   shared<T>(key: string, fallback: T): T { return this.read('shared:' + key) ?? fallback; }
-  // Compare inside the existing SQLite transaction so a second window cannot silently replace a draft.
-  saveNotes(repo: string, expected: number, notes: string[]): boolean {
+  noteImage(repo: string, id: string): Uint8Array | undefined {
+    if (typeof id !== 'string' || !imageId.test(id)) return;
+    return this.db.prepare('SELECT png FROM todo_images WHERE repo = ? AND id = ?').get(repo, id)?.png as Uint8Array | undefined;
+  }
+  // Only a change to the attachments needs to touch the PNGs. Keep note order,
+  // new images and removals in the same transaction as the revision check.
+  private syncImages(repo: string, refs: string[], uploads: NoteUpload[]) {
+    const keep = new Set(refs);
+    if (refs.length > 32 || keep.size !== refs.length || refs.some(id => typeof id !== 'string' || !imageId.test(id))) {
+      throw new Error('Invalid TODO image references.');
+    }
+    let size = 0;
+    for (const row of this.db.prepare('SELECT id, length(png) AS size FROM todo_images WHERE repo = ?').all(repo)) {
+      if (keep.delete(String(row.id))) size += Number(row.size);
+      else this.db.prepare('DELETE FROM todo_images WHERE repo = ? AND id = ?').run(repo, row.id);
+    }
+    for (const { id, bytes } of uploads) {
+      if (!keep.delete(id) || !validNotePng(bytes)) throw new Error('Invalid TODO image.');
+      size += bytes.length;
+      if (size > 32 * 1024 * 1024) throw new Error('TODO images exceed 32 MiB.');
+      this.db.prepare('INSERT INTO todo_images VALUES (?, ?, ?)').run(repo, id, bytes);
+    }
+    if (keep.size) throw new Error('Missing TODO image.');
+  }
+  saveNotes(repo: string, expected: number, notes: string[], images?: string[][], uploads: NoteUpload[] = []): boolean {
     if (!/^[a-f0-9]{64}$/.test(repo) || !Array.isArray(notes) || !notes.length || notes.length > 200
         || !notes.every(note => typeof note === 'string') || JSON.stringify(notes).length > 256000) {
       throw new Error('Keep up to 200 notes and 256,000 characters per repository.');
     }
+    if (!Array.isArray(uploads) || uploads.length > 32 || (images !== undefined && (!Array.isArray(images) ||
+        images.length !== notes.length || !images.every(group => Array.isArray(group) && group.length <= 32)))) {
+      throw new Error('Invalid TODO attachments.');
+    }
+    if (!images?.some(group => group.length)) images = undefined;
     return this.transaction(() => {
       const key = 'shared:notes:' + repo;
-      if ((this.read(key)?.revision ?? 0) !== expected) return false;
-      this.write(key, { revision: expected + 1, notes });
+      const previous = this.read(key);
+      if ((previous?.revision ?? 0) !== expected) return false;
+      if (uploads.length || !equal(previous?.images, images)) this.syncImages(repo, images?.flat() ?? [], uploads);
+      this.write(key, { revision: expected + 1, notes, images });
       return true;
     });
   }

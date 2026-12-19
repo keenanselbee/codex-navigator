@@ -73,10 +73,12 @@ or live activity/goal status. Automatic repository colours retain
 normalized Git paths in the local profile. Custom repository colours are stored
 in user settings and may sync through VS Code Settings Sync if enabled.
 
-The repository dashboard stores TODO text in the local chat profile database,
-shared across profiles and worktrees for the same Git directory. Keep secrets
-out of notes. Repository pins, the selected tab, and optional disk summaries
-use local workspace storage. A disk scan reads names and sizes, including
+The dashboard stores TODO text and pasted images in the local chat profile
+database, shared across profiles and worktrees for the same Git directory.
+Images stay outside the repository. Navigator uses the images you paste into
+a note and writes to the clipboard when you select a copy button. Keep secrets
+out of notes and screenshots. Repository pins, the selected tab, dashboard panel sizes, and
+optional disk summaries use local workspace storage. A disk scan reads names and sizes, including
 ignored files. It caches totals grouped by top-level folder and extension,
 including a category for recognised extensionless files.
 With live activity enabled, Navigator matches active chat directories from the

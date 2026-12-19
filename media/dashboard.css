@@ -37,9 +37,8 @@ input,select,.prompt textarea{background:var(--vscode-input-background,var(--bg)
 button:disabled{opacity:.52;cursor:default}
 [hidden]{display:none!important}
 :where(div,section,aside,span,main,nav,form){min-width:0}
-h1,h2,h3,p{margin:0}
+h2,h3,p{margin:0}
 p{color:var(--text);line-height:1.55}
-h1{font-size:15px;font-weight:600}
 h2{font-size:15px;font-weight:600;letter-spacing:-.1px}
 h3{font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
 svg{width:16px;height:16px;flex:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;fill:none;vertical-align:middle}
@@ -50,15 +49,12 @@ svg.sm{width:14px;height:14px}
 .btn{background:var(--box);border:1px solid var(--edge);padding:5px 11px;font-size:12.5px;min-height:30px}
 .primary{background:var(--accent);color:var(--vscode-button-foreground,white);border-color:transparent}
 .primary:hover{background:var(--vscode-button-hoverBackground,#1382cb)}.link{color:var(--blue);font-size:12px}
-header{min-width:0;height:46px;display:flex;gap:9px;align-items:center;padding:0 var(--gap);border-bottom:1px solid var(--line)}
-header .brand{flex:none;padding-right:10px}
-header .brand svg{width:21px;height:21px;fill:currentColor;stroke:none}
+header{min-width:0;height:46px;display:flex;gap:9px;align-items:center;padding:0 var(--gap) 0 0;border-bottom:1px solid var(--line)}
 header #help{font-size:12.5px;padding-inline:8px;white-space:nowrap;color:var(--text)}
 .rail{display:flex;align-items:center;align-self:stretch;gap:5px;flex:1;min-width:0}
 #repos{display:flex;align-self:stretch;overflow:hidden}
 #repos button[hidden]{display:none!important}
 #repos button{flex:none;gap:8px;white-space:nowrap;border-radius:0;border-right:1px solid var(--line);height:100%;padding:0 16px;color:var(--text);font-size:13px}
-#repos{border-left:1px solid var(--line)}
 #repos button[aria-current=true]{background:var(--box);color:var(--fg);box-shadow:inset 0 -2px var(--repo);font-weight:600}
 .repoMark{background:var(--repo);width:8px;height:8px;flex:none;border-radius:50%}
 #all{color:var(--text);font-size:12px;white-space:nowrap;flex:none}
@@ -70,14 +66,25 @@ header #help{font-size:12.5px;padding-inline:8px;white-space:nowrap;color:var(--
 #repoList{max-height:55vh;overflow:auto}
 #repos button .pinMark{color:var(--muted)}
 header button{flex-shrink:0}
-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,30%,500px);min-height:0}
-#desk,aside{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
-#desk{padding:0 var(--gap) 18px}aside{border-left:1px solid var(--line);background:var(--side);padding:var(--pad) var(--gap) 20px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 1px var(--todo,clamp(304px,30%,500px));min-height:0}
+#desk,#activity,#past,#running,#files,aside{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+#desk{display:flex;flex-direction:column;min-height:0;padding:0 var(--gap);container-type:inline-size}
+#files{min-height:0;flex:1;overflow:auto;padding:var(--pad) 0 18px}
+aside{overflow:auto;background:var(--side);padding:var(--pad) var(--gap) 20px}
+.sash{position:relative;z-index:3;background:var(--line);cursor:col-resize;touch-action:none;user-select:none}
+.sash::before{content:"";position:absolute;inset:0 -4px}
+.sash[aria-orientation=horizontal]{height:1px;flex:none;cursor:row-resize}
+.sash[aria-orientation=horizontal]::before{inset:-4px 0}
+.sash:is(:hover,:focus-visible,.dragging){outline:1px solid var(--vscode-sash-hoverBorder,var(--focus));background:var(--vscode-sash-hoverBorder,var(--focus))}
+body:has(.sash.dragging){user-select:none}
+#desk:has(#fileProblem:not([hidden])) #activitySplit{display:none}
+#desk:has(#fileProblem:not([hidden])) #activity{height:auto;max-height:none;flex:auto}
 .heading{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:26px}
 .count{font-size:11.5px;background:var(--box);border-radius:10px;color:var(--text);font-weight:500;line-height:18px;min-width:18px;text-align:center;padding:0 5px}
-#activity{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-block:var(--pad);border-bottom:1px solid var(--line);gap:0}
-#past{padding-right:var(--gap)}
-#running{padding-left:var(--gap);border-left:1px solid var(--line)}
+#activity{display:grid;grid-template-columns:var(--history,minmax(0,1fr)) 1px minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding-block:var(--pad);flex:none;height:var(--activity,auto);min-height:112px;max-height:calc(100% - 181px)}
+#past,#running{overflow:auto}
+#past{padding-right:calc(var(--gap) - 5px);margin-right:5px}
+#running{padding-left:var(--gap)}
 #activity .heading{min-height:27px}
 #activity .heading .link{padding:3px 0 3px 6px}
 #work,#timeline{margin-top:5px}
@@ -101,7 +108,6 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,30%,500px);min
 .logDetails .row{margin-top:14px}
 .logDetails .block{font-size:12px;line-height:1.5}
 .quiet{display:flex;align-items:center;gap:8px;padding:17px 3px;color:var(--muted)}
-#desk{container-type:inline-size}
 @container (max-width:760px){
  .job,.logitem{padding-inline:2px;gap:6px}
  #past{padding-right:12px}#running{padding-left:12px}
@@ -109,9 +115,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,30%,500px);min
  .notice .mono{font-size:11.5px}
 }
 @container (max-width:619px){
- #activity{grid-template-columns:minmax(0,1fr);row-gap:10px}
- #past{padding:0}
- #running{padding:9px 0 0;border-left:0;border-top:1px solid var(--line)}
+ #activity{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;row-gap:10px;overflow:auto}
+ #historySplit{display:none}
+ #past,#running{overflow:visible}
+ #past{padding:0;margin:0}
+ #running{padding:9px 0 0;border-top:1px solid var(--line)}
  #timeline .logitem{min-height:31px;padding-block:5px}
  #work .job{padding-block:6px}
  .quiet{padding-block:5px}
@@ -122,7 +130,6 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(304px,30%,500px);min
 }
 @media(min-width:1300px){.job{padding-block:10px}.logitem{min-height:42px;font-size:13.5px}}
 @media(max-height:600px){.job{padding-block:6px}.logitem{min-height:32px;padding-block:4px}}
-#files{margin-top:var(--pad)}
 .tabs{display:inline-flex;gap:3px;font-size:12.5px;align-items:center}
 .tabs button{color:var(--text);padding:5px 9px;border-radius:3px}
 .tabs [aria-pressed=true]{background:var(--box);box-shadow:inset 0 -2px var(--blue);color:var(--fg)}
@@ -211,10 +218,10 @@ dialog:has(.compareStats){width:min(580px,94vw)}
 .recents{margin:0 0 16px;padding:0;list-style:none}
 .recents li{display:flex;gap:12px;align-items:baseline;padding-block:5px;font-size:12px}
 .recents time{color:var(--muted);flex:none}
-@media(min-width:960px){
+@container (min-width:650px){
  #files.history :is(#columns,.file){grid-template-columns:minmax(0,1fr) minmax(100px,15%) 20% 19%}
 }
-@media(max-width:959px){
+@container (width < 650px){
  .history .traces{grid-column:2;grid-row:2;gap:1px;height:7px}
  .history .traces i{height:3px}.history .traces i.hit{height:7px}
  .history .file{row-gap:1px}
@@ -234,7 +241,15 @@ dialog:has(.compareStats){width:min(580px,94vw)}
 .prompt .tools{position:absolute;right:7px;top:5px;display:grid;gap:3px}
 .prompt .tools button{color:var(--muted);padding:5px}
 .prompt .tools button:hover:not(:disabled){color:var(--fg)}
-.prompt .tools button.copied{color:var(--green)}
+.prompt .tools button.copied,.attachment button.copied{color:var(--green)}
+.attachments:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:6px;margin-top:5px}
+.attachment{display:grid;grid-template-columns:minmax(0,1fr) 28px;grid-template-rows:repeat(2,34px);border:1px solid var(--edge);border-radius:4px;background:var(--box)}
+.attachment button{color:var(--muted);padding:4px}
+.attachment button:hover{color:var(--fg)}
+.attachment .preview{grid-row:1/3;overflow:hidden;font-size:12px}
+.attachment img{width:100%;height:100%;object-fit:contain}
+dialog:has(.fullImage){width:fit-content;max-width:94vw}
+.fullImage{display:block;max-width:100%;max-height:70vh;object-fit:contain}
 #add{width:100%;border:1px solid var(--line);border-radius:4px;padding:7px;color:var(--text);margin-top:10px}
 #add:hover{color:var(--fg);border-color:var(--edge)}
 #storage,#feedback{color:var(--muted);font-size:12px}
@@ -263,32 +278,39 @@ dialog .filelink{color:var(--blue);font:12px/1.4 var(--mono);padding:4px;overflo
  .file .date,.tabs,.notice{font-size:13px}
  .file .bytes{font-size:13px}.file .filepath{gap:10px}
 }
-@media(max-width:1050px){
- header #help .wide{display:none}
- @media(max-width:880px){header .brand h1{display:none}header .brand{padding-right:4px}#repos button{padding-inline:11px}}
+@media(max-width:1050px){header #help .wide{display:none}}
+@media(max-width:880px){#repos button{padding-inline:11px}}
+@container (max-width:715px){
  #columns,.file{grid-template-columns:minmax(0,1fr) 103px 90px;gap:7px;padding-inline:4px}
  .file .bytes{grid-template-columns:minmax(0,1fr) 61px}
  .brief{display:none}#search{width:135px}
 }
-@media(max-width:900px){
- main{grid-template-columns:minmax(0,1fr) 278px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr) 1px var(--todo,278px)}}
+@container (max-width:595px){
  .file .bytes{display:block}.sizebar{display:none}
  #columns,.file{grid-template-columns:minmax(0,1fr) 80px 65px}
  .file .path{gap:4px;padding-left:calc(var(--level) * 10px)}
 }
+@media(max-width:740px),(max-height:399px){
+ #desk{display:block;overflow:auto}
+ #activitySplit{display:none}
+ #activity{height:auto;min-height:0;max-height:none;border-bottom:1px solid var(--line)}
+ #files{overflow:visible}
+}
 @media(max-width:740px){
  main{display:flex;flex-direction:column;overflow:auto}
+ #todoSplit{display:none}
  #desk,aside{flex:none;overflow:visible;max-width:100%;min-height:auto}
  aside{border:0;border-top:1px solid var(--line);min-height:45vh} #jump{display:inline-flex}
- header{gap:3px;padding:0 7px;height:41px}.brand h1,#help .wide{display:none}
- header .brand{padding:0 6px 0 0}header #help{font-size:12px;padding:4px 6px}
+ header{gap:3px;padding:0 7px 0 0;height:41px}#help .wide{display:none}
+ header #help{font-size:12px;padding:4px 6px}
  #repos button{padding:0 11px;font-size:12px}#all{gap:2px}
  #results{max-height:min(480px,60vh);overflow:auto}
  #repos button{scroll-margin:3px}
 }
 @media(max-width:510px){
- header .brand,#all span:first-child,header #help .wide,.optional{display:none}
- header{padding-inline:4px}#repos button{padding-inline:9px;gap:6px}#all,#jump,header #help{padding:5px}#jump{font-size:12px}
+ #all span:first-child,header #help .wide,.optional{display:none}
+ header{padding-right:4px}#repos button{padding-inline:9px;gap:6px}#all,#jump,header #help{padding:5px}#jump{font-size:12px}
  .tabs button{padding:5px 6px;font-size:12px}#search{width:108px}
  #columns,.file{grid-template-columns:minmax(0,1fr) 76px 56px;font-size:12px}
  .file .date,.file .bytes{font-size:11px}

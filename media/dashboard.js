@@ -39,6 +39,7 @@ const send=(type,args={})=>vscode.postMessage({type,id:selected,...args});
 const ordered=()=>ids;
 let editNumber=0;
 function selectRepo(id){
+ if(currentProject?.pasting){flash('Finishing image paste','problem');return}
  if(currentProject?.conflict||currentProject?.tooLarge){
   dismiss();$('storage').scrollIntoView({block:'nearest'});
   return;
@@ -91,7 +92,7 @@ function listRepos(){
  const found=ordered().map(id=>projects[ids.indexOf(id)]).filter(p=>p.name.toLowerCase().includes(q));
  $('repoList').innerHTML=found.map(p=>{
   const pinned=pins.has(p.id),label=(pinned?'Unpin ':'Pin ')+p.name;
-  const n=p.id===selected?currentProject?.prompts.filter(text=>text.trim()).length:0;
+  const n=p.id===selected?currentProject?.prompts.filter((text,i)=>text.trim()||currentProject.images[i].length).length:0;
   return '<div class="repoPick"><button class="openRepo" title="'+esc(p.root)+'" data-open="'+p.id+'" aria-current="'+(p.id===selected)+'"><span class="repoMark" style="--repo:var(--'+p.color+')"></span>'+esc(p.name)+'<span class="last small dim">'+(n?n+' TODO':'')+'</span></button>'+
   '<button class="pin" data-pin="'+p.id+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+pinned+'">'+ic('pin')+'</button></div>';
  }).join('')||'<p>No matching repos.</p>';
@@ -196,7 +197,7 @@ function persist(){
  $('storage').textContent='';
  const previous=p.saving;
  p.saving=++editNumber;
- send('notes',{key:p.key,revision:p.revision,notes:p.prompts,edit:p.saving,previous});
+ send('notes',{key:p.key,revision:p.revision,notes:p.prompts,edit:p.saving,previous,...imageDraft(p)});
 }
 function focusPrompt(i){
  const field=$('todos').querySelectorAll('textarea')[i];
@@ -214,20 +215,24 @@ async function copyPrompt(box,button){
  }
  if(!box.isConnected)return;
  if(!copied){flash('Selected. Press Ctrl+C to copy.','problem');return}
+ copiedFeedback(button);
+}
+function copiedFeedback(button){
  flash('Copied','ok');button.classList.add('copied');button.innerHTML=ic('check');
  setTimeout(()=>{button.classList.remove('copied');button.innerHTML=ic('copy')},1500);
 }
 function removePrompt(index){
- const p=project(),list=p.prompts,target=list[index];
+ const p=project(),list=p.prompts,target=list[index],pictures=p.images[index],count=pictures.length;
  const remove=()=>{
-  if(project()!==p||p.prompts!==list||list[index]!==target){
+  if(project()!==p||p.prompts!==list||list[index]!==target||p.images[index]!==pictures||pictures.length!==count){
    flash('Notes changed. Check the list and try again.','problem');return;
   }
-  p.prompts.splice(index,1);if(!p.prompts.length)p.prompts.push('');
+  releaseImages(p.images.splice(index,1));p.prompts.splice(index,1);
+  if(!p.prompts.length){p.prompts.push('');p.images.push([])}
   renderPrompts();persist();focusPrompt(Math.min(index,p.prompts.length-1));
  };
- if(!p.prompts[index]){remove();return}
- modal('Remove note?', '<div class="row"><button class="btn" id="cancel">Cancel</button><button class="btn last" id="deletePrompt">Remove</button></div>');
+ if(!target&&!count){remove();return}
+ modal(count?'Remove note and its images?':'Remove note?', '<div class="row"><button class="btn" id="cancel">Cancel</button><button class="btn last" id="deletePrompt">Remove</button></div>');
  $('cancel').onclick=dismiss;$('cancel').focus();
  $('deletePrompt').onclick=()=>{dismiss();remove()};
 }
@@ -236,21 +241,25 @@ function renderPrompts(){
  $('todos').replaceChildren(...p.prompts.map((text,i)=>{
   const entry=document.createElement('div');
   entry.className='prompt';
-  entry.innerHTML='<textarea aria-label="Note '+(i+1)+'" rows="3" placeholder="Add a note…" autocomplete="off" spellcheck="false"></textarea><div class="tools"><button title="Copy to clipboard" aria-label="Copy note '+(i+1)+'">'+ic('copy')+'</button><button title="Remove note" aria-label="Remove note '+(i+1)+'">'+ic('close')+'</button></div>';
-  const box=entry.querySelector('textarea'),[copy,remove]=entry.querySelectorAll('button');
-  const controls=()=>{copy.disabled=!box.value;remove.hidden=p.prompts.length===1&&!box.value};
+  entry.innerHTML='<textarea aria-label="Note '+(i+1)+'" rows="3" placeholder="Add a note or paste an image…" autocomplete="off" spellcheck="false"></textarea><div class="tools"><button title="Copy text" aria-label="Copy note '+(i+1)+'">'+ic('copy')+'</button><button title="Remove note" aria-label="Remove note '+(i+1)+'">'+ic('close')+'</button></div>';
+  const attachments=document.createElement('div');
+  attachments.className='attachments';entry.append(attachments);
+  const group=p.images[i],box=entry.querySelector('textarea'),[copy,remove]=entry.querySelectorAll('button');
+  const controls=()=>{copy.disabled=!box.value;remove.hidden=p.prompts.length===1&&!box.value&&!group.length};
   box.value=text;controls();
+  box.onpaste=event=>pasteImages(event,p,group);
   box.oninput=()=>{p.prompts[i]=box.value;controls();persist()};
   copy.onclick=()=>copyPrompt(box,copy);
   remove.onclick=()=>removePrompt(i);
   return entry;
  }));
+ for(const group of p.images)if(group.length)renderImages(p,group);
 }
 function appendPrompt(text=''){
  const p=project();
  if(p.prompts.length>=200){flash('200 notes maximum','problem');return}
- if(text&&p.prompts.at(-1)==='')p.prompts[p.prompts.length-1]=text;
- else p.prompts.push(text);
+ if(text&&p.prompts.at(-1)===''&&!p.images.at(-1).length)p.prompts[p.prompts.length-1]=text;
+ else{p.prompts.push(text);p.images.push([])}
  renderPrompts();persist();focusPrompt(p.prompts.length-1);
 }
 $('add').onclick=()=>appendPrompt();
@@ -276,14 +285,17 @@ function loadProject(data){
   send('refresh');return;
  }
  if(fresh){
+  releaseImages(currentProject?.images);
   currentProject={key:data.key,prompts:data.notes,revision:data.revision};
+  loadImages(currentProject,data.images);
   rows=[];expanded=new Set();filterGroup='';openLegends.clear();filesView='recent';limit=160;
-  $('storage').textContent='';$('search').value='';$('desk').scrollTop=0;scanning=false;
+  $('storage').textContent='';$('search').value='';scanning=false;
+  for(const id of ['desk','activity','past','running','files','results'])$(id).scrollTop=0;
   renderPrompts();
  }
  const p=project();
- if(!fresh&&!p.saving&&!p.conflict&&!p.tooLarge&&p.revision<data.revision&&!$('todos').contains(document.activeElement)){
-  p.prompts=data.notes;p.revision=data.revision;renderPrompts();
+ if(!fresh&&!p.saving&&!p.pasting&&!p.conflict&&!p.tooLarge&&p.revision<data.revision&&!$('todos').contains(document.activeElement)){
+  p.prompts=data.notes;p.revision=data.revision;loadImages(p,data.images);renderPrompts();
  }
  const changed=fresh||p.head!==data.head||p.overviewUnavailable!==data.overviewUnavailable;
  const diskChanged=p.disk?.at!==data.disk?.at;
@@ -312,7 +324,12 @@ function loadProject(data){
 }
 function saveResult(data){
  const p=project();
- if(!p||p.key!==data.key||!p.saving||p.saving!==data.edit)return;
+ if(!p||p.key!==data.key)return;
+ for(const image of p.images.flat())if(image.sent===data.edit){
+  if(data.saved)delete image.bytes;
+  delete image.sent;
+ }
+ if(!p.saving||p.saving!==data.edit)return;
  p.saving=undefined;
  if(!data.saved){
   p.conflict=true;p.switchTo=undefined;
@@ -355,6 +372,7 @@ window.addEventListener('message',({data})=>{
  if(!selected||selected!==data.id)return;
  if(data.type==='data')loadProject(data);
  if(data.type==='activity'&&project()){rows=data.rows;project().suggest=data.suggest;project().live=data.live;displayActivity()}
+ if(data.type==='noteImage')receiveImage(data);
  if(data.type==='saved')saveResult(data);
  if(data.type==='disk'&&project()){project().disk=data.stats;mapSizes()}
  if(data.type==='scanEnd'&&project()){scanning=false;scanState()}
@@ -374,7 +392,7 @@ document.addEventListener('click',e=>{
  if(op==='file')showFile(k);
  if(op==='pending'){filterGroup='';$('search').value='';chooseView('active');mapSizes()}
  if(op==='locate')locate(k);
- if(op==='reload'){dismiss();currentProject=undefined;problem('Reloading…');send('refresh')}
+ if(op==='reload'){dismiss();releaseImages(currentProject?.images);currentProject=undefined;problem('Reloading…');send('refresh')}
  if(op==='more'){limit+=200;renderFiles()}
  if(op==='todo'){dismiss();appendPrompt('Review '+k)}
  if(op==='dir'){

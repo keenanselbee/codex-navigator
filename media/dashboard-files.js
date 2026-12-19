@@ -203,6 +203,7 @@ function applyFilters(){
  $('strip').classList.toggle('filtering',!!filterGroup);
  renderFiles();
  $('results').scrollTop=0;
+ $('files').scrollTop=0;
  const top=$('space').getBoundingClientRect().top;
  if(top<document.querySelector('header').getBoundingClientRect().bottom-1)$('space').scrollIntoView({block:'start'});
 }
@@ -232,6 +233,7 @@ function renderFiles(){
 function chooseView(view){
  limit=160;filesView=view;renderFiles();
  $('results').scrollTop=0;
+ $('files').scrollTop=0;
 }
 document.querySelectorAll('[data-view]').forEach(btn=>btn.onclick=()=>{chooseView(btn.dataset.view);if($('filebar').getBoundingClientRect().top<document.querySelector('header').offsetHeight+4)$('files').scrollIntoView({block:'start'})});
 $('search').oninput=renderFiles;

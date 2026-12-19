@@ -211,20 +211,31 @@ Profiles are local to the VS Code user profile and Codex home, not cloud-synced.
 Repository dashboard
 --------------------
 
-Use the dashboard button beside Search or run **Codex Navigator: Open
-Repository Dashboard** in a trusted local window. Choose an open Git
+Use the dial beside Search or run **Codex Navigator: Open Dashboard** in a trusted local window. Choose an open Git
 repository from the tabs or pin one in **All repos**. Tabs favour recent
 chats and keep the selected repository visible. Taking a break does not
 expire a pin or delete notes.
 
+Drag a divider to resize **TODO**, adjust the split between **Activity
+history** and **Active tasks**, or give **Files** more room. Tab to a
+divider and use the arrow keys for fine adjustments. Double-click it or
+press Enter to reset that split. Navigator remembers the proportions in
+this workspace. Small tabs stack panels and hide dividers where space is
+limited. Widen the tab to restore your layout.
+
 - **Activity history** combines recent commits with available chats in the
   active profile. **Active tasks** shows working and waiting chats. Hidden
   chats stay hidden. Activity depends on Navigator's normal activity sources.
-- **TODO** saves multiline notes locally across profiles and linked folders.
-  Use **+** for another note or copy a note to the clipboard. Rapid edits
-  save together. Wait for **Saved** before closing. If another window
-  saves first, copy your draft before reloading the saved version. If
-  the draft is too large, shorten it to resume saving.
+- **TODO** saves notes and pasted images locally across profiles and linked
+  folders. Click in a note and paste a screenshot, with or without text.
+  Select a thumbnail to enlarge it. The copy button beside the text copies
+  the text. Each image has its own copy and remove buttons. Use **+** to
+  add a note. Removing a note also removes its images.
+  Navigator saves pasted images as static PNGs. Each repository can hold
+  32 images totalling up to 32 MiB. Each image can be up to 8 MiB, 8192
+  pixels per side, and 16,777,216 pixels in total.
+  Wait for **Saved** before closing. If another window saves first, copy
+  your draft before reloading. Shorten oversized text to resume saving.
 - **Tracked** uses the last commit. **On disk** counts files in the displayed
   checkout, including ignored files and excluding Git metadata and links.
   Choose **Calculate on disk** for a scan. Refresh the dated result as needed.

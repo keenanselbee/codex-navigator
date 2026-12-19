@@ -114,9 +114,12 @@
       },
       {
         "command": "codexNavigator.dashboard",
-        "title": "Open Repository Dashboard",
+        "title": "Open Dashboard",
         "category": "Codex Navigator",
-        "icon": "$(dashboard)"
+        "icon": {
+          "light": "media/dashboard-light.svg",
+          "dark": "media/dashboard-dark.svg"
+        }
       },
       {
         "command": "codexNavigator.searchChats",

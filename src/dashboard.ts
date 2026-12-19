@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { openSidebarChat, SidebarChat } from './chat-sidebar';
-import { ChatProfiles } from './chat-profiles';
+import { ChatProfiles, type NoteUpload } from './chat-profiles';
 import { diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
 import { readProfiles, selectProfile } from './routing-config';
 import { instructionPaths, readRoutingSnapshots } from './routing';
@@ -17,9 +17,22 @@ export interface DashboardRepo {
   createWorktree?(options: { path: string; branch: string; commitish: string; noTrack: boolean }): Promise<string>;
 }
 type Group = { id: string; name: string; root: string; roots: string[]; recent: number; pinned: boolean };
-type NoteDraft = { id: string; key: string; edit: number; revision: number; notes: string[] };
-type NoteResult = Omit<NoteDraft, 'notes'> & { type: 'saved'; saved: boolean; retryable: boolean };
+type NoteDraft = { id: string; key: string; edit: number; revision: number; notes: string[];
+  images?: string[][]; uploads?: NoteUpload[] };
+type NoteResult = Omit<NoteDraft, 'notes' | 'images' | 'uploads'> & { type: 'saved'; saved: boolean; retryable: boolean };
 type FolderSnapshot = Awaited<ReturnType<typeof workFolders>>;
+
+// Store only the user-adjusted fractions. Absent dimensions retain responsive defaults.
+function dashboardLayout(value: unknown) {
+  const sizes: Partial<Record<'todo' | 'history' | 'activity', number>> = {};
+  if (value && typeof value === 'object') {
+    for (const name of ['todo', 'history', 'activity'] as const) {
+      const size = (value as Record<string, unknown>)[name];
+      if (typeof size === 'number' && size > 0 && size < 1) sizes[name] = size;
+    }
+  }
+  return sizes;
+}
 
 async function routingProfiles(home: string, roots: string[]) {
   const live = [];
@@ -68,7 +81,7 @@ export class Dashboard {
     const panel = this.panel = vscode.window.createWebviewPanel('codexNavigator.dashboard', 'Navigator',
       vscode.ViewColumn.Active, { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true });
     const view = panel.webview;
-    panel.iconPath = vscode.Uri.joinPath(media, 'icon.png');
+    panel.iconPath = vscode.Uri.joinPath(media, 'dashboard-star.svg');
     panel.onDidDispose(() => {
       this.panel = undefined;
       this.flushNotes();
@@ -79,14 +92,19 @@ export class Dashboard {
     });
     panel.onDidChangeViewState(() => { if (panel.visible) this.start(); else this.stop(); });
     view.onDidReceiveMessage(message => {
-      if (panel === this.panel && (panel.visible || message?.type === 'notes') && vscode.workspace.isTrusted) {
+      if (panel === this.panel && (panel.visible || message?.type === 'notes' || message?.type === 'layout') && vscode.workspace.isTrusted) {
         void this.receive(message).catch(error => this.failure(error));
       }
     });
     const resource = (file: string) => view.asWebviewUri(vscode.Uri.joinPath(media, file)).toString();
+    // View-state events can deliver repository data before the webview sends ready.
+    // Only the fixed keys and validated numeric fractions may enter the HTML.
+    const sizes = dashboardLayout(this.context.workspaceState.get('dashboard.layout'));
     view.html = html.replaceAll('{{nonce}}', randomBytes(20).toString('hex')).replaceAll('{{source}}', view.cspSource)
+      .replace('{{sizes}}', JSON.stringify(sizes))
       .replace('{{css}}', resource('dashboard.css')).replace('{{js}}', resource('dashboard.js'))
-      .replace('{{files}}', resource('dashboard-files.js'));
+      .replace('{{images}}', resource('dashboard-images.js'))
+      .replace('{{layout}}', resource('dashboard-layout.js')).replace('{{files}}', resource('dashboard-files.js'));
   }
 
   private send(message: object) { void this.panel?.webview.postMessage(message); }
@@ -307,7 +325,7 @@ export class Dashboard {
     const { id, key, edit, revision, notes } = draft;
     let saved = false, retryable = false;
     if (vscode.workspace.isTrusted) {
-      try { saved = this.profiles.saveNotes(key, revision, notes); }
+      try { saved = this.profiles.saveNotes(key, revision, notes, draft.images, draft.uploads); }
       catch { retryable = true; }
     }
     this.lastSave = { type: 'saved', id, key, edit, revision, saved, retryable };
@@ -322,9 +340,26 @@ export class Dashboard {
       if (type === 'ready') this.start(); else this.refresh();
       return;
     }
+    if (type === 'layout') {
+      const sizes = dashboardLayout(message.sizes);
+      try {
+        await this.context.workspaceState.update('dashboard.layout', Object.keys(sizes).length ? sizes : undefined);
+      } catch {
+        void vscode.window.showWarningMessage('Could not save dashboard panel sizes for this workspace.');
+      }
+      return;
+    }
     const group = this.groups.find(item => item.id === id);
+    if (type === 'noteImage') {
+      const { key, imageId } = message;
+      if (group && id === this.selected && this.current && key === this.current.key && typeof imageId === 'string') {
+        const bytes = this.profiles.noteImage(key, imageId);
+        this.send({ type, id, key, imageId, bytes });
+      }
+      return;
+    }
     if (type === 'notes') {
-      const { key, edit, previous, notes } = message;
+      const { key, edit, previous, notes, images, uploads } = message;
       let revision = message.revision;
       if (!group || id !== this.selected || !this.current || key !== this.current.key ||
           !Number.isSafeInteger(revision) || !Number.isSafeInteger(edit) || !Array.isArray(notes)) {
@@ -341,9 +376,11 @@ export class Dashboard {
         }
         revision = prior.revision + ('saved' in prior ? 1 : 0);
       } else if (this.draft) this.flushNotes();
-      this.draft = { id, key, revision, edit, notes };
+      this.draft = { id, key, revision, edit, notes, images, uploads };
       clearTimeout(this.saveTimer);
-      this.saveTimer = setTimeout(() => this.flushNotes(), 180);
+      // A following text edit only carries IDs. Save new bytes before it can replace this draft.
+      if (uploads?.length) this.flushNotes();
+      else this.saveTimer = setTimeout(() => this.flushNotes(), 180);
       return;
     }
     if (type === 'flushNotes') { this.flushNotes(); return; }

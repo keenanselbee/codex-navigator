@@ -120,6 +120,35 @@ test('two windows share notes, reject stale edits, and keep other repositories s
   } finally { one.dispose(); two.dispose(); }
 });
 
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+
+test('TODO images are repository-local, revision checked, bounded, and removed with the last reference', t => {
+  const dir = fixture(t), key = folderKey(dir), other = folderKey(path.join(dir, 'other'));
+  const id = 'a'.repeat(32), second = 'b'.repeat(32);
+  const store = new ChatProfiles(dir, 'one', dir);
+  try {
+    assert.ok(store.saveNotes(key, 0, ['text', ''], [[], [id]], [{ id, bytes: pixel }]));
+    assert.deepEqual(store.shared('notes:' + key), { revision: 1, notes: ['text', ''], images: [[], [id]] });
+    assert.equal(store.noteImage(other, id), undefined);
+    assert.equal(store.saveNotes(key, 0, ['stale']), false);
+    assert.throws(() => store.saveNotes(other, 0, [''], [[id]]), /Missing/);
+    assert.throws(() => store.saveNotes(key, 1, [''], [[id, id]]), /references/);
+    assert.throws(() => store.saveNotes(key, 1, [''], [[id]], [{ id, bytes: pixel }]), /Invalid/);
+    assert.throws(() => store.saveNotes(key, 1, [''], [[], []]), /attachments/);
+    const huge = Buffer.from(pixel);
+    huge.writeUInt32BE(8193, 16);
+    for (const bytes of [Buffer.from('<svg/>'), huge, Buffer.alloc(8 * 1024 * 1024 + 1)]) {
+      assert.throws(() => store.saveNotes(key, 1, [''], [[second]], [{ id: second, bytes }]), /Invalid/);
+    }
+    // The failed replacements must also roll back removal of the old picture.
+    assert.deepEqual(Buffer.from(store.noteImage(key, id)), pixel);
+    assert.ok(store.saveNotes(key, 1, [''], [[id]]));
+    assert.ok(store.saveNotes(key, 2, ['']));
+    assert.equal(store.noteImage(key, id), undefined);
+    assert.deepEqual(store.shared('notes:' + key), { revision: 3, notes: [''] });
+  } finally { store.dispose(); }
+});
+
 function dashboardView() {
   const vm = require('node:vm'), nodes = new Map(), sent = [];
   const node = id => {
@@ -137,7 +166,7 @@ function dashboardView() {
     window: { addEventListener() {} }, ResizeObserver: class { observe() {} },
   });
   const run = source => vm.runInContext(source, context);
-  for (const file of ['dashboard.js', 'dashboard-files.js']) run(fs.readFileSync(path.join(__dirname, '../media', file), 'utf8'));
+  for (const file of ['dashboard.js', 'dashboard-images.js', 'dashboard-files.js']) run(fs.readFileSync(path.join(__dirname, '../media', file), 'utf8'));
   run("selected='id'; renderPrompts=flash=()=>{}; let renders=0; mapSizes=renderFiles=()=>renders++");
   const load = (notes, revision, extra = {}) => {
     context.data = { key: 'repo', states: [{ edits: [], committed: [] }], head: 'abc', notes, revision, ...extra };
@@ -232,6 +261,23 @@ function dashboardHost(root, profiles) {
   return { host, sent };
 }
 
+test('dashboard persists only valid split proportions and restores workspace defaults on reset', async () => {
+  const { host } = dashboardHost('repo', {});
+  const state = new Map();
+  host.context.workspaceState = {
+    get: key => state.get(key),
+    update: (key, value) => value === undefined ? state.delete(key) : state.set(key, structuredClone(value)),
+  };
+  await host.receive({ type: 'layout', sizes: { history: 0.4, todo: 0.3, activity: 0.55, extra: 'ignored' } });
+  assert.deepEqual(state.get('dashboard.layout'), { history: 0.4, todo: 0.3, activity: 0.55 });
+  await host.receive({ type: 'layout', sizes: { todo: '0.5', activity: Infinity, history: 0.65 } });
+  assert.deepEqual(state.get('dashboard.layout'), { history: 0.65 });
+  await host.receive({ type: 'layout', sizes: {} });
+  assert.equal(state.size, 0);
+  await host.receive({ type: 'layout', sizes: { activity: 0, history: -0.1, todo: 1 } });
+  assert.equal(state.size, 0);
+});
+
 test('Git output limits leave notes usable, rapid edits batch, and closing flushes the last draft', async t => {
   const dir = fixture(t), key = folderKey(dir), store = new ChatProfiles(dir, 'one', dir);
   const { host, sent } = dashboardHost(dir, store);
@@ -249,6 +295,32 @@ test('Git output limits leave notes usable, rapid edits batch, and closing flush
     await edit(3, 'abc', 2);
     host.dispose();
     assert.deepEqual(store.shared('notes:' + key), { revision: 2, notes: ['abc'] });
+  } finally { host.dispose(); store.dispose(); }
+});
+
+test('typing immediately after pasting sends pixels once and does not lose the image on flush', async t => {
+  const dir = fixture(t), key = folderKey(dir), store = new ChatProfiles(dir, 'one', dir);
+  const { host, sent } = dashboardHost(dir, store);
+  const web = dashboardView(), imageId = '3'.repeat(32);
+  try {
+    await host.load(new AbortController().signal);
+    web.load([''], 0, { key });
+    web.run("project().images[0].push({id:'3'.repeat(32),bytes:new Uint8Array([1,2])});persist();project().prompts[0]='label';persist()");
+    const [paste, edit] = web.sent;
+    assert.equal(paste.uploads.length, 1);
+    assert.equal(edit.uploads.length, 0);
+    paste.uploads[0].bytes = new Uint8Array(pixel);
+    await host.receive({ ...paste, id: key });
+    await host.receive({ ...edit, id: key });
+    await host.receive({ type: 'flushNotes' });
+    assert.deepEqual(store.shared('notes:' + key), { revision: 2, notes: ['label'], images: [[imageId]] });
+    const request = { type: 'noteImage', key, id: key, imageId };
+    const before = sent.length;
+    await host.receive({ ...request, key: 'other' });
+    await host.receive({ ...request, id: 'other' });
+    assert.equal(sent.length, before);
+    await host.receive(request);
+    assert.deepEqual(Buffer.from(sent.at(-1).bytes), pixel);
   } finally { host.dispose(); store.dispose(); }
 });
 

@@ -3,19 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{source}} 'unsafe-inline'; script-src 'nonce-{{nonce}}'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src {{source}} 'unsafe-inline'; script-src 'nonce-{{nonce}}'; base-uri 'none'; form-action 'none'">
 <title>Navigator</title>
 <link rel="stylesheet" href="{{css}}">
 </head>
 <body>
 <header>
- <div class="brand row green">
-  <svg aria-hidden="true" viewBox="12 14 276 276">
-   <path d="M150 30 182 124 280 152 182 180 150 270 118 180 20 152 118 124Z"/>
-   <path d="M68 81 117 106 113 120 96 125Z M232 81 204 125 187 120 183 106Z M68 223 96 179 113 184 117 199Z M232 223 183 199 187 184 204 179Z"/>
-  </svg>
-  <h1>Navigator</h1>
- </div>
  <div class="rail">
  <nav id="repos" aria-label="Recent repositories"></nav>
  <button id="all" title="All repos" aria-label="All repos" aria-haspopup="dialog"><span>All repos</span><span data-icon="open" aria-hidden="true"></span></button>
@@ -25,18 +18,20 @@
  <button id="refresh" title="Refresh dashboard" aria-label="Refresh dashboard" data-icon="refresh"></button>
 </header>
 <div id="problem" role="status">Reading repositories…</div>
-<main>
+<main data-layout='{{sizes}}'>
  <div id="desk">
   <div id="activity">
    <section id="past" aria-labelledby="historyHeading">
     <div class="heading"><h2 id="historyHeading">Activity history</h2><button id="allHistory" class="link last">View all</button></div>
     <div id="timeline"></div>
    </section>
+   <div class="sash" id="historySplit" role="separator" tabindex="0" aria-orientation="vertical" aria-labelledby="historyHeading" aria-controls="past"></div>
    <section id="running" aria-labelledby="activeHeading">
     <div class="heading"><h2 id="activeHeading">Active tasks</h2><span id="jobcount" class="count"></span></div>
     <div id="work"></div><div id="report" class="small"></div><div id="overlap"></div>
    </section>
   </div>
+  <div class="sash" id="activitySplit" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Activity height" aria-controls="activity"></div>
   <p class="notice" id="fileProblem" role="status" hidden>Files and recent commits are unavailable. Refresh the dashboard to retry.</p>
   <section id="files">
    <div id="space">
@@ -83,8 +78,9 @@
    <div id="columns"></div><div id="results"></div>
   </section>
  </div>
- <aside>
-  <div class="heading"><h2>TODO</h2><span id="feedback" class="last" role="status"></span></div>
+ <div class="sash" id="todoSplit" role="separator" tabindex="0" aria-orientation="vertical" aria-labelledby="todoHeading" aria-controls="todoPanel"></div>
+ <aside id="todoPanel">
+  <div class="heading"><h2 id="todoHeading">TODO</h2><span id="feedback" class="last" role="status"></span></div>
   <div id="todos"></div>
   <button id="add" type="button" aria-label="Add another note" title="Add another note" data-icon="add"></button>
   <div id="storage" role="alert"></div>
@@ -92,6 +88,8 @@
 </main>
 <dialog id="popup" aria-labelledby="dtitle"><div class="heading"><h2 id="dtitle"></h2><button class="last" id="close" aria-label="Close" data-icon="close"></button></div><div id="dcontent" class="body"></div></dialog>
 <script nonce="{{nonce}}" src="{{js}}"></script>
+<script nonce="{{nonce}}" src="{{images}}"></script>
+<script nonce="{{nonce}}" src="{{layout}}"></script>
 <script nonce="{{nonce}}" src="{{files}}"></script>
 </body>
 </html>
