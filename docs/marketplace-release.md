@@ -10,6 +10,27 @@ owner acceptance and earlier test results belong in [Verification](verification.
 Build commands and the retired private boundary are in [Development](development.md).
 
 
+Local release commits
+---------------------
+
+When the user requests a publishable Navigator VSIX, review the diff, show
+the proposed files and commit messages, and run the required checks.
+Proceed with these local commits on the current branch without asking again.
+
+1. Before packaging, commit only the reviewed release inputs. Include the
+   version, lockfile, changelog, release documentation, and any changes the
+   user specifically requested for this release.
+2. After verifying delivery, commit the result in `docs/verification.md`
+   separately. Record the build commit that produced the VSIX.
+
+Skip empty commits. Preserve unrelated work and stop if it prevents a clean
+build, a check fails, or the reviewed inputs change unexpectedly. Respect
+explicit limits on commits.
+
+Treat a plain Desktop build request as a local test build. For test builds
+and copies of existing packages, skip commits, pushes, and the push question.
+
+
 Prepare and verify
 ------------------
 
@@ -33,9 +54,9 @@ Prepare and verify
    the unit suite, full build, and disposable production packaging; count that
    evidence once rather than rerunning its component checks for unchanged inputs.
    Explain any broader run by the affected contract or release requirement.
-5. Review and commit the release inputs before production packaging. The public
-   checkout must be clean; the retired private checkout is not a release input. Keep any private retirement commit separate and never include private
-   source in the public repository.
+5. Follow [Local release commits](#local-release-commits) and verify the
+   public checkout is clean before packaging. Keep private source and any
+   private retirement commits separate.
 
 Windows x64 is natively tested. macOS/Linux and Windows ARM64 limitations remain
 as documented in [customer help](advanced.md#platform-support). Synthetic hooks
@@ -68,9 +89,17 @@ they must preserve the original build revision and payload.
 Owner publication
 -----------------
 
-Packaging, Desktop delivery, installation, commits, Git pushes and Marketplace
-publication are separate actions. Publish only when requested. Push required
-public documentation and hosted assets before upload, verifying their public URLs.
+After verifying a publishable Desktop delivery and completing the local
+release commits, ask once whether to push them to GitHub. Include the
+branch, upstream and outgoing commit count. Flag any unrelated commits.
+Skip the question if there is nothing to push or the user already
+requested a push (including `then DCP`) or declined one.
+
+Keep commits local until the user approves the push. Follow the shared
+push checks and verify the outgoing commits match the approved scope.
+Normal-profile installation and Marketplace upload each require a separate
+request. Before upload, confirm that required public documentation and
+hosted assets are available at their public URLs.
 
 Upload the exact verified VSIX through the Visual Studio Marketplace publisher
 management page for keenanselbee. Keep its receipt locally; it is not an upload

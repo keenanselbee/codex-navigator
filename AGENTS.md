@@ -6,6 +6,11 @@ Codex Navigator Instructions
 - Select development checks by changed behavior using the verification scope in
   `docs/development.md`. Explain broader runs and reuse compatible passing evidence.
   Documentation-only policy changes do not require building or packaging the extension.
+- An explicit request for a publishable Navigator VSIX authorizes the
+  [local release commits](docs/marketplace-release.md#local-release-commits)
+  after review and checks. After verified Desktop delivery, ask once
+  [whether to push](docs/marketplace-release.md#owner-publication) unless
+  the user already decided. Push only with explicit approval.
 - For a release, retain the runtime checks and exact-archive installation acceptance
   in `docs/marketplace-release.md`. A focused development test is not release acceptance;
   do not repeat checks already covered by an unchanged successful public-only run.

@@ -52,7 +52,7 @@ run with the unit tests; a passing fixture is not an approved production release
 `npm run test:package` additionally exercises the real VSIX packager in a disposable
 0.0.0 fixture, including private-source and source-map exclusion sentinels. It
 does not install or reserve a release version.
-Packaging, installation, commits and publication are distinct operations.
+For publishable VSIX requests, follow the [local release commit rules](marketplace-release.md#local-release-commits).
 Development and redistribution permissions are governed by [the license](../LICENSE.md).
 
 
