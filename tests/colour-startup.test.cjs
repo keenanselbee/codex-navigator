@@ -37,6 +37,7 @@ async function fixture(t, { saved = {}, custom = {}, ready = false } = {}) {
   };
   const mocks = {
     './accounts': { Accounts: Idle },
+    './dashboard': { Dashboard: class extends Idle { changed() {} } },
     './chat-profiles': { ChatProfiles: class { activeId='default'; current={id:'default',data:{}}; migrate() {} list() { return [this.current]; } select() {} get(key, fallback) { return memory.get(key, fallback); } update(key,value) { return memory.update(key,value); } shared(key,fallback) { return fallback; } refreshInto() {} dispose() {} } },
     vscode, 'node:fs': { watch: () => ({ on() {}, close() {} }) }, 'node:fs/promises': { mkdir: async () => {} },
     './routing': { RoutingPublisher: class extends Idle { async publish() {} } },

@@ -14,6 +14,7 @@ Find help
 
 - [Setup and troubleshooting](#setup)
 - [Organising chats](#organising-chats)
+- [Repository dashboard](#repository-dashboard)
 - [Activity, notifications and goals](#activity-indicators)
 - [Accounts, usage and banked resets](#account-switching)
 - [Project instructions](#project-instruction-routing)
@@ -197,6 +198,64 @@ If older workspace organisation is missing from Default, **Restore Workspace
 Organisation** creates a separate profile from its retained snapshot.
 Profiles are local to the VS Code user profile and Codex home, not cloud-synced.
 
+
+Repository dashboard
+--------------------
+
+Use the dashboard button beside Search or run **Codex Navigator: Open
+Repository Dashboard** in a trusted local window. Choose an open Git
+repository from the tabs or pin one in **All repos**. Tabs favour recent
+chats and keep the selected repository visible. Taking a break does not
+expire a pin or delete notes.
+
+- **Activity history** combines recent commits with available chats in the
+  active profile. **Active tasks** shows working and waiting chats. Hidden
+  chats stay hidden. Activity depends on Navigator's normal activity sources.
+- **TODO** saves multiline notes locally across profiles and linked folders.
+  Use **+** for another note or copy a note to the clipboard. Rapid edits
+  save together. Wait for **Saved** before closing. If another window
+  saves first, copy your draft before reloading the saved version. If
+  the draft is too large, shorten it to resume saving.
+- **Tracked** uses the last commit. **On disk** counts files in the displayed
+  checkout, including ignored files and excluding Git metadata and links.
+  Choose **Calculate on disk** for a scan. Refresh the dated result as needed.
+  Group both bars by folder, type, or extension. **Recent** covers the last
+  12 commits. Select a file for history and an option to add a TODO. If Git cannot
+  load the file list or history, chats and notes remain available. Use
+  **Refresh dashboard** to retry.
+
+### Working in parallel
+
+Use **Parallel work** in setup to show **Start separate work** when another
+chat is active. This optional suggestion needs live activity. Turning it off
+keeps file overlap checks and work folder warnings available.
+
+**Active tasks** shows a branch only when the runtime reports an active chat
+at a known work folder root. **Folder unverified** means Navigator cannot
+confirm that match. A repository label alone cannot establish where edits
+are happening. Two chats reporting the same folder trigger a warning even
+when another folder is unused. Chats can still edit outside their reported
+folders, so check pending paths before combining changes.
+
+**Work folders** lists Git worktrees. **Pending** includes local changes
+and each linked branch's changes since it diverged from the original
+checkout. Navigator also flags paths committed in the original checkout
+since that point if the linked folder changed them too. Review those files
+before combining work. A shared path alone cannot tell you who edited it or whether
+the edits conflict. Navigator inspects up to 12 folders and flags incomplete
+checks. Unsaved editor changes are outside Git.
+
+For a second independent task, choose **Work folders** and **Start separate
+work** when available. Review the proposed sibling folder, local branch, and
+starting commit. Uncommitted work stays in the original folder. Check VS Code
+worktree file copy and symlink settings before creating the folder.
+
+Start a new chat in the new folder. Verify its working directory, branch,
+instructions, and permissions before editing. **Add to workspace**, when
+offered, changes the saved workspace only after confirmation. It can extend
+workspace-based instruction routing. Folder creation leaves existing chats
+in place. Review and integrate one branch at a time. Navigator leaves merges,
+pushes, and folder removal to you.
 
 <a id="activity-indicator-prototype"></a>
 <a id="activity-indicators"></a>

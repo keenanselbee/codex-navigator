@@ -36,6 +36,7 @@ Features
 - **Find chats faster:** Browse and search conversations in a sidebar that adapts to your space. Recognise projects through automatic repository labels, custom labels and colours.
 - **Keep chats organised:** Rename conversations, star favourites and pin important chats. Hide and restore chats without deleting them, and highlight recent visits.
 - **Separate your work:** Keep your chat organisation across workspaces with the shared Default profile, or create separate profiles for work, school and personal projects. Optionally filter chats to the current workspace.
+- **[Open the repository dashboard](docs/advanced.md#repository-dashboard)** to review chats, recent commits, and file sizes, keep local TODO notes, and start a separate work folder for a second task.
 - **Follow activity and goals:** See working, ready, waiting and error states, plus a question mark for detected unanswered questions. Pause or resume goals where supported.
 - **Get notified:** Choose separate sound and desktop alerts for finished responses, questions and approvals. On Windows, click a notification to open its chat. Keep Navigator visible for monitoring.
 

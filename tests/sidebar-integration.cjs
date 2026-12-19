@@ -190,6 +190,41 @@ exports.run = async function (context, fixtureVscode) {
     await until(()=>git.repositories.length===2,'multi-repo workspace');
     const extension = vscode.extensions.getExtension('keenanselbee.codex-navigator');
     await extension.activate();
+    // Probe the real editor webview in the isolated profile, including a restart.
+    const { Dashboard } = require('../dist/dashboard');
+    const originalShow = Dashboard.prototype.show;
+    let panel, dashboardResult;
+    Dashboard.prototype.show = async function () {
+      await originalShow.call(this);
+      panel = this.panel;
+      const view = panel.webview;
+      view.onDidReceiveMessage(m => { if (m.type === 'fixture:dashboard') dashboardResult = m; });
+      const nonce = /nonce="([a-f0-9]+)"/.exec(view.html)[1];
+      view.html = view.html.replace('</body>', `<script nonce="${nonce}">
+        const initialRun = ${process.env.REPO_COMPANION_TEST_PHASE === 'initial'};
+        let submitted = false;
+        window.addEventListener('message', ({data}) => {
+          if (data.type === 'data' && !submitted) {
+            const box = document.querySelector('#todos textarea');
+            if (!box) return;
+            submitted = true;
+            if (initialRun) {
+              for (const value of ['Fixture', 'Fixture no', 'Fixture note']) {
+                box.value = value;
+                box.dispatchEvent(new Event('input'));
+              }
+            } else send('fixture:dashboard', { text: box.value });
+          }
+          if (data.type === 'saved' && initialRun && data.edit === 3) send('fixture:dashboard', { saved: data.saved });
+        });
+      </script></body>`);
+    };
+    try {
+      await vscode.commands.executeCommand('codexNavigator.dashboard');
+      await until(() => dashboardResult, 'dashboard rendered and notes accessible');
+      if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') assert.equal(dashboardResult.saved, true);
+      else assert.equal(dashboardResult.text, 'Fixture note');
+    } finally { Dashboard.prototype.show = originalShow; panel?.dispose(); }
     const migratedHighlights = vscode.workspace.getConfiguration('codexNavigator');
     assert.equal(migratedHighlights.inspect('highlightOnlyLastViewedChat').workspaceValue, undefined, 'old workspace highlight switch removed');
     assert.equal(migratedHighlights.inspect('highlightMode').workspaceValue, 'recent', 'workspace highlight choice migrated');

@@ -2,6 +2,8 @@ import { QuestionState, unansweredQuestions, pendingQuestionIndices } from './ch
 import { accountErrorMessage } from './account-errors';
 import { Accounts } from './accounts';
 import { ChatProfiles } from './chat-profiles';
+import { Dashboard, DashboardRepo } from './dashboard';
+import { folderKey } from './dashboard-data';
 import { chatPins } from './chat-pins';
 import { ChatNotifications } from './chat-notifications';
 import { NotificationDelivery } from './notification-delivery';
@@ -36,7 +38,7 @@ import { effectiveMode, modeKey, readModes, scopeAssignment } from './scope';
 interface GitApi {
   readonly state: 'uninitialized' | 'initialized';
   onDidChangeState: vscode.Event<'uninitialized' | 'initialized'>;
-  readonly repositories: { rootUri: vscode.Uri }[];
+  readonly repositories: DashboardRepo[];
   onDidOpenRepository: vscode.Event<unknown>;
   onDidCloseRepository: vscode.Event<unknown>;
 }
@@ -223,7 +225,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (updated) { await profiles.update(assignmentKey, assignments); }
     const folders = repositoryNames(), colours = repositoryColours();
     const activityEnabled = !startup && context.globalState.get('activityHooks.enabled', false);
-    const runtime = activityEnabled ? await runtimeActivity.read(new Set(recent.map(item => item.id))) : new Map();
+    const activeFolders = new Map<string, string>();
+    const runtime = activityEnabled ? await runtimeActivity.read(new Set(recent.map(item => item.id)), false, activeFolders) : new Map();
     const seen = context.globalState.get<Record<string, number>>('activitySeen.v1', {});
     const items = [];
     // Sequential metadata lookups share the bounded session index. Unchanged tails are cached.
@@ -251,6 +254,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const alreadySeen = activity?.status === 'ready' && (activity.completedAt || 0) <= (seen[item.id] || 0);
       items.push({ ...item, roots: scopeRoots(key), label: display.label, hasCustomLabel: !!customLabels[key], colour: colour.colour, starred: !!starredChats[key],
         alertActivity: activity, activitySampledAt: sampledAt,
+        activeFolder: activeFolders.has(item.id) ? folderKey(activeFolders.get(item.id)!) : undefined,
         activity: alreadySeen ? 'idle' as const : activity?.status, activityDetail: alreadySeen ? undefined : activity?.detail,
         questionCount: activity ? unansweredQuestions(activity.questions).reduce((count, request) => count + pendingQuestionIndices(request, activity.questions?.replies).length, 0) : 0,
         waitingFor: activity?.waitingFor, completedAt: activity?.completedAt,
@@ -266,6 +270,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       colour: repositoryColours()[repositoryColourKey(repo.rootUri.fsPath)],
     })), async () => hookReadiness(await hookSetupStatus(context, home, true)), () => readSidebarChats(true), profiles);
   sidebar.accounts = accounts;
+  const dashboard = new Dashboard(context, home, profiles, () => git.repositories,
+    root => repositoryLabel(root, repositoryNames()), () => sidebar.dashboardChats, () => sidebar.refreshDashboard());
+  context.subscriptions.push(dashboard, git.onDidOpenRepository(() => dashboard.changed()),
+    git.onDidCloseRepository(() => dashboard.changed()));
   let notifications: ChatNotifications | undefined;
   const notificationReport = (message: string) => output.appendLine('Notifications: ' + message);
   try {
@@ -799,6 +807,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ['restoreHiddenChats', () => sidebar.restoreHidden()],
     ['setUpActivity', () => setUpNavigator(context)],
     ['searchChats', () => sidebar.showControl('search')],
+    ['dashboard', () => dashboard.show()],
     ['filterChats', () => sidebar.showControl('filter')],
     ['newSidebarChat', () => vscode.commands.executeCommand('chatgpt.newChat')],
     ['setChatColour', setChatColour],

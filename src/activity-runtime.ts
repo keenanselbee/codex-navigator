@@ -1,6 +1,7 @@
 import { ChatGoal, parseGoal } from './chat-goals';
 import { spawn, ChildProcessWithoutNullStreams } from 'node:child_process';
 import { ActivitySnapshot } from './activity-events';
+import { isAbsolute } from 'node:path';
 
 // Connect only to an existing managed server. Never start/resume a thread or answer requests.
 export class RuntimeActivity {
@@ -65,7 +66,7 @@ export class RuntimeActivity {
     try { return await this.connecting; } finally { this.connecting = undefined; }
   }
 
-  async read(ids: Set<string>, statusOnly = false): Promise<Map<string, ActivitySnapshot>> {
+  async read(ids: Set<string>, statusOnly = false, folders?: Map<string, string>): Promise<Map<string, ActivitySnapshot>> {
     const result = new Map<string, ActivitySnapshot>();
     if (!await this.connect()) return result;
     const response = await this.request('thread/list', { limit: 200, sortKey: 'updated_at', useStateDbOnly: true });
@@ -74,6 +75,8 @@ export class RuntimeActivity {
       if (!ids.has(thread.id)) continue;
       const status = thread.status;
       if (status?.type === 'active') {
+        // Return only observed live directories, separate from alerts, persisted chat data and diagnostics.
+        if (folders && typeof thread.cwd === 'string' && isAbsolute(thread.cwd)) folders.set(thread.id, thread.cwd);
         const flags = status.activeFlags || [], waiting = flags.includes('waitingOnApproval') || flags.includes('waitingOnUserInput');
         result.set(thread.id, { status: waiting ? 'waiting' : 'working', workedAt: 0,
           waitingFor: flags.includes('waitingOnApproval') ? 'approval' : waiting ? 'answer' : undefined,

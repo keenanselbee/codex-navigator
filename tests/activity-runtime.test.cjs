@@ -7,8 +7,8 @@ test('runtime observer only reads state, distinguishes approval/input and termin
   let result={};
   if(m.method==='thread/list')result={data:[
    {id:'running',status:{type:'active',activeFlags:[]}},
-   {id:'approval',status:{type:'active',activeFlags:['waitingOnApproval']}},
-   {id:'input',status:{type:'active',activeFlags:['waitingOnUserInput']}},
+   {id:'approval',cwd:process.cwd(),status:{type:'active',activeFlags:['waitingOnApproval']}},
+   {id:'input',cwd:'relative',status:{type:'active',activeFlags:['waitingOnUserInput']}},
    {id:'failed',updatedAt:10,status:{type:'idle'}},
    {id:'complete',updatedAt:10,status:{type:'idle'}},
    {id:'unloaded',status:{type:'notLoaded'}}]};
@@ -23,7 +23,10 @@ test('runtime observer only reads state, distinguishes approval/input and termin
  assert.equal(power.get('input').status,'waiting');
  assert.equal(power.get('complete').status,'idle');
  assert.equal(calls.includes('thread/turns/list'),false,'power checks skip idle chat history');
- const result=await runtime.read(new Set(['approval','input','failed','complete','unloaded']));
+ const folders=new Map();
+ const result=await runtime.read(new Set(['approval','input','failed','complete','unloaded']),false,folders);
+ assert.deepEqual([...folders],[['approval',process.cwd()]]);
+ assert.equal(result.get('approval').cwd,undefined);
  assert.equal(result.get('approval').detail,'Waiting for approval');assert.equal(result.get('input').status,'waiting');
  assert.equal(result.get('failed').status,'error');assert.equal(result.get('complete').status,'ready');
  assert.equal(result.get('complete').completedAt,10000);assert.equal(result.has('unloaded'),false);

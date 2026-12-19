@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{source}} 'unsafe-inline'; script-src 'nonce-{{nonce}}'; base-uri 'none'; form-action 'none'">
+<title>Navigator</title>
+<link rel="stylesheet" href="{{css}}">
+</head>
+<body>
+<header>
+ <div class="brand row green">
+  <svg aria-hidden="true" viewBox="12 14 276 276">
+   <path d="M150 30 182 124 280 152 182 180 150 270 118 180 20 152 118 124Z"/>
+   <path d="M68 81 117 106 113 120 96 125Z M232 81 204 125 187 120 183 106Z M68 223 96 179 113 184 117 199Z M232 223 183 199 187 184 204 179Z"/>
+  </svg>
+  <h1>Navigator</h1>
+ </div>
+ <div class="rail">
+ <nav id="repos" aria-label="Recent repositories"></nav>
+ <button id="all" title="All repos" aria-label="All repos" aria-haspopup="dialog"><span>All repos</span><span data-icon="open" aria-hidden="true"></span></button>
+ </div>
+ <button id="jump">TODO</button>
+ <button id="help" aria-label="Review work folders"><span class="green" data-icon="branch"></span><span><span class="wide">Work </span>folders</span></button>
+ <button id="refresh" title="Refresh dashboard" aria-label="Refresh dashboard" data-icon="refresh"></button>
+</header>
+<div id="problem" role="status">Reading repositories…</div>
+<main>
+ <div id="desk">
+  <div id="activity">
+   <section id="past" aria-labelledby="historyHeading">
+    <div class="heading"><h2 id="historyHeading">Activity history</h2><button id="allHistory" class="link last">View all</button></div>
+    <div id="timeline"></div>
+   </section>
+   <section id="running" aria-labelledby="activeHeading">
+    <div class="heading"><h2 id="activeHeading">Active tasks</h2><span id="jobcount" class="count"></span></div>
+    <div id="work"></div><div id="report" class="small"></div><div id="overlap"></div>
+   </section>
+  </div>
+  <p class="notice" id="fileProblem" role="status" hidden>Files and recent commits are unavailable. Refresh the dashboard to retry.</p>
+  <section id="files">
+   <div id="space">
+    <div class="row wrap overview">
+     <div class="row"><h2>Files</h2><span id="branchName"></span></div>
+     <div class="row controls">
+      <select id="groupBy" aria-label="Group repository files by">
+       <option value="type">By type</option><option value="folder" selected>By folder</option><option value="ext">By extension</option>
+      </select>
+      <div class="metric" role="group" aria-label="Bar represents">
+       <button data-metric="size" aria-pressed="true">Size</button><button data-metric="count" aria-pressed="false">Count</button>
+      </div>
+     </div>
+    </div>
+    <div id="distribution">
+     <div class="summaryRow">
+      <div class="scopeHead">
+       <button class="scopeName" data-summary="tracked" aria-label="Review tracked files">Tracked</button>
+       <div id="strip" class="strip" role="group" aria-label="Tracked files"></div>
+       <button id="total" class="totals" data-summary="tracked"></button>
+      </div>
+      <div id="legend" class="legend" aria-label="Tracked categories"></div>
+     </div>
+     <div class="summaryRow">
+      <div class="scopeHead">
+       <button class="scopeName" data-summary="disk" aria-label="Review files on disk">On disk</button>
+       <div id="diskStrip" class="strip" role="group" aria-label="Files on disk"></div>
+       <button id="diskTotal" class="totals" data-summary="disk"></button>
+      </div>
+      <div id="diskStamp"><button class="link" id="scan">Calculate on disk</button><span id="age" class="tiny dim"></span></div>
+      <div id="diskLegend" class="legend" aria-label="On disk categories"></div>
+     </div>
+    </div>
+   </div>
+   <div id="filebar" class="row wrap">
+    <nav class="tabs" aria-label="File views"><button data-view="recent">Recent</button><button data-view="active">Pending</button><button data-view="tree">Folders</button><button data-view="size">Largest</button></nav>
+    <input placeholder="Find a file" id="search" type="search" aria-label="Find a file by path">
+    <div id="match" class="row wrap small" hidden>
+     <button id="clearGroup" hidden></button>
+     <span id="shown" class="dim" role="status"></span>
+     <button id="clearFiles" class="link">Clear</button>
+    </div>
+   </div>
+   <div id="columns"></div><div id="results"></div>
+  </section>
+ </div>
+ <aside>
+  <div class="heading"><h2>TODO</h2><span id="feedback" class="last" role="status"></span></div>
+  <div id="todos"></div>
+  <button id="add" type="button" aria-label="Add another note" title="Add another note" data-icon="add"></button>
+  <div id="storage" role="alert"></div>
+ </aside>
+</main>
+<dialog id="popup" aria-labelledby="dtitle"><div class="heading"><h2 id="dtitle"></h2><button class="last" id="close" aria-label="Close" data-icon="close"></button></div><div id="dcontent" class="body"></div></dialog>
+<script nonce="{{nonce}}" src="{{js}}"></script>
+<script nonce="{{nonce}}" src="{{files}}"></script>
+</body>
+</html>

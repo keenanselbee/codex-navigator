@@ -1,0 +1,376 @@
+import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { lstat, readFile, realpath } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { openSidebarChat, SidebarChat } from './chat-sidebar';
+import { ChatProfiles } from './chat-profiles';
+import { diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
+import { readProfiles, selectProfile } from './routing-config';
+import { instructionPaths, readRoutingSnapshots } from './routing';
+
+export interface DashboardRepo {
+  rootUri: vscode.Uri;
+  state?: {
+    worktrees?: { path: string; main?: boolean }[];
+    onDidChange?: vscode.Event<void>;
+  };
+  createWorktree?(options: { path: string; branch: string; commitish: string; noTrack: boolean }): Promise<string>;
+}
+type Group = { id: string; name: string; root: string; roots: string[]; recent: number; pinned: boolean };
+type NoteDraft = { id: string; key: string; edit: number; revision: number; notes: string[] };
+type NoteResult = Omit<NoteDraft, 'notes'> & { type: 'saved'; saved: boolean; retryable: boolean };
+type FolderSnapshot = Awaited<ReturnType<typeof workFolders>>;
+
+async function routingProfiles(home: string, roots: string[]) {
+  const live = [];
+  for await (const entry of readRoutingSnapshots(home)) if (entry.profile) live.push(entry.profile);
+  return { live, saved: await readProfiles(home, roots, live) };
+}
+
+async function routingFor(home: string, root: string, profiles = routingProfiles(home, [root])) {
+  try {
+    const { live, saved } = await profiles;
+    const profile = selectProfile(root, saved, live);
+    if (!profile?.enabled) return profile ? 'Routing disabled' : 'Outside routing scope';
+    const paths = await instructionPaths(profile.main, [root], [], profile.fallbackNames);
+    return paths.length ? 'Instructions found' : 'No instructions found';
+  } catch { return 'Check instruction settings'; }
+}
+
+export class Dashboard {
+  private panel?: vscode.WebviewPanel;
+  private selected = '';
+  private groups: Group[] = [];
+  private current?: FolderSnapshot;
+  private refreshController?: AbortController;
+  private scan?: AbortController;
+  private watched?: vscode.Disposable;
+  private timer?: NodeJS.Timeout;
+  private debounce?: NodeJS.Timeout;
+  private overview?: { key: string; head: string; data: Overview; sent?: boolean };
+  private draft?: NoteDraft;
+  private saveTimer?: NodeJS.Timeout;
+  private lastSave?: NoteResult;
+  private creating = false;
+  private lastActivity = '';
+  private lastCheck = 0;
+
+  constructor(private context: vscode.ExtensionContext, private home: string, private profiles: ChatProfiles,
+    private repositories: () => readonly DashboardRepo[], private label: (root: string) => string,
+    private chats: () => readonly SidebarChat[], private refreshChats: () => void) {}
+
+  async show() {
+    if (vscode.env.remoteName || !vscode.workspace.isTrusted) throw Error('Open a trusted local workspace for the dashboard.');
+    if (this.panel) { this.panel.reveal(); this.refresh(); return; }
+    const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
+    const html = await readFile(path.join(media.fsPath, 'dashboard.html'), 'utf8');
+    if (this.panel) return;
+    const panel = this.panel = vscode.window.createWebviewPanel('codexNavigator.dashboard', 'Navigator',
+      vscode.ViewColumn.Active, { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true });
+    const view = panel.webview;
+    panel.iconPath = vscode.Uri.joinPath(media, 'icon.png');
+    panel.onDidDispose(() => {
+      this.panel = undefined;
+      this.flushNotes();
+      this.lastSave = undefined;
+      this.current = undefined;
+      this.overview = undefined;
+      this.stop();
+    });
+    panel.onDidChangeViewState(() => { if (panel.visible) this.start(); else this.stop(); });
+    view.onDidReceiveMessage(message => {
+      if (panel === this.panel && (panel.visible || message?.type === 'notes') && vscode.workspace.isTrusted) {
+        void this.receive(message).catch(error => this.failure(error));
+      }
+    });
+    const resource = (file: string) => view.asWebviewUri(vscode.Uri.joinPath(media, file)).toString();
+    view.html = html.replaceAll('{{nonce}}', randomBytes(20).toString('hex')).replaceAll('{{source}}', view.cspSource)
+      .replace('{{css}}', resource('dashboard.css')).replace('{{js}}', resource('dashboard.js'))
+      .replace('{{files}}', resource('dashboard-files.js'));
+  }
+
+  private send(message: object) { void this.panel?.webview.postMessage(message); }
+  private failure(error: unknown) {
+    if (error instanceof Error && error.name === 'AbortError') return;
+    this.send({ type: 'problem', text: 'Could not refresh this repository. Check its folder and Git status, then retry.' });
+  }
+  private start() {
+    if (this.lastSave) this.send(this.lastSave);
+    this.refreshChats();
+    this.refresh();
+    if (!this.timer) this.timer = setInterval(() => {
+      if (!this.panel?.visible) return;
+      this.refreshChats();
+      this.activity();
+      if (Date.now() - this.lastCheck > 30000 && !this.refreshController) this.refresh();
+    }, 5000);
+  }
+  private stop() {
+    this.flushNotes();
+    clearInterval(this.timer); this.timer = undefined;
+    clearTimeout(this.debounce);
+    this.watched?.dispose(); this.watched = undefined;
+    this.refreshController?.abort(); this.scan?.abort();
+  }
+  dispose() { this.stop(); this.panel?.dispose(); }
+  changed() {
+    if (!this.panel?.visible) return;
+    clearTimeout(this.debounce);
+    this.debounce = setTimeout(() => this.refresh(), 600);
+  }
+  private refresh() {
+    if (!this.panel?.visible) return;
+    this.refreshController?.abort();
+    const controller = this.refreshController = new AbortController();
+    this.lastCheck = Date.now();
+    void this.load(controller.signal).catch(error => {
+      if (!controller.signal.aborted) { this.current = undefined; this.failure(error); }
+    }).finally(() => { if (this.refreshController === controller) this.refreshController = undefined; });
+  }
+  private list() {
+    const pins = new Set(this.context.workspaceState.get<string[]>('dashboard.pins', []));
+    const activity = new Map<string, number>();
+    for (const row of this.chats()) for (const root of row.roots ?? []) {
+      const id = folderKey(root);
+      activity.set(id, Math.max(activity.get(id) ?? 0, row.recencyAt || Date.parse(row.updatedAt) || 0));
+    }
+    const groups = new Map<string, Group>();
+    for (const repo of this.repositories()) {
+      if (repo.rootUri.scheme !== 'file') continue;
+      const root = repo.rootUri.fsPath, trees = repo.state?.worktrees ?? [];
+      const main = path.normalize(trees.find(t => t.main)?.path ?? root), id = folderKey(main);
+      const roots = [root, ...trees.map(t => t.path)].map(folderKey);
+      const recent = Math.max(...roots.map(k => activity.get(k) ?? 0));
+      if (!groups.has(id) || folderKey(root) === id) {
+        groups.set(id, { id, name: this.label(main), root, roots, recent, pinned: pins.has(id) });
+      }
+    }
+    this.groups = [...groups.values()].sort((a, b) => Number(b.pinned) - Number(a.pinned)
+      || b.recent - a.recent || a.name.localeCompare(b.name));
+  }
+  private activityRows(group: Group) {
+    const live = this.context.globalState.get('activityHooks.enabled', false);
+    const now = Date.now();
+    return this.chats().flatMap(row => {
+      const fresh = live && !!row.activitySampledAt && now - row.activitySampledAt < 30000;
+      const status = fresh ? row.activity : undefined;
+      const folder = (status === 'working' || status === 'waiting') && row.activeFolder
+        && group.roots.includes(row.activeFolder) ? row.activeFolder : undefined;
+      // A label can associate chats with a repo. It cannot prove which checkout a chat uses.
+      if (!folder && !row.roots?.some(root => group.roots.includes(folderKey(root)))) return [];
+      return [{ id: row.id, title: row.title, status: status || 'unknown', folder,
+        time: row.recencyAt || Date.parse(row.updatedAt) || 0 }];
+    });
+  }
+  private activity(force = false) {
+    const group = this.groups.find(g => g.id === this.selected);
+    if (!group) return;
+    const snapshot = { rows: this.activityRows(group), live: this.context.globalState.get('activityHooks.enabled', false),
+      suggest: vscode.workspace.getConfiguration('codexNavigator').get('parallelSuggestions', false) };
+    const text = JSON.stringify(snapshot);
+    if (force || this.lastActivity !== text) this.send({ type: 'activity', id: group.id, ...snapshot });
+    this.lastActivity = text;
+  }
+
+  private async load(signal: AbortSignal) {
+    this.list();
+    const id = this.selected || this.context.workspaceState.get<string>('dashboard.selected');
+    const group = this.groups.find(item => item.id === id) ?? this.groups[0];
+    const projects = this.groups.map(({ id, name, pinned, root }) => ({ id, name, pinned, root }));
+    this.send({ type: 'tabs', projects, id: group?.id ?? '' });
+    if (!group) { this.current = undefined; return; }
+    if (this.selected !== group.id) { this.scan?.abort(); this.current = undefined; }
+    this.selected = group.id;
+    const folders = await workFolders(group.root, signal);
+    signal.throwIfAborted();
+    const head = folders.selected.head;
+    if (this.overview?.head !== head || this.overview.key !== folders.key) {
+      this.overview = undefined;
+      try {
+        const data = await readOverview(group.root, head, signal);
+        signal.throwIfAborted();
+        this.overview = { key: folders.key, head, data };
+      } catch { signal.throwIfAborted(); } // Large Git output must not block tasks or notes.
+    }
+    const available = folders.states.filter(folder => !folder.unavailable);
+    const profiles = available.length ? routingProfiles(this.home, available.map(folder => folder.root)) : undefined;
+    const states = await Promise.all(folders.states.map(async folder => ({ ...folder, id: folderKey(folder.root),
+      routing: folder.unavailable ? 'Unavailable' : await routingFor(this.home, folder.root, profiles),
+    })));
+    signal.throwIfAborted();
+    this.current = folders;
+    group.roots = states.map(state => folderKey(state.root));
+    const repository = this.repo(group.root);
+    this.watched?.dispose();
+    this.watched = repository?.state?.onDidChange?.(() => this.changed());
+    const notes = this.profiles.shared('notes:' + folders.key, { notes: [''], revision: 0 });
+    const disk = this.context.workspaceState.get<DiskStats>('dashboard.disk.v2.' + folderKey(group.root));
+    this.send({ type: 'data', id: group.id, key: folders.key, root: folders.selected.root, head, states,
+      canCreate: !!repository?.createWorktree && !!head, omitted: folders.omitted, stale: folders.stale,
+      ...(this.overview?.sent ? {} : this.overview?.data), overviewUnavailable: !this.overview,
+      scanning: !!this.scan, disk, ...notes });
+    if (this.overview) this.overview.sent = true;
+    this.activity(true);
+  }
+  private repo(root: string) {
+    return this.repositories().find(r => r.rootUri.scheme === 'file' && folderKey(r.rootUri.fsPath) === folderKey(root));
+  }
+
+  private async inventory(root: string, id: string) {
+    this.scan?.abort();
+    const job = this.scan = new AbortController();
+    let failed = false;
+    try {
+      const stats = await diskStats(root, job.signal);
+      job.signal.throwIfAborted();
+      if (this.selected !== id || !this.repo(root)) return;
+      if (stats.groups.length <= 5000) await this.context.workspaceState.update('dashboard.disk.v2.' + folderKey(root), stats);
+      this.send({ type: 'disk', id, stats });
+    } catch {
+      failed = !job.signal.aborted;
+    } finally {
+      if (this.scan === job) {
+        this.scan = undefined;
+        this.send({ type: failed ? 'scanError' : 'scanEnd', id });
+      }
+    }
+  }
+  private async create(root: string, head: string) {
+    if (this.creating || !head) return;
+    this.creating = true;
+    const panel = this.panel;
+    try {
+      const topic = await vscode.window.showInputBox({ title: 'Start separate work', prompt: 'Short task name for a new local branch',
+        placeHolder: 'keyboard-navigation', validateInput: value => /^[a-z0-9][a-z0-9-]{0,47}$/.test(value) ? undefined : 'Use lowercase letters, numbers, or hyphens.' });
+      if (!topic) return;
+      const branch = 'navigator/' + topic;
+      const folder = path.join(path.dirname(root), path.basename(root) + '-' + topic);
+      if (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; })) {
+        void vscode.window.showWarningMessage('This folder already exists. Choose a different task name.'); return;
+      }
+      const action = await vscode.window.showInformationMessage('Create a separate work folder?', { modal: true,
+        detail: branch + ' from ' + head.slice(0, 10) + '\n' + folder +
+          '\n\nStarts at the committed version. Unfinished edits stay here. VS Code worktree copy and symlink settings may also apply. No chat will move automatically.' }, 'Create folder');
+      if (!action || panel !== this.panel || !vscode.workspace.isTrusted) return;
+      const repo = this.repo(root);
+      if (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; })) {
+        void vscode.window.showWarningMessage('The destination is now occupied. Choose another folder.'); return;
+      }
+      if (!repo?.createWorktree || this.current?.selected.root !== root || this.current.selected.head !== head
+          || (await gitRead(root, ['rev-parse', 'HEAD'])).trim() !== head
+          || await repositoryIdentity(root) !== this.current.key) {
+        void vscode.window.showWarningMessage('The source changed. Review the folder and try again.'); return;
+      }
+      const destination = await repo.createWorktree({ path: folder, branch, commitish: head, noTrack: true });
+      if (folderKey(destination) !== folderKey(folder) || folderKey(await realpath(folder)) !== folderKey(folder)
+          || await repositoryIdentity(folder) !== await repositoryIdentity(root)
+          || (await gitRead(folder, ['rev-parse', 'HEAD'])).trim() !== head
+          || (await gitRead(folder, ['branch', '--show-current'])).trim() !== branch) {
+        throw Error('Unexpected checkout');
+      }
+      this.refresh();
+      await this.guide(folder, branch);
+    } catch {
+      void vscode.window.showWarningMessage('Could not confirm the new worktree. Check Work folders before retrying. Nothing was removed.');
+      this.refresh();
+    } finally { this.creating = false; }
+  }
+
+  private async guide(root: string, branch: string) {
+    const config = vscode.workspace.getConfiguration('codexNavigator');
+    const folder = vscode.Uri.file(root);
+    const allowed = !vscode.workspace.getWorkspaceFolder(folder) && vscode.workspace.workspaceFile?.scheme === 'file'
+      && !config.get<string[]>('instructionScope', []).length && config.get('instructionRouting', false);
+    const status = await routingFor(this.home, root);
+    const action = await vscode.window.showInformationMessage('Choose this folder for a new chat', {
+      modal: true, detail: root + '\n' + (branch || 'Detached HEAD') + ' · ' + status
+        + '\n\nUse /project to select the folder in Codex. Before editing, verify the working directory, branch, permissions, and instructions. Existing chats stay where they are.'
+        + (allowed ? '\n\nAdd to workspace saves this folder in the current workspace and includes it in instruction routing.' : ''),
+    }, ...(allowed ? ['Add to workspace'] : []), 'Copy path', 'Open in new window');
+    if (!action || !vscode.workspace.isTrusted) return;
+    if (action === 'Copy path') { await vscode.env.clipboard.writeText(root); return; }
+    if (!this.current || await repositoryIdentity(root) !== this.current.key) throw Error('Folder changed.');
+    if (action === 'Open in new window') {
+      await vscode.commands.executeCommand('vscode.openFolder', folder, { forceNewWindow: true }); return;
+    }
+    if (!allowed || !vscode.workspace.updateWorkspaceFolders(vscode.workspace.workspaceFolders?.length ?? 0, 0, { uri: folder })) {
+      void vscode.window.showWarningMessage('Could not add the worktree. Check the workspace folders.');
+    }
+  }
+
+  // Keep the latest edit in the host so closing the webview can flush it.
+  private flushNotes() {
+    clearTimeout(this.saveTimer);
+    const draft = this.draft;
+    if (!draft) return;
+    this.draft = undefined;
+    const { id, key, edit, revision, notes } = draft;
+    let saved = false, retryable = false;
+    if (vscode.workspace.isTrusted) {
+      try { saved = this.profiles.saveNotes(key, revision, notes); }
+      catch { retryable = true; }
+    }
+    this.lastSave = { type: 'saved', id, key, edit, revision, saved, retryable };
+    this.send(this.lastSave);
+  }
+
+  private async receive(message: any) {
+    if (!message || typeof message.type !== 'string') return;
+    const { type, id } = message;
+    if (type === 'ready' || type === 'refresh') {
+      if (this.overview) this.overview.sent = false;
+      if (type === 'ready') this.start(); else this.refresh();
+      return;
+    }
+    const group = this.groups.find(item => item.id === id);
+    if (type === 'notes') {
+      const { key, edit, previous, notes } = message;
+      let revision = message.revision;
+      if (!group || id !== this.selected || !this.current || key !== this.current.key ||
+          !Number.isSafeInteger(revision) || !Number.isSafeInteger(edit) || !Array.isArray(notes)) {
+        this.send({ type: 'saved', id, key, edit, revision, saved: false, retryable: true });
+        return;
+      }
+      // Only continue this panel's own edit chain. Another window must still pass
+      // the original SQLite revision check, even if its update arrived mid-save.
+      if (previous !== undefined) {
+        const prior = this.draft ?? this.lastSave;
+        if (!prior || prior.key !== key || prior.id !== id || prior.edit !== previous || ('saved' in prior && !prior.saved)) {
+          this.send({ type: 'saved', id, key, edit, revision, saved: false });
+          return;
+        }
+        revision = prior.revision + ('saved' in prior ? 1 : 0);
+      } else if (this.draft) this.flushNotes();
+      this.draft = { id, key, revision, edit, notes };
+      clearTimeout(this.saveTimer);
+      this.saveTimer = setTimeout(() => this.flushNotes(), 180);
+      return;
+    }
+    if (type === 'flushNotes') { this.flushNotes(); return; }
+    if (!group) return;
+    if (type === 'select') {
+      this.current = undefined; this.scan?.abort(); this.selected = id;
+      this.refresh();
+      await this.context.workspaceState.update('dashboard.selected', id);
+      return;
+    }
+    if (type === 'pin') {
+      const pins = new Set(this.context.workspaceState.get<string[]>('dashboard.pins', []));
+      if (pins.has(id)) pins.delete(id); else pins.add(id);
+      await this.context.workspaceState.update('dashboard.pins', [...pins]);
+      this.refresh(); return;
+    }
+    const state = this.current;
+    if (!state || id !== this.selected || !this.repo(group.root) || folderKey(group.root) !== folderKey(state.selected.root)) return;
+    if (type === 'chat' && this.activityRows(group).some(row => row.id === message.chat)) await openSidebarChat(message.chat);
+    if (type === 'setup') await vscode.commands.executeCommand('codexNavigator.setUp');
+    if (type === 'scan') await this.inventory(group.root, id);
+    if (type === 'cancel') this.scan?.abort();
+    if (type === 'create' && message.head === state.selected.head) await this.create(state.selected.root, message.head);
+    if (type === 'guide' && Number.isInteger(message.index)) {
+      const folder = state.states[message.index];
+      if (folder && !folder.unavailable && folderKey(folder.root) === message.folder
+          && await repositoryIdentity(folder.root) === state.key) await this.guide(folder.root, folder.branch);
+    }
+  }
+}

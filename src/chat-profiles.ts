@@ -85,6 +85,19 @@ export class ChatProfiles {
     this.snapshots.set(target, clone(remote));
   }
   shared<T>(key: string, fallback: T): T { return this.read('shared:' + key) ?? fallback; }
+  // Compare inside the existing SQLite transaction so a second window cannot silently replace a draft.
+  saveNotes(repo: string, expected: number, notes: string[]): boolean {
+    if (!/^[a-f0-9]{64}$/.test(repo) || !Array.isArray(notes) || !notes.length || notes.length > 200
+        || !notes.every(note => typeof note === 'string') || JSON.stringify(notes).length > 256000) {
+      throw new Error('Keep up to 200 notes and 256,000 characters per repository.');
+    }
+    return this.transaction(() => {
+      const key = 'shared:notes:' + repo;
+      if ((this.read(key)?.revision ?? 0) !== expected) return false;
+      this.write(key, { revision: expected + 1, notes });
+      return true;
+    });
+  }
   async updateShared(key: string, value: any, before?: any): Promise<void> {
     this.transaction(() => this.write('shared:' + key, mergeEdits(this.read('shared:' + key), before, value)));
   }

@@ -113,6 +113,12 @@
         "category": "Codex Navigator"
       },
       {
+        "command": "codexNavigator.dashboard",
+        "title": "Open Repository Dashboard",
+        "category": "Codex Navigator",
+        "icon": "$(dashboard)"
+      },
+      {
         "command": "codexNavigator.searchChats",
         "title": "Search Chats",
         "category": "Codex Navigator",
@@ -3036,6 +3042,11 @@
           "group": "navigation@1"
         },
         {
+          "command": "codexNavigator.dashboard",
+          "when": "view == codexNavigator.chats",
+          "group": "navigation@1.5"
+        },
+        {
           "command": "codexNavigator.newSidebarChat",
           "when": "view == codexNavigator.chats && config.codexNavigator.showNewChatButton",
           "group": "navigation@2"
@@ -4310,6 +4321,12 @@
         "title": "Labels and colours",
         "order": 2,
         "properties": {
+          "codexNavigator.parallelSuggestions": {
+            "type": "boolean",
+            "scope": "application",
+            "default": false,
+            "description": "Offer separate work folders in the dashboard while chats are active. Creating a folder always requires confirmation."
+          },
           "codexNavigator.agentRepositoryLabels": {
             "type": "boolean",
             "scope": "application",

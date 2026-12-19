@@ -78,6 +78,23 @@ test('notification observation uses eligible rows and stops with the hidden view
   } finally { f.sidebar.dispose(); }
 });
 
+test('dashboard keeps older activity available, honours hidden chats and leaves hidden-view notifications off', async () => {
+  const f = fixture(), observed = [];
+  try {
+    f.view.visible = false;
+    f.sidebar.readChats = async () => [{ id: f.id, title: 'Old', recencyAt: 1, roots: ['repo'] }];
+    f.sidebar.onActivities = rows => observed.push(rows);
+    f.stored.set('chatNames.v1', { [f.id]: 'Custom title' });
+    await f.sidebar.refresh(true);
+    assert.equal(f.sidebar.dashboardChats[0].title, 'Custom title');
+    assert.equal(f.sent.at(-1).rows.length, 0, 'the sidebar still applies its recent-only filter');
+    f.stored.set('hiddenChats.v1', { [f.id]: 'Old' });
+    await f.sidebar.refresh(true);
+    assert.equal(f.sidebar.dashboardChats.length, 0);
+    assert.deepEqual(observed, []);
+  } finally { f.sidebar.dispose(); }
+});
+
 test('usage actions toggle live title details without opening a dialog', async () => {
   const f = fixture();
   const selected = { selected: true, usage: { primary: { usedPercent: 25, windowDurationMins: 300 },

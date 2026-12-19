@@ -72,6 +72,19 @@ or live activity/goal status. Automatic repository colours retain
 normalized Git paths in the local profile. Custom repository colours are stored
 in user settings and may sync through VS Code Settings Sync if enabled.
 
+The repository dashboard stores TODO text in the local chat profile database,
+shared across profiles and worktrees for the same Git directory. Keep secrets
+out of notes. Repository pins, the selected tab, and optional disk summaries
+use local workspace storage. A disk scan reads names and sizes, including
+ignored files. It caches totals grouped by top-level folder and extension,
+including a category for recognised extensionless files.
+With live activity enabled, Navigator matches active chat directories from the
+local runtime to known Git work folders in memory. It does not store a history
+of those matches. Parallel work suggestions use the same data.
+The dashboard reads local Git history and worktree status. It sends no project
+data to an AI service. Creating a worktree writes a local branch and folder
+only after confirmation. VS Code worktree copy and link settings may apply.
+
 Routing helpers save repository paths and scoped rules under
 `<CODEX_HOME>/codex-navigator`. Routing setup adds its marked section to global
 Codex instructions and backs up the original. Automatic labels independently add

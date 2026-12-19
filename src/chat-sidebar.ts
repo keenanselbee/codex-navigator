@@ -34,6 +34,7 @@ export interface SidebarChat extends RecentConversation {
   goal?: ChatGoal;
   alertActivity?: ActivitySnapshot;
   activitySampledAt?: number;
+  activeFolder?: string;
 }
 
 const actions: Record<string, string> = {
@@ -70,6 +71,10 @@ export async function openSidebarChat(id: string): Promise<void> {
 export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposable {
   accounts?: Accounts;
   onActivities?: (rows: SidebarChat[]) => void;
+  private dashboardSnapshot: SidebarChat[] = [];
+  get dashboardChats(): readonly SidebarChat[] {
+    return this.publishedProfile === (this.profiles?.activeId ?? 'default') ? this.dashboardSnapshot : [];
+  }
   onClearQuestions?: (row: SidebarChat) => void;
   onMonitoringStopped?: () => void;
   get visible() { return !!this.view?.visible && !this.disposed; }
@@ -195,8 +200,12 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     this.timer = setInterval(() => { if (view.visible) { void this.refresh(); void this.refreshGoals(); } }, 5000);
   }
 
-  async refresh(): Promise<void> {
-    if (this.disposed || !this.view?.visible) { return; }
+  refreshDashboard() {
+    if (!this.visible && !this.pending) void this.refresh(true);
+  }
+
+  async refresh(forDashboard = false): Promise<void> {
+    if (this.disposed || (!this.view?.visible && !forDashboard)) { return; }
     if (this.pending) { this.dirty = true; await this.publishState(); return; }
     this.pending = true;
     try {
@@ -217,6 +226,7 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
         await this.publishState();
       } while (this.dirty && this.visible);
     } catch (error) {
+      this.dashboardSnapshot = [];
       await this.view?.webview.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     } finally { this.pending = false; }
   }
@@ -249,6 +259,8 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     const profileToken = profile?.id ?? 'default';
     const profileChanged = profileToken !== this.publishedProfile;
     this.publishedProfile = profileToken;
+    this.dashboardSnapshot = eligible.filter(row => !Object.hasOwn(hidden, row.id))
+      .map(row => ({ ...row, title: names[row.id] || row.title }));
     this.setupRequired = welcome;
     if (readiness.ready && !this.context.workspaceState.get('navigatorSetup.completed.v1', false)) {
       await this.context.workspaceState.update('navigatorSetup.completed.v1', true);
