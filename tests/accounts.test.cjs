@@ -218,8 +218,9 @@ test('uncertain redemption survives restart and retries only the original credit
 
 test('journal failure prevents spending and cache failure after confirmed redemption preserves success', async t => {
   let consumed = 0;
+  const credit = { id: 'credit', expiresAt: Math.floor(Date.now() / 1000) + 100 };
   const f = await fixture(t, {
-    readBankedResets: async () => [{ id: 'credit', expiresAt: Math.floor(Date.now() / 1000) + 100 }],
+    readBankedResets: async () => [credit],
     consumeBankedReset: async () => { consumed++; },
   });
   fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
@@ -550,8 +551,8 @@ test('switch publishes selected credentials and restart reconciles without confi
   }
 });
 
-test('shared-home warning is shown once but known active work is warned each time', async t => {
-  const f = await fixture(t);
+test('shared-home warning is skipped only after a notice and a known idle result', async t => {
+  const f = await fixture(t, {}, { activeWork: false });
   fs.writeFileSync(path.join(f.home, 'auth.json'), auth('first'));
   await f.controller.enable();
   const first = f.controller.store.list()[0];
@@ -564,6 +565,11 @@ test('shared-home warning is shown once but known active work is warned each tim
   f.active(true);
   await f.controller.act(action(second));
   assert.match(f.messages[1], /active work/);
+  f.active(undefined);
+  f.answer(undefined);
+  await f.controller.act(action(first));
+  assert.match(f.messages[2], /shared with other Codex windows/);
+  assert.equal(await runtime.readAccountFile(f.home), auth('second'));
   assert.equal(reloads(f), 3);
 });
 

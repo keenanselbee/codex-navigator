@@ -1,4 +1,4 @@
-﻿import { AccountError, accountErrorMessage } from './account-errors';
+import { AccountError, accountErrorMessage } from './account-errors';
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { watch, FSWatcher } from 'node:fs';
@@ -10,7 +10,7 @@ import { BankedReset, readBankedResets, consumeBankedReset, ResetRejectedError }
 
 export interface AccountOptions {
   home: string; binary?: string; cwd?: string;
-  beforeReload: () => void; hasActiveWork?: () => boolean;
+  beforeReload: () => void; hasActiveWork?: () => boolean | undefined;
 }
 export interface AccountStatus { enabled: boolean; label: string; detail: string; count: number; supported: boolean }
 export interface AccountMenuState extends AccountStatus {
@@ -406,7 +406,7 @@ export class Accounts implements vscode.Disposable {
   }
   private async confirmReload(): Promise<boolean> {
     const active = this.options.hasActiveWork?.();
-    if (!active && this.context.globalState.get('accounts.reloadNotice.v1', false)) return true;
+    if (active === false && this.context.globalState.get('accounts.reloadNotice.v1', false)) return true;
     const answer = await vscode.window.showWarningMessage(active
       ? 'Codex has active work. Finish or stop it before switching accounts and reloading this window.'
       : 'Selecting an account reloads this window. It also changes the sign-in shared with other Codex windows and terminals using this environment. Finish their work first; other windows may need reloading.',

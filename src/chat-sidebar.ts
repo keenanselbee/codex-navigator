@@ -75,7 +75,18 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
   get visible() { return !!this.view?.visible && !this.disposed; }
   private accountsRequested = false;
   private accountsViewReady = false;
-  get hasActiveWork() { return this.rows.some(row => row.activity === 'working' || row.activity === 'waiting'); }
+  get hasActiveWork(): boolean | undefined {
+    if (!this.context.globalState.get('activityHooks.enabled', false) || !this.rows.length) return undefined;
+    const now = Date.now();
+    let unknown = false;
+    for (const row of this.rows) {
+      if (!row.activitySampledAt || now - row.activitySampledAt >= 30000 || now < row.activitySampledAt) {
+        unknown = true;
+      } else if (row.activity === 'working' || row.activity === 'waiting') return true;
+      else if (row.activity !== 'idle' && row.activity !== 'ready') unknown = true;
+    }
+    return unknown ? undefined : false;
+  }
   get usageIndicator() { return usageIndicator(this.accounts?.snapshot(), Date.now(), vscode.workspace.getConfiguration('codexNavigator').get<boolean>('usageIconColours', true)); }
   private usageKey?: string;
   private usageDetailsVisible: boolean;

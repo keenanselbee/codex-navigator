@@ -318,8 +318,10 @@ change its label, use a banked reset, sign in again or forget it. Clear a custom
 label to show the email; **Back** returns to chats.
 
 Switching affects other Codex windows and terminals sharing the same Codex home.
-Finish their work first; other windows may need reloading. The first switch
-explains this, and subsequent switches prompt when Navigator sees active work.
+Finish work in those windows first. They may need reloading. The first
+switch explains this. Later switches ask for confirmation when work is
+active or Navigator lacks a fresh activity report, including when live
+activity is off.
 Navigator cannot observe all shared clients or independently verify the IDE's
 active account. Check Codex settings if its displayed account differs.
 

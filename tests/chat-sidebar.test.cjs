@@ -29,6 +29,26 @@ function fixture(stored = new Map()) {
   return { sidebar, calls, contexts, sent, id, view, exports, vscode, commands, stored, visibilityChanged: () => visibleChanged(), receive: m => sidebar.receive(m) };
 }
 
+test('account reload distinguishes fresh idle activity from missing, stale, and disabled monitoring', () => {
+  const f = fixture();
+  try {
+    const now = Date.now();
+    f.stored.set('activityHooks.enabled', true);
+    assert.equal(f.sidebar.hasActiveWork, undefined);
+    f.sidebar.rows = [{ activity: 'idle', activitySampledAt: now }];
+    assert.equal(f.sidebar.hasActiveWork, false);
+    f.sidebar.rows.push({ activity: 'unknown', activitySampledAt: now });
+    assert.equal(f.sidebar.hasActiveWork, undefined);
+    f.sidebar.rows.push({ activity: 'waiting', activitySampledAt: now });
+    assert.equal(f.sidebar.hasActiveWork, true);
+    f.sidebar.rows = [{ activity: 'ready', activitySampledAt: now - 31000 }];
+    assert.equal(f.sidebar.hasActiveWork, undefined);
+    f.stored.set('activityHooks.enabled', false);
+    f.sidebar.rows = [{ activity: 'idle', activitySampledAt: now }];
+    assert.equal(f.sidebar.hasActiveWork, undefined);
+  } finally { f.sidebar.dispose(); }
+});
+
 test('external chat links preserve VS Code window routing and reject nonlocal or invalid chats', async () => {
   const f=fixture();
   try {
