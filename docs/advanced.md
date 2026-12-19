@@ -267,8 +267,18 @@ checks. Unsaved editor changes are outside Git.
 
 For a second independent task, choose **Work folders** and **Start separate
 work** when available. Review the proposed sibling folder, local branch, and
-starting commit. Uncommitted work stays in the original folder. Check VS Code
-worktree file copy and symlink settings before creating the folder.
+starting commit. When you have edits, **Last commit** starts clean.
+**Current working state** also copies saved edits, staging, deletions, and
+new files that Git reports as untracked. Both options leave the original
+folder and chat in place. The copies are independent. Later changes stay
+in the folder where you make them.
+
+Save open editors first and check that untracked files are safe to copy.
+Navigator limits copies to 64 MiB of changed file contents and supports
+regular files only. Resolve conflicts or use the last commit for unsupported
+changes. VS Code's separate worktree copy and symlink settings can include
+ignored files or share directories. If copying stops after folder creation,
+inspect the new folder before using it.
 
 Start a new chat in the new folder. Verify its working directory, branch,
 instructions, and permissions before editing. **Add to workspace**, when

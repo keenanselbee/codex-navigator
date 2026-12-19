@@ -86,7 +86,10 @@ local runtime to known Git work folders in memory. It does not store a history
 of those matches. Parallel work suggestions use the same data.
 The dashboard reads local Git history and worktree status. It sends no project
 data to an AI service. Creating a worktree writes a local branch and folder
-only after confirmation. VS Code worktree copy and link settings may apply.
+only after confirmation. Choosing Current working state also reads saved
+changes and non-ignored untracked files into memory and copies them to the
+new folder. Check for sensitive untracked files first. VS Code worktree copy
+and link settings may apply.
 
 Routing helpers save repository paths and scoped rules under
 `<CODEX_HOME>/codex-navigator`. Routing setup adds its marked section to global

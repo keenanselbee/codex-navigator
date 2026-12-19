@@ -9,15 +9,28 @@ const normalized = (p: string) => process.platform === 'win32' ? path.normalize(
 export const folderKey = (root: string) => createHash('sha256').update(normalized(root)).digest('hex');
 const shortRef = (ref: string) => ref.replace(/^refs\/heads\//, '');
 
-export async function gitRead(root: string, args: string[], signal?: AbortSignal): Promise<string> {
+export function gitRead(root: string, args: string[], signal?: AbortSignal) {
+  return runGit(root, args, signal);
+}
+
+export function setStagedEntries(root: string, entries: string) {
+  return runGit(root, ['update-index', '-z', '--index-info'], undefined, entries);
+}
+
+async function runGit(root: string, args: string[], signal?: AbortSignal, input?: string): Promise<string> {
   if (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'].some(key => process.env[key])) {
     throw Error('Check Git environment overrides.');
   }
-  const { stdout } = await execute('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
+  const command = execute('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
     cwd: root, windowsHide: true, timeout: 12000, maxBuffer: 12 * 1024 * 1024, signal, encoding: 'utf8',
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_NO_LAZY_FETCH: '1' },
   });
-  return stdout;
+  if (input) {
+    const stream = command.child.stdin!;
+    stream.on('error', () => { /* Git can close stdin before reporting a failure. */ });
+    stream.end(input);
+  }
+  return (await command).stdout;
 }
 
 export interface Folder {

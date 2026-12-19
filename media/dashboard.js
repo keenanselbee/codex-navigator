@@ -127,7 +127,7 @@ function foldersDialog(){
    '<div class="folderFiles">'+changed.slice(0,100).map(file=>'<div>'+btn('file:'+file,esc(file),'filelink')+'</div>').join('')+'</div>'+
    (f.unavailable?'':btn('guide:'+i+':'+f.id,'Use this folder','btn'))+'</div>';
  }).join('');
- modal('Work folders','<p>Keep one editing chat per folder. Separate work starts at a saved commit. If it needs unfinished edits, wait for them.</p>'+
+ modal('Work folders','<p>Keep one editing chat per folder. Start at the last commit for independent work, or copy your saved changes into the new folder.</p>'+
   (p.canCreate?'<button class="btn primary" id="create">Start separate work</button>':'')+html+
   (p.stale?'<p>'+p.stale+' stale Git registrations excluded.</p>':'')+
   '<p class="small">Compare branch changes against the original checkout. Review and integrate one task at a time. Closing a chat leaves files in place.</p>');

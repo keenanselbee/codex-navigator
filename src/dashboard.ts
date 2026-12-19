@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { openSidebarChat, SidebarChat } from './chat-sidebar';
 import { ChatProfiles, type NoteUpload } from './chat-profiles';
 import { diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
+import { localChanges, captureChanges, applyChanges } from './worktree-copy';
 import { readProfiles, selectProfile } from './routing-config';
 import { instructionPaths, readRoutingSnapshots } from './routing';
 
@@ -266,9 +267,15 @@ export class Dashboard {
       if (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; })) {
         void vscode.window.showWarningMessage('This folder already exists. Choose a different task name.'); return;
       }
+      const preview = await localChanges(root);
+      const dirty = !!preview.raw, copy = 'Current working state';
+      const options = dirty && preview.supported ? ['Last commit', copy] : ['Create folder'];
+      const summary = dirty ? '\n\n' + preview.tracked + ' tracked changes, ' + preview.untracked.length + ' untracked files. ' +
+        (preview.supported ? 'Last commit starts clean. Current working state also copies saved edits and new files, preserving staging.'
+          : 'Only the last commit is available for conflicts, links, or unsupported paths.') : '';
       const action = await vscode.window.showInformationMessage('Create a separate work folder?', { modal: true,
-        detail: branch + ' from ' + head.slice(0, 10) + '\n' + folder +
-          '\n\nStarts at the committed version. Unfinished edits stay here. VS Code worktree copy and symlink settings may also apply. No chat will move automatically.' }, 'Create folder');
+        detail: branch + ' from ' + head.slice(0, 10) + '\n' + folder + summary +
+          '\n\nYour original folder and chats stay here. VS Code copy and symlink settings may also apply.' }, ...options);
       if (!action || panel !== this.panel || !vscode.workspace.isTrusted) return;
       const repo = this.repo(root);
       if (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; })) {
@@ -279,12 +286,35 @@ export class Dashboard {
           || await repositoryIdentity(root) !== this.current.key) {
         void vscode.window.showWarningMessage('The source changed. Review the folder and try again.'); return;
       }
+      let snapshot;
+      if (action === copy) {
+        try { snapshot = await captureChanges(root, head, preview); }
+        catch {
+          void vscode.window.showWarningMessage('Could not copy this working state. Check for new edits, links, or large files. No folder was created.');
+          return;
+        }
+      }
+      if (panel !== this.panel || !vscode.workspace.isTrusted || this.current?.selected.root !== root) return;
+      if (snapshot && (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; }) ||
+          (await gitRead(root, ['rev-parse', 'HEAD'])).trim() !== head || snapshot.key !== this.current.key)) {
+        void vscode.window.showWarningMessage('The repository or destination changed. Review it before retrying.'); return;
+      }
       const destination = await repo.createWorktree({ path: folder, branch, commitish: head, noTrack: true });
       if (folderKey(destination) !== folderKey(folder) || folderKey(await realpath(folder)) !== folderKey(folder)
           || await repositoryIdentity(folder) !== await repositoryIdentity(root)
           || (await gitRead(folder, ['rev-parse', 'HEAD'])).trim() !== head
           || (await gitRead(folder, ['branch', '--show-current'])).trim() !== branch) {
         throw Error('Unexpected checkout');
+      }
+      if (snapshot) {
+        try {
+          if (!vscode.workspace.isTrusted || panel !== this.panel) throw Error('Workspace changed');
+          await applyChanges(destination, snapshot);
+        } catch {
+          this.refresh();
+          void vscode.window.showWarningMessage('The new folder may contain a partial copy. Review ' + folder + ' before using it. The original is unchanged.');
+          return;
+        }
       }
       this.refresh();
       await this.guide(folder, branch);

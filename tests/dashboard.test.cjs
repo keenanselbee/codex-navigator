@@ -149,6 +149,82 @@ test('TODO images are repository-local, revision checked, bounded, and removed w
   } finally { store.dispose(); }
 });
 
+const { localChanges, captureChanges, applyChanges } = require('../dist/worktree-copy');
+
+test('working-state copies preserve both edit layers, deletions, and untracked files without changing the original', async t => {
+  const dir = fixture(t), root = path.join(dir, 'source repo'), target = path.join(dir, 'new repo');
+  const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+    '-c', 'core.hooksPath=' + path.join(dir, 'empty-hooks'), ...args], { cwd, windowsHide: true, stdio: 'pipe',
+    env: { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, 'empty'), GIT_CONFIG_NOSYSTEM: '1' } });
+  const name = 'test file \u03c0.txt';
+  fs.mkdirSync(root);
+  git(root, 'init', '-q', '-b', 'main');
+  for (const file of [name, 'erase', 'before', 'binary']) fs.writeFileSync(path.join(root, file), 'original\n');
+  fs.writeFileSync(path.join(root, '.gitignore'), '.env\n');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'Start');
+  const head = git(root, 'rev-parse', 'HEAD').toString().trim();
+  assert.equal((await localChanges(root)).raw, '');
+  fs.writeFileSync(path.join(root, name), 'staged\n');
+  git(root, 'mv', 'before', 'after');
+  fs.writeFileSync(path.join(root, 'binary'), Buffer.from([0, 42, 0xff]));
+  git(root, 'add', '.');
+  fs.unlinkSync(path.join(root, 'erase'));
+  fs.writeFileSync(path.join(root, name), 'working\n');
+  fs.writeFileSync(path.join(root, 'binary'), Buffer.from([0, 77, 0xff]));
+  fs.mkdirSync(path.join(root, 'new'));
+  fs.writeFileSync(path.join(root, 'new', 'pixel.bin'), pixel);
+  fs.writeFileSync(path.join(root, '.env'), 'local only');
+  const before = await localChanges(root);
+  assert.equal(before.tracked, 5);
+  assert.deepEqual(before.untracked, ['new/pixel.bin']);
+  const snapshot = await captureChanges(root, head, before);
+  git(root, 'worktree', 'add', '-qb', 'navigator/copy', target, head);
+  assert.equal((await localChanges(target)).raw, '');
+  assert.equal(fs.existsSync(path.join(target, 'new')), false);
+  await applyChanges(target, snapshot);
+  assert.deepEqual(await localChanges(target), before);
+  for (const args of [['diff'], ['diff', '--cached'], ['rev-parse', 'HEAD']]) {
+    assert.deepEqual(git(target, ...args), git(root, ...args));
+  }
+  for (const file of [name, 'binary', 'after', 'new/pixel.bin']) {
+    assert.deepEqual(fs.readFileSync(path.join(target, file)), fs.readFileSync(path.join(root, file)));
+  }
+  assert.equal(fs.existsSync(path.join(target, '.env')), false);
+  assert.equal(fs.existsSync(path.join(target, 'erase')), false);
+  assert.deepEqual(await localChanges(root), before);
+  assert.equal(git(root, 'stash', 'list').length, 0);
+  await assert.rejects(applyChanges(target, snapshot), /destination/);
+  await assert.rejects(applyChanges(root, snapshot), /destination/);
+  fs.writeFileSync(path.join(root, 'extra'), 'late change');
+  await assert.rejects(captureChanges(root, head, before), /Changed source/);
+});
+
+test('worktree copy does not follow untracked folder links or overwrite ignored files', async t => {
+  const dir = fixture(t), root = path.join(dir, 'repo'), other = path.join(dir, 'other'), outside = path.join(dir, 'outside');
+  for (const d of [root, outside]) fs.mkdirSync(d);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+    '-c', 'core.hooksPath=' + path.join(dir, 'empty-hooks'), ...args], { cwd: root, windowsHide: true, stdio: 'pipe',
+    env: { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, 'empty'), GIT_CONFIG_NOSYSTEM: '1' } });
+  git('init', '-q', '-b', 'main');
+  git('commit', '--allow-empty', '-qm', 'Start');
+  const head = git('rev-parse', 'HEAD').toString().trim();
+  git('worktree', 'add', '-qb', 'navigator/test', other, head);
+  fs.mkdirSync(path.join(root, 'sample'));
+  fs.writeFileSync(path.join(root, 'sample', 'file'), 'source');
+  const snapshot = await captureChanges(root, head, await localChanges(root));
+  fs.appendFileSync(path.join(root, '.git', 'info', 'exclude'), '\nsample\n');
+  const link = path.join(other, 'sample');
+  fs.symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+  try { await assert.rejects(applyChanges(other, snapshot), /parent/); }
+  finally { fs.unlinkSync(link); }
+  assert.deepEqual(fs.readdirSync(outside), []);
+  fs.mkdirSync(link);
+  fs.writeFileSync(path.join(link, 'file'), 'existing');
+  await assert.rejects(applyChanges(other, snapshot), { code: 'EEXIST' });
+  assert.equal(fs.readFileSync(path.join(link, 'file'), 'utf8'), 'existing');
+});
+
 function dashboardView() {
   const vm = require('node:vm'), nodes = new Map(), sent = [];
   const node = id => {
@@ -250,6 +326,7 @@ function dashboardHost(root, profiles) {
     require: name => name === 'vscode' ? { workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) } }
       : name === './dashboard-data' ? { ...data, workFolders: async () => ({ key: folderKey(root), selected: folder, states: [folder] }),
         readOverview: async () => { throw Error('maxBuffer'); } }
+      : name === './worktree-copy' ? require('../dist/worktree-copy')
       : name === './routing' ? { async *readRoutingSnapshots() {} }
       : name === './routing-config' ? { readProfiles: async () => [], selectProfile: () => undefined }
       : name === './chat-sidebar' ? {} : require(name),
