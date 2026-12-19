@@ -1,6 +1,18 @@
 Release Notes
 =============
 
+2.3.3
+-----
+
+- Open the **Repository Dashboard** beside Search to see active chats,
+  recent commits, and file sizes. Keep local TODO notes for each repository.
+- Spot overlapping work and create a separate work folder after confirming
+  the branch and location. Existing chats and edits stay where they are.
+- Browse saved chats without enabling live activity. Quick setup now guides
+  you through hook approval and shows when Codex has granted access.
+- Ask before reloading for an account switch when activity is unknown.
+- Retry saving activity updates when Windows briefly locks a file.
+
 2.3.2
 -----
 
