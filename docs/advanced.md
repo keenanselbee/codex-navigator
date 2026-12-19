@@ -315,8 +315,13 @@ requests across restarts and windows in the same local VS Code profile and Codex
 home. It does not answer or cancel questions in Codex. New questions still appear;
 blocking answer requests and approval indicators are unaffected.
 
-Async indicators also expire 15 minutes after the question was asked, even if it remains
-unanswered. Ordinary progress does not extend this limit. Missing transcript
+Finishing a response leaves optional questions visible. Starting another task
+in the chat or interrupting the current task retires its optional indicators
+and queued alerts. Other windows share those retirements and individual
+answers. Hiding a badge never grants approval or answers a question.
+
+Async indicators expire after 15 minutes. Ordinary progress does not
+extend this limit. Missing transcript
 history can also hide an unresolved question. Fresh live blocking-input status
 does not have this async expiry. Questions written only in chat text are not
 detected.

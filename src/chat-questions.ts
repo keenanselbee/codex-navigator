@@ -1,13 +1,13 @@
 // Async questions outlive tool calls and can be answered independently while work
 // continues. Store identities only; never retain prompt or answer contents.
-export interface AsyncQuestion { id: string; askedAt: number; count: number; accepted: boolean }
+export interface AsyncQuestion { id: string; askedAt: number; count: number; accepted: boolean; turnId?: string; retired?: boolean }
 export interface QuestionReply { readonly id: string; readonly index: number; readonly answeredAt: number }
 export interface QuestionState { requests: AsyncQuestion[]; replies: readonly QuestionReply[]; observedAt: number }
 export const questionLifetime = 15 * 60 * 1000;
 const maxQuestions = 32;
 
 export function unansweredQuestions(state: QuestionState | undefined, now = Date.now()): AsyncQuestion[] {
-  return (state?.requests || []).filter(request => request.accepted && request.askedAt <= now + 5000
+  return (state?.requests || []).filter(request => request.accepted && !request.retired && request.askedAt <= now + 5000
     && now - request.askedAt <= questionLifetime && pendingQuestionIndices(request, state?.replies).length > 0);
 }
 
@@ -16,9 +16,19 @@ export function pendingQuestionIndices(request: AsyncQuestion, replies: readonly
   return Array.from({ length: request.count }, (_, index) => index).filter(index => !answered.has(index));
 }
 
-export function reduceQuestions(previous: QuestionState | undefined, record: any, now: number): QuestionState | undefined {
+export function reduceQuestions(previous: QuestionState | undefined, record: any, now: number, turnId?: string): QuestionState | undefined {
   const time = Date.parse(record?.timestamp), p = record?.payload;
   if (!Number.isFinite(time) || time > now + 5000 || time < (previous?.observedAt || 0) || !p || typeof p !== 'object') return previous;
+  // Keep the ID to prevent a duplicate acknowledgement or replay from reviving
+  // an obsolete request. Retiring a badge never creates an answer.
+  if (previous && record.type === 'event_msg' && typeof p.turn_id === 'string' && p.turn_id &&
+      (p.type === 'task_started' || p.type === 'turn_aborted')) {
+    const requests = previous.requests.map(q => {
+      const retire = p.type === 'task_started' ? q.turnId !== p.turn_id : !q.turnId || q.turnId === p.turn_id;
+      return retire && !q.retired ? { ...q, retired: true } : q;
+    });
+    return { ...previous, requests, observedAt: time };
+  }
   let state = previous;
   const texts = record.type === 'event_msg' && p.type === 'user_message' ? [p.message]
     : record.type === 'response_item' && p.type === 'message' && p.role === 'user' && Array.isArray(p.content)
@@ -54,7 +64,7 @@ export function reduceQuestions(previous: QuestionState | undefined, record: any
       if (!Array.isArray(questions) || questions.length < 1 || questions.length > maxQuestions
         || questions.some(question => typeof question?.title !== 'string' || !question.title.trim())) return state;
       const requests = [...(state?.requests || []).filter(request => time - request.askedAt <= questionLifetime),
-        { id: p.call_id, askedAt: time, count: questions.length, accepted: false }].slice(-32);
+        { id: p.call_id, askedAt: time, count: questions.length, accepted: false, turnId }].slice(-32);
       return { requests, replies: state?.replies || [], observedAt: time };
     } catch { return state; }
   }

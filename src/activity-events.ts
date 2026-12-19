@@ -13,7 +13,9 @@ const unknown = (): TranscriptState => ({ status: 'unknown', workedAt: 0 });
 
 // Only explicit lifecycle records are interpreted. Never classify prose or tool exit codes.
 export function reduceActivity(state: TranscriptState, record: any, now: number): TranscriptState {
-  return { ...reduceTurnActivity(state, record, now), questions: reduceQuestions(state.questions, record, now) };
+  const next = reduceTurnActivity(state, record, now);
+  const staleLifecycle = record?.type === 'event_msg' && next === state && record.payload?.type !== 'user_message';
+  return { ...next, questions: staleLifecycle ? state.questions : reduceQuestions(state.questions, record, now, next.turnId) };
 }
 
 function reduceTurnActivity(state: TranscriptState, record: any, now: number): TranscriptState {

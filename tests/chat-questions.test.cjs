@@ -111,17 +111,31 @@ test('malformed or unrelated messages never resolve questions', () => {
   assert.deepEqual(pendingQuestionIndices(state.requests[0], state.replies), [1]);
 });
 
-test('turn transitions do not imply resolution and expiry is anchored to the original request', () => {
-  let state = apply(apply(undefined, call('a')), ack('a'));
-  for (const [offset, type] of [[100, 'task_complete'], [200, 'task_started'], [300, 'turn_aborted']]) {
+test('completion, duplicate starts, and unrelated aborts preserve a question until its original expiry', () => {
+  let state = apply(reduceQuestions(undefined, call('a'), start, 'turn'), ack('a'));
+  for (const [offset, type] of [[100, 'task_complete'], [200, 'task_started']]) {
     state = apply(state, { timestamp: new Date(start + offset).toISOString(), type: 'event_msg', payload: { type, turn_id: 'turn' } });
     assert.deepEqual(unansweredQuestions(state, start + offset).map(request => request.id), ['a']);
   }
+  state = apply(state, { timestamp: new Date(start + 300).toISOString(), type: 'event_msg',
+    payload: { type: 'turn_aborted', turn_id: 'different' } });
   state = apply(state, item({ type: 'reasoning' }, start + questionLifetime));
   assert.deepEqual(unansweredQuestions(state, start + questionLifetime).map(request => request.id), ['a']);
   assert.deepEqual(unansweredQuestions(state, start + questionLifetime + 1), []);
   assert.equal(state.requests[0].askedAt, start);
   assert.equal(unansweredQuestions(state, start - 5001).length, 0);
+});
+
+test('interrupting retires a request even before acknowledgement without answering or hiding a new one', () => {
+  let state = reduceQuestions(undefined, call('a'), start, 'turn');
+  state = apply(state, { timestamp: new Date(start + 1).toISOString(), type: 'event_msg',
+    payload: { type: 'turn_aborted', turn_id: 'turn' } });
+  state = apply(state, ack('a'));
+  state = apply(state, call('a', 1, start + 2));
+  state = apply(state, call('b', 1, start + 3));
+  state = apply(state, ack('b', '{"accepted":true}', start + 4));
+  assert.deepEqual(unansweredQuestions(state, start + 4).map(q => q.id), ['b']);
+  assert.deepEqual(state.replies, []);
 });
 
 test('invalid calls and stale records cannot create or renew questions; request count is bounded', () => {

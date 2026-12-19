@@ -53,7 +53,7 @@ test('accepted async prompts survive tool acknowledgement, ongoing work and comp
    s=reduceActivity(s,item({type:'function_call',name,call_id:'q',arguments:JSON.stringify({questions:[{title:'Fixture question'}]})}),now);
    assert.equal(s.status,'working'); assert.deepEqual(unansweredQuestions(s.questions,now),[]);
    s=reduceActivity(s,item({type:'function_call_output',call_id:'q',output:'{"accepted":true}'},now+1),now+1);
-   assert.deepEqual(unansweredQuestions(s.questions,now),[{id:'q',askedAt:now,count:1,accepted:true}]); assert.equal(s.pendingInput,undefined);
+   assert.deepEqual(unansweredQuestions(s.questions,now),[{id:'q',askedAt:now,count:1,accepted:true,turnId:'a'}]); assert.equal(s.pendingInput,undefined);
    s=reduceActivity(s,item({type:'function_call',name:'sleep',call_id:'sleep'},now+2),now+2);
    assert.equal(s.status,'working'); assert.equal(unansweredQuestions(s.questions,now)[0].id,'q');
    const hook={status:'idle',turnId:'a',observedAt:now+3,workedAt:now+3};
@@ -61,7 +61,11 @@ test('accepted async prompts survive tool acknowledgement, ongoing work and comp
    assert.equal(unansweredQuestions(combineActivity({...hook,turnId:'new'},s).questions,now)[0].id,'q');
    s=reduceActivity(s,event('task_complete','a',now+4),now+4);
    assert.equal(s.status,'ready'); assert.equal(unansweredQuestions(s.questions,now)[0].id,'q');
-   assert.equal(unansweredQuestions(reduceActivity(s,event('task_started','new',now+5),now+5).questions,now+5)[0].id,'q');
+   for (const next of [event('task_started','new',now+5),event('turn_aborted','a',now+5)]) {
+     const changed=reduceActivity(s,next,now+5);
+     assert.equal(unansweredQuestions(changed.questions,now+5).length,0);
+     assert.equal(changed.questions.replies.length,0);
+   }
  }
 });
 

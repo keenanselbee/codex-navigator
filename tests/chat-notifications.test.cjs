@@ -380,15 +380,32 @@ test('multiple requests alert independently and partial replies retain the remai
  const alerts=observe(a,chat('working',{questions}),12000);
  assert.deepEqual(alerts.map(alert=>alert.questionId),['q1','q2']);
  observe(b,chat('working',{questions:{...questions,replies:[{id:'q1',index:0,answeredAt:13000}]}}),14000);
+ assert.deepEqual(a.visibleQuestions('chat-a',questions).replies.map(r=>r.index),[0]);
  assert.equal(a.canDeliver(alerts[0]),true,'the second question is still outstanding');
  observe(b,chat('working',{questions:{...questions,replies:[{id:'q1',index:1,answeredAt:15000}]}}),16000);
  assert.equal(a.canDeliver(alerts[0]),false,'all replies are shared across windows');
+ assert.deepEqual(a.visibleQuestions('chat-a',questions).replies.map(r=>r.index),[0,1]);
+ assert.equal(a.visibleQuestions('other',questions).replies.length,0);
  assert.equal(a.canDeliver(alerts[1]),true,'another request remains outstanding');
  observe(a,chat('working',{questions}),12500);
  assert.equal(a.canDeliver(alerts[0]),false,'older state cannot undo resolution');
 });
 
-test('an accepted async question still alerts when the turn is interrupted before refresh', t => {
+test('retired questions cancel queued alerts and remain hidden in other windows and after restart', t => {
+ const f=fixture(t), a=f.create(), b=f.create();
+ observe(a,chat('working'));
+ const request={id:'q',askedAt:11000,turnId:'turn-a'};
+ const first=chat('working',{asyncQuestion:request});
+ const [alert]=observe(a,first,12000);
+ assert.equal(a.canDeliver(alert),true);
+ const interrupted=chat('unknown',{asyncQuestion:{...request,retired:true}});
+ assert.deepEqual(observe(b,interrupted,13000),[]);
+ assert.equal(a.canDeliver(alert),false);
+ assert.equal(f.create().visibleQuestions('chat-a',first[0].activity.questions).requests.length,0);
+ assert.equal(observe(a,chat('working',{asyncQuestion:{...request,id:'q-next',askedAt:14000}}),15000).length,1);
+});
+
+test('an unknown activity status alone cannot retire a question', t => {
  const a=fixture(t).create(); observe(a,chat('working'));
  const prompt=chat('unknown',{asyncQuestion:{id:'q',askedAt:11000}});
  assert.equal(observe(a,prompt,12000).length,1);

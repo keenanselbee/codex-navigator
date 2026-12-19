@@ -205,15 +205,17 @@ changed activity for up to 200 chats, with thread/turn IDs, statuses and observa
 times. Runtime failures use short classifications and numeric codes, excluding
 raw stderr, paths and conversation contents.
 
-Async question state is independent of turn activity. The bounded transcript
+Async questions use the originating turn ID when available. The transcript
 reducer retains up to 32 requests of 32 questions each, plus 1,024 indexed reply
 identities. A matching accepted acknowledgement exposes a request; individual
 structured replies resolve only their own indices. Notification answer keys
 include that index; old request-only keys do not count as full answers. Sidebar
 and alert logic share the same pending-question calculation. An absolute
 15-minute lifetime starts at the call timestamp and is never renewed by polling
-or ordinary work. Completion, interruption and a new turn alone do not prove an
-async question was resolved. Local Codex skip/dismiss state is unavailable to the
+or ordinary work. Completion keeps questions visible. A new task start or
+matching abort retires the old requests. The shared dismissal table suppresses
+replays across windows without manufacturing replies. Sidebar counts also
+check stored answers by request and item. Codex's skip action is unavailable to the
 observer; this is bounded best-effort detection, not a pending-question API.
 Reload replays only the bounded transcript tail, and unread gaps discard state.
 Per-file reads are serialized so notification checks cannot overwrite a newer

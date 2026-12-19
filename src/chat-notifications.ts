@@ -1,4 +1,4 @@
-import { QuestionReply, QuestionState, unansweredQuestions, pendingQuestionIndices } from './chat-questions';
+import { QuestionReply, QuestionState, questionLifetime, unansweredQuestions, pendingQuestionIndices } from './chat-questions';
 import { DatabaseSync, StatementSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -70,8 +70,19 @@ export class ChatNotifications {
   visibleQuestions(chatId: string, state: QuestionState | undefined): QuestionState | undefined {
     if (this.closed || !state?.requests.length) return state;
     const dismissed = this.db.prepare('SELECT 1 FROM question_dismissals WHERE id = ?');
-    return { ...state, requests: state.requests.filter(question =>
-      !dismissed.get(this.namespace + '/' + chatId + '/' + JSON.stringify(question.id))) };
+    const thread = this.namespace + '/' + chatId + '/';
+    const requests = state.requests.filter(q => !dismissed.get(thread + JSON.stringify(q.id)));
+    // Another window may have seen a structured reply before this transcript did.
+    const answer = this.db.prepare('SELECT time FROM question_answers WHERE id = ?');
+    const shared: QuestionReply[] = [];
+    for (const q of requests) {
+      if (q.retired || !q.accepted) continue;
+      for (const index of pendingQuestionIndices(q, state.replies)) {
+        const row = answer.get(thread + JSON.stringify([q.id, index]));
+        if (row) shared.push({ id: q.id, index, answeredAt: Number(row.time) });
+      }
+    }
+    return { ...state, requests, replies: shared.length ? [...state.replies, ...shared] : state.replies };
   }
 
   recordAnswers(chatId: string, replies: readonly QuestionReply[] | undefined, now = Date.now()): void {
@@ -128,6 +139,12 @@ export class ChatNotifications {
       for (const chat of chats.slice(0, 200)) {
         const current = chat.activity, previous = this.previous.get(chat.id);
         this.writeAnswers(chat.id, current.questions?.replies, now, recorded);
+        for (const request of current.questions?.requests ?? []) {
+          if (request.retired && request.askedAt >= now - questionLifetime) {
+            this.db.prepare('INSERT OR IGNORE INTO question_dismissals VALUES (?, ?)')
+              .run(this.namespace + '/' + chat.id + '/' + JSON.stringify(request.id), now);
+          }
+        }
         if (current.status === 'unknown' && !unansweredQuestions(current.questions, now).length) {
           if (previous) next.set(chat.id, previous); continue;
         }
