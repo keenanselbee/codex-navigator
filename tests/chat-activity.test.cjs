@@ -16,6 +16,26 @@ function scratch(t) {
   return home;
 }
 
+test('a brief Windows reader lock preserves the event, persistent failures release the writer lock', async t => {
+  const home = scratch(t), module = { exports: {} };
+  let attempts = 0;
+  const io = { ...fs.promises, async rename(from, to) {
+    attempts++;
+    if (attempts !== 2) throw Object.assign(new Error('Locked'), { code: 'EPERM' });
+    await fs.promises.rename(from, to);
+  } };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../tools/chat-activity.cjs'), 'utf8'), {
+    module, require: name => name === 'node:fs/promises' ? io : require(name), process: { platform: 'win32' }, setTimeout,
+  });
+  const write = module.exports.recordEvent;
+  assert.equal(await write(home, event(1, 'a', 'UserPromptSubmit')), true);
+  assert.equal(attempts, 2);
+  await assert.rejects(write(home, event(1, 'a', 'Stop')), { code: 'EPERM' });
+  assert.equal(attempts, 6);
+  assert.equal(await activityStatus(home, id(1)), 'working');
+  assert.deepEqual(fs.readdirSync(path.join(home, 'codex-navigator/activity')), [id(1) + '.json']);
+});
+
 function setupModule() {
   const exports = {};
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/chat-activity'), 'utf8'), {

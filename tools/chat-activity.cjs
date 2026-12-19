@@ -65,7 +65,14 @@ async function recordEvent(home, event, now = Date.now()) {
       status: starting ? 'working' : ending ? 'unknown' : 'idle', observedAt: now,
       workedAt: ending ? (prior?.workedAt || 0) : now };
     await fs.writeFile(temporary, JSON.stringify(record) + '\n', { flag: 'wx' });
-    await fs.rename(temporary, file);
+    // Windows can briefly lock the destination while the sidebar reads it.
+    for (let attempt = 0; ; attempt++) {
+      try { await fs.rename(temporary, file); break; }
+      catch (error) {
+        if (process.platform !== 'win32' || attempt >= 3 || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+        await new Promise(resolve => setTimeout(resolve, 10 * (attempt + 1)));
+      }
+    }
     return true;
   } finally {
     await fs.unlink(temporary).catch(() => {});
