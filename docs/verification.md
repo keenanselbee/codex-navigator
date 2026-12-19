@@ -1,13 +1,32 @@
 Verification
 ============
 
-Current verified Desktop release: **2.3.2**. Last verified Marketplace release:
+Current verified Desktop release: **2.3.3**. Last verified Marketplace release:
 **2.2.0**. Both are fully free with no private build dependency.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop package: 2.3.3
+-------------------------------
+
+Built from local commit `803ce77303714454f6ec15aecbe513b17002b5f4`.
+SHA-256: `f2da8e25a3c15dbd308be8b2c29be495bf737b4eea706065a26784eb2066141e`.
+Delivered on 2026-12-18. The universal VSIX is 662,874 bytes. Both Desktop
+copies matched the archive and receipt in `dist/`.
+
+All 366 tests, the public build, and disposable packaging passed in
+`public-only-ufoK4e`. The README links and hosted listing images were checked.
+The runtime was unchanged from `integration-rkuwgN`, so the initial, restart,
+and second-window results from isolated VS Code 1.150.0 were reused.
+
+In `installed-acceptance-LkNCtS`, the exact release passed all five install
+and reinstall phases on Windows x64. Each verified 480 files and the manifest.
+Hook readiness, chats, legacy licence records, and accounts were simulated.
+The regular profile was untouched. No Marketplace upload was performed.
 
 
 Verified Desktop package: 2.3.2
