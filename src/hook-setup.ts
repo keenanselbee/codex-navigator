@@ -55,7 +55,7 @@ export async function lastHookEvent(home: string, since: number): Promise<string
 }
 
 type HookStatus = Awaited<ReturnType<typeof readHookSetupStatus>>;
-const statusCache = new WeakMap<vscode.ExtensionContext, { key: string; until: number; pending: Promise<HookStatus> }>();
+const statusCache = new WeakMap<vscode.ExtensionContext, { key: string; until: number; last?: HookReadiness; pending: Promise<HookStatus> }>();
 
 // Share setup's latest result with the sidebar; bound background runtime checks.
 export function hookSetupStatus(context: vscode.ExtensionContext, home: string, cached = false): Promise<HookStatus> {
@@ -63,10 +63,24 @@ export function hookSetupStatus(context: vscode.ExtensionContext, home: string, 
     context.globalState.get('activityHooks.installedAt', 0), vscode.workspace.workspaceFolders?.map(folder => folder.uri.fsPath)]);
   const previous = statusCache.get(context);
   if (cached && previous?.key === key && previous.until > Date.now()) return previous.pending;
-  const entry = { key, until: Date.now() + 15000, pending: readHookSetupStatus(context, home) };
+  const entry = { key, until: Date.now() + 15000, pending: readHookSetupStatus(context, home),
+    last: previous?.key === key ? previous.last : undefined };
   statusCache.set(context, entry);
-  void entry.pending.catch(() => { if (statusCache.get(context) === entry) statusCache.delete(context); });
+  void entry.pending.then(status => {
+    entry.last = hookReadiness(status);
+    if (entry.last.ready) entry.until = Date.now() + 60000;
+  }, () => { entry.last = { ready: false, transient: true, message: '' }; });
   return entry.pending;
+}
+
+// Browsing saved chats must never wait for an app-server check.
+export function sidebarHookStatus(context: vscode.ExtensionContext, home: string): HookReadiness {
+  if (context.globalState.get('activityHooks.enabled', false)) {
+    void hookSetupStatus(context, home, true);
+    const last = statusCache.get(context)?.last;
+    if (last) return last;
+  }
+  return { ready: false, message: '' };
 }
 
 export function hookReadiness(status: HookStatus): HookReadiness {
@@ -76,10 +90,10 @@ export function hookReadiness(status: HookStatus): HookReadiness {
 
 async function readHookSetupStatus(context: vscode.ExtensionContext, home: string) {
   const enabled = context.globalState.get('activityHooks.enabled', false);
-  const cwds = (vscode.workspace.workspaceFolders ?? []).filter(folder => folder.uri.scheme === 'file').map(folder => folder.uri.fsPath).slice(0, 100);
+  const cwds = (vscode.workspace.workspaceFolders ?? []).filter(folder => folder.uri.scheme === 'file').map(folder => folder.uri.fsPath);
   const installedAt = context.globalState.get<number>('activityHooks.installedAt', 0);
   let since = Number.isFinite(installedAt) && installedAt > 0 ? installedAt : 0;
-  let installed = false, detail = '';
+  let installed = false, collectorOutdated = false, detail = '';
   try {
     const raw = await readFile(path.join(home, 'hooks.json'), 'utf8');
     if (raw.length > 1024 * 1024) throw new Error('hooks.json is too large to inspect.');
@@ -89,7 +103,8 @@ async function readHookSetupStatus(context: vscode.ExtensionContext, home: strin
       !group.matcher && Array.isArray(group.hooks) && group.hooks.some((hook: any) => hook?.type === 'command' && hook.command === command && hook.timeout === 1 && !hook.async)));
     if (installed) {
       const helper = path.join(home, 'codex-navigator', 'chat-activity.cjs');
-      installed = (await readFile(helper)).equals(await readFile(path.join(context.extensionPath, 'tools', 'chat-activity.cjs')));
+      collectorOutdated = !(await readFile(helper)).equals(await readFile(path.join(context.extensionPath, 'tools', 'chat-activity.cjs')));
+      installed = !collectorOutdated;
       // A lost memento must not move the event cutoff forward on every check.
       if (!since) since = Math.max((await stat(helper)).mtimeMs, (await stat(path.join(home, 'hooks.json'))).mtimeMs);
     }
@@ -107,10 +122,19 @@ async function readHookSetupStatus(context: vscode.ExtensionContext, home: strin
   if (installed && !detail && cwds.length) {
     const reader = new ChatGoals(binary, home, message => { detail ||= message; });
     try {
-      const response = await reader.readHooks(cwds) as { data?: { warnings?: unknown[] }[] } | undefined;
-      trusted = parseHookTrust(response, home, cwds);
-      if (trusted === undefined && !detail) detail = 'Codex returned incomplete hook status. Check Status again; if this persists, review hooks in Codex.';
-      if (Array.isArray(response?.data)) warnings = response.data.flatMap(entry => Array.isArray(entry?.warnings) ? entry.warnings : []).slice(0, 100);
+      trusted = true;
+      for (let offset = 0; offset < cwds.length; offset += 100) {
+        const batch = cwds.slice(offset, offset + 100);
+        const response = await reader.readHooks(batch) as { data?: { warnings?: unknown[] }[] } | undefined;
+        const status = parseHookTrust(response, home, batch);
+        if (status === undefined) {
+          trusted = undefined;
+          detail ||= 'Codex returned incomplete hook status. Check Status again. If this persists, review hooks in Codex.';
+          break;
+        }
+        if (!status) trusted = false;
+        if (Array.isArray(response?.data)) warnings.push(...response.data.flatMap(entry => Array.isArray(entry?.warnings) ? entry.warnings : []).slice(0, 100 - warnings.length));
+      }
     } finally { reader.dispose(); }
   }
   let observed: string | undefined, deliveryDetail = '';
@@ -119,17 +143,24 @@ async function readHookSetupStatus(context: vscode.ExtensionContext, home: strin
     catch (error) { deliveryDetail = error instanceof Error ? error.message : String(error); }
   }
   const nextStep = !nodeAvailable ? nodeIssue : detail ? detail
-    : !installed || !enabled ? 'Install Navigator hooks first.'
-    : trusted === false ? 'Open Hook Review, type /hooks, and trust all Navigator hooks.'
-    : trusted === undefined ? 'Trust could not be verified. Open Hook Review and check Navigator hooks in /hooks.'
+    : collectorOutdated ? 'Update the Navigator activity collector in setup, then check hook approval in Codex.'
+    : !installed || !enabled ? 'Open setup to enable or repair live activity.'
+    : trusted === false ? 'Review the four Navigator hooks in Codex using /hooks.'
+    : trusted === undefined ? 'Trust could not be verified. Check Navigator hooks in /hooks.'
     : deliveryDetail ? 'Navigator is ready. Activity needs attention: ' + deliveryDetail
     : observed ? 'Hook delivery is verified. No further setup is needed.'
     : 'Navigator is ready. Activity indicators will update when a Codex chat runs. You can optionally reload and send a message to check delivery.';
-  return { enabled, installed, nodeAvailable, trusted, observed, home, detail, deliveryDetail, warnings, nextStep, checkedAt: Date.now(),
+  return { enabled, installed, collectorOutdated, nodeAvailable, trusted, observed, home, detail, deliveryDetail, warnings, nextStep, checkedAt: Date.now(),
     label: !nodeAvailable ? 'Node.js unavailable' : detail ? 'Needs attention' : !installed || !enabled ? 'Not installed' : trusted === false ? 'Review needed' : trusted === undefined ? 'Trust not verified' : deliveryDetail ? 'Activity needs attention' : observed ? 'Event received' : 'Ready' };
 }
 
+let review: { home: string; terminal: vscode.Terminal } | undefined;
+
 export function openHookReview(home: string): void {
+  if (review?.home === home && vscode.window.terminals.includes(review.terminal) && !review.terminal.exitStatus) {
+    review.terminal.show();
+    return;
+  }
   const codex = vscode.extensions.getExtension('openai.chatgpt');
   if (!codex) throw new Error('Install and enable the Codex extension first.');
   const binary = codexBinary(codex.extensionPath);
@@ -138,5 +169,6 @@ export function openHookReview(home: string): void {
   // The extension bundles the runtime, not the standalone CLI package needed by the daemon.
   const terminal = vscode.window.createTerminal({ name: 'Codex hook review', shellPath: binary, shellArgs: ['--no-daemon'],
     cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, env: { CODEX_HOME: home } });
+  review = { home, terminal };
   terminal.show();
 }

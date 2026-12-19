@@ -128,7 +128,6 @@ export class ChatProfiles {
       this.write('profiles', profiles);
       this.write('globalImported', true);
       if (!this.read('shared:chatRecencyOrder.v1')) this.write('shared:chatRecencyOrder.v1', workspaceState.get('chatRecencyOrder.v1', []));
-      if (workspaceState.get('navigatorSetup.completed.v1', false)) this.write('shared:browsingCompleted', true);
     });
   }
   select(id: string) {

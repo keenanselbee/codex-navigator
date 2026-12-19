@@ -218,9 +218,9 @@ window.addEventListener('message', event => {
     return;
   }
   if (message.type === 'goalSettled') { pendingGoals.delete(message.id); render(); return; }
-  if (message.type === 'colour') { if (welcome) return; if (accountPanel.active) accountPanel.close(false); el('welcomePage').hidden = true; el('repositoryPage').hidden = true; colourPanel.open(message); return; }
+  if (message.type === 'colour') { if (accountPanel.active) accountPanel.close(false); el('welcomePage').hidden = true; el('repositoryPage').hidden = true; colourPanel.open(message); return; }
   if (message.type === 'colourClosed') { colourPanel.close(repositoryPageActive ? 'repositoryPage' : welcome ? 'welcomePage' : 'chatPage'); sizeSignature = ''; resize(); return; }
-  if (message.type === 'repositoryPage') { if (colourPanel.active || welcome) return; if (accountPanel.active) accountPanel.close(false); repositoryPageActive = true; renderRepositories(); el('chatPage').hidden = true; el('repositoryPage').hidden = false; el('repositoryBack').focus(); return; }
+  if (message.type === 'repositoryPage') { if (colourPanel.active) return; if (accountPanel.active) accountPanel.close(false); repositoryPageActive = true; el('welcomePage').hidden = true; renderRepositories(); el('chatPage').hidden = true; el('repositoryPage').hidden = false; el('repositoryBack').focus(); return; }
   if ((colourPanel.active || repositoryPageActive || accountPanel.active || welcome) && ['search', 'filter'].includes(message.type)) return;
   if (message.type === 'search') { search(); return; }
   if (message.type === 'filter') { mode = mode === 'starred' ? 'recent' : 'starred'; render(); return; }
@@ -242,12 +242,11 @@ window.addEventListener('message', event => {
   el('activityNoticeText').textContent = message.activityNotice || '';
   el('activityNoticeText').title = message.activityNotice || '';
   if (welcome) {
-    if (colourPanel.active) colourPanel.close('welcomePage');
-    repositoryPageActive = false; el('repositoryPage').hidden = true;
+
     rows = []; el('chats').replaceChildren(); goals.clear(); visibleSignature = '';
   }
   el('welcomePage').hidden = !welcome || colourPanel.active || repositoryPageActive || accountPanel.active;
-  el('setupMessage').textContent = message.setupMessage || 'Install and verify Navigator hooks to show your chats.';
+  el('setupMessage').textContent = message.setupMessage || 'Start a chat in Codex to see it here.';
   if (!colourPanel.active && !repositoryPageActive && !accountPanel.active) el('chatPage').hidden = !!message.welcome;
   const nextRepositories = message.repositories || [];
   if (JSON.stringify(nextRepositories) !== JSON.stringify(repositories)) { repositories = nextRepositories; renderRepositories(); }
@@ -312,7 +311,7 @@ function renderRepositories() {
   }
   if (!repositories.length) el('repositoryList').textContent = 'No local Git repositories are open in this workspace.';
 }
-el('repositoryBack').addEventListener('click', () => { repositoryPageActive = false; el('repositoryPage').hidden = true; el('chatPage').hidden = false; sizeSignature = ''; resize(); el('viewport').focus(); });
+el('repositoryBack').addEventListener('click', () => { repositoryPageActive = false; el('repositoryPage').hidden = true; el('welcomePage').hidden = !welcome; el('chatPage').hidden = welcome; sizeSignature = ''; resize(); el('viewport').focus(); });
 const observer = new ResizeObserver(resize);
 observer.observe(document.body); observer.observe(el('viewport'));
 const fontObserver = new MutationObserver(resize);

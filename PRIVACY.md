@@ -58,9 +58,10 @@ Native playback and notifications launch short-lived local helpers.
 
 Hook setup copies the collector, merges its entries into hooks.json and backs up
 changed JSON. It preserves unrelated hooks. Verification reads exact hook metadata,
-Codex's trust state and recent collector diagnostics. The page launches a Codex
-terminal only when you choose Open Hook Review. Trust is granted in Codex, never
-by Navigator; setup does not submit test prompts.
+Codex's trust state and recent collector diagnostics. Actions labelled to open
+the review terminal start or reuse the bundled Codex CLI when approval is
+pending. Desktop review leaves the terminal closed. You grant trust in Codex.
+Navigator never submits a test prompt.
 
 Custom chat names, labels, stars, chat colours, modes, readiness acknowledgements and setup choices
 are stored locally in VS Code extension storage. Chat profiles, original workspace

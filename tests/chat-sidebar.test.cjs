@@ -308,18 +308,19 @@ test('repository menu actions require a live workspace repository and captured c
  f.sidebar.dispose();
 });
 
-test('missing hooks require setup despite obsolete dismissal flags and stale actions', async () => {
+test('saved chats, repository controls and the dashboard work before activity setup', async () => {
   const f = fixture();
-  f.sidebar.activityReady=async()=>({ready:false,message:'Install Navigator hooks first.'});
-  f.stored.set('navigatorWelcome.v1',true); f.stored.set('activityPrompt.dismissed',true);
+  f.sidebar.activityReady = async () => ({ ready: false, message: '' });
   await f.receive({type:'ready'});
-  assert.equal(f.sent.at(-1).welcome,true); assert.equal(f.sent.at(-1).rows.length,0);
-  for(const type of ['continueWithoutSetup','dismissActivityPrompt','open']) await f.receive({type,id:f.id});
+  assert.equal(f.sent.at(-1).welcome,false);
+  assert.equal(f.sent.at(-1).activityNotice,'');
+  assert.equal(f.sent.at(-1).rows.length,1);
+  assert.equal(f.sidebar.dashboardChats[0].id,f.id);
+  await f.receive({type:'open',id:f.id});
+  assert.ok(f.calls.some(call=>call[0]==='vscode.open'));
   await f.sidebar.showControl('repositoryPage');
-  assert.equal(await f.sidebar.pickColour({}),undefined);
-  assert.equal(f.calls.some(call=>call[0]==='vscode.open'),false);
-  await f.sidebar.refresh(); assert.equal(f.sent.at(-1).welcome,true);
-  assert.match(f.sent.at(-1).setupMessage,/Install Navigator hooks/);
+  assert.equal(f.sent.at(-1).type,'repositoryPage');
+  assert.equal(f.stored.has('activityHooks.enabled'),false);
   f.sidebar.dispose();
 });
 
@@ -351,7 +352,7 @@ test('startup publishes cached chats before live reads settle and keeps actions 
  f.stored.set('routingInvitation.v1',{handled:true});
  const loading=f.sidebar.refresh();await new Promise(setImmediate);
  assert.equal(f.sent.at(-1).rows[0].title,'Saved title');assert.equal(f.sent.at(-1).rows[0].activity,undefined);
- assert.equal(f.sent.at(-1).welcome,false,'verified hooks admit cached chats without another welcome choice');
+ assert.equal(f.sent.at(-1).welcome,false,'cached chats are available before live reads');
  rejectLive(new Error('Metadata unavailable'));await loading;
  f.sidebar.readChats=async()=>{throw new Error('Still unavailable');};
  await f.receive({type:'open',id:f.id});assert.ok(f.calls.some(call=>call[0]==='vscode.open'));

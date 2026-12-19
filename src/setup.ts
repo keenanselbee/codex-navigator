@@ -5,7 +5,6 @@ export async function setUpNavigator(context: vscode.ExtensionContext): Promise<
   if (vscode.env.remoteName || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
     throw new Error('Open a trusted local project folder to set up Codex Navigator.');
   }
-  await context.globalState.update('navigatorWelcome.v1', true);
   await openSetupPage(context);
 }
 

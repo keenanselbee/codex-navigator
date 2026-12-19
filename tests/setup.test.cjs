@@ -57,7 +57,7 @@ test('both setup entry points open the page without enabling features or rewriti
   assert.deepEqual(f.commands, [['page'], ['page']]);
   assert.equal(f.updates.length, 0);
   assert.equal(f.messages.length, 0);
-  assert.equal(f.state.get('navigatorWelcome.v1'), true);
+  assert.equal(f.state.size, 0, 'viewing setup changes no settings');
   assert.deepEqual(fs.readdirSync(f.home), ['AGENTS.md']);
 });
 

@@ -15,7 +15,9 @@ function fixture(){
   if(name==='./routing-setup')return {routingChoices:()=>({...choices}),saveRoutingChoices:async()=>writes.push(['routing'])};
   if(name==='./routing-status')return {routingStatus:async()=>({label:'Ready',detail:'Ready'})};
   if(name==='./hook-setup')return {hookSetupStatus:async()=>activity,openHookReview:home=>writes.push(['review',home])};
-  if(name==='./chat-activity')return {configureActivityHooks:async(...args)=>writes.push(['hooks',...args])};
+  if(name==='./chat-activity')return {configureActivityHooks:async(...args)=>{
+    writes.push(['hooks',...args]);activity={...activity,installed:args[2],enabled:args[2]};
+  }};
   return name.startsWith('./')?require('../dist/'+name.slice(2)):require(name);
  }});
  const context={extensionPath:path.resolve(__dirname,'..'),extensionUri:uri(path.resolve(__dirname,'..')),subscriptions:[],globalState:{get:(k,d)=>values.get(k)??d,update:async(k,v)=>values.set(k,v)}};
@@ -48,15 +50,31 @@ test('a failed routing publication reports an error instead of claiming removal 
 test('setup renders hook steps under CSP without changing files or accepting removed patch actions',async()=>{
  const f=fixture();await f.open();await f.send({type:'ready'});
  assert.ok(f.panel.webview.html.includes("default-src 'none'"));assert.ok(!f.panel.webview.html.includes('{{'));
- assert.ok(f.panel.webview.html.includes('Install Hooks'));assert.ok(!f.panel.webview.html.includes('Enable Chat Labels'));
+ assert.ok(f.panel.webview.html.includes('Enable and open review terminal'));assert.ok(!f.panel.webview.html.includes('Enable Chat Labels'));
  for(const type of ['enableLabels','restoreLabels','restoreCodex','anything'])await f.send({type});
  assert.equal(f.writes.length,0);
 });
 test('explicit hook actions use only the configured home, record install time, and preserve routing',async()=>{
  const f=fixture();await f.open();await f.send({type:'ready'});await f.send({type:'installHooks',home:'C:/attacker'});
  assert.deepEqual(f.writes[0].slice(2),['C:/test-home',true]);assert.equal(f.values.get('activityHooks.enabled'),true);assert.ok(f.values.get('activityHooks.installedAt')>0);
+ assert.deepEqual(f.writes.filter(w=>w[0]==='review'),[['review','C:/test-home']]);
+ await f.send({type:'verifyHooks'});assert.equal(f.writes.filter(w=>w[0]==='review').length,1);
  await f.send({type:'reviewHooks'});assert.deepEqual(f.writes.at(-1),['review','C:/test-home']);
  await f.send({type:'disableHooks'});assert.equal(f.values.get('activityHooks.enabled'),false);assert.equal(f.writes.filter(w=>w[0]==='routing').length,0);
+});
+test('desktop review, reuse and quick setup respect feature boundaries',async()=>{
+ const desktop=fixture();await desktop.open();await desktop.send({type:'ready'});
+ await desktop.send({type:'installDesktop'});
+ assert.deepEqual(desktop.writes.map(w=>w[0]),['hooks']);
+ const existing=fixture();existing.setActivity({enabled:false,installed:true,trusted:true,nodeAvailable:true});
+ await existing.open();await existing.send({type:'ready'});await existing.send({type:'installHooks'});
+ assert.deepEqual(existing.writes,[]);assert.equal(existing.values.get('activityHooks.enabled'),true);
+ assert.equal(existing.values.has('activityHooks.installedAt'),false);
+ const quick=fixture();await quick.open();await quick.send({type:'ready'});
+ await quick.send({type:'enableRecommended'});
+ assert.deepEqual(quick.writes.map(w=>w[0]),['hooks','labels','agentRepositoryLabels','review']);
+ await quick.send({type:'enableSuggestions'});await quick.send({type:'disableSuggestions'});
+ assert.deepEqual(quick.writes.slice(-2),[['parallelSuggestions',true,1],['parallelSuggestions',false,1]]);
 });
 test('status refresh never replaces drafts, while stale routing or loss of trust blocks saves',async()=>{
  const f=fixture();await f.open();await f.send({type:'ready'});const states=f.messages.filter(m=>m.type==='state').length;
@@ -74,6 +92,15 @@ test('renderer updates activity without overwriting unsaved routing fields',()=>
  receive({type:'state',replaceChoices:true,choices:{main:'Saved',scopes:[],fallbackNames:[],enabled:false},routing:{label:'Ready',detail:''},repositories:[],activity:{nodeAvailable:true,label:'Not installed',home:'Home'}});
  node('main').value='Unsaved';receive({type:'stale'});receive({type:'activity',activity:{installed:true,enabled:true,nodeAvailable:true,trusted:false,label:'Review needed',home:'Home'}});
  assert.equal(node('main').value,'Unsaved');assert.equal(node('stale').hidden,false);assert.equal(node('activity-status').textContent,'Review needed');assert.equal(node('review-hooks').disabled,false);
+ receive({type:'suggestions',enabled:true});
+ assert.equal(node('parallel-status').textContent,'Waiting for approval');
+ receive({type:'activity',activity:{installed:true,enabled:true,nodeAvailable:true,trusted:true,label:'Ready',home:'Home'}});
+ assert.equal(node('parallel-status').textContent,'On');
+ receive({type:'activity',activity:{installed:false,enabled:true,nodeAvailable:true,collectorOutdated:true,nextStep:'Update collector',home:'Home'}});
+ assert.equal(node('parallel-status').textContent,'Check live activity');
+ assert.equal(node('activity-status').textContent,'Update needed');
+ assert.equal(node('install-hooks').hidden,false);
+ assert.match(node('install-hooks').textContent,/Update collector/);
  const nextStep='VS Code does not have permission to run Node.js. Check your installation.';
  receive({type:'activity',activity:{nodeAvailable:false,label:'Node.js unavailable',nextStep,home:'Home'}});
  assert.equal(node('activity-next').textContent,nextStep);assert.equal(node('install-detail').textContent,nextStep);

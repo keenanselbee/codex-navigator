@@ -143,11 +143,13 @@ Codex enabled/trusted status in each workspace folder, and actual collector even
 since installation. Unknown schemas, errors and missing data do not become
 trusted. Warnings remain visible in setup diagnostics; exact enabled/trusted
 Navigator definitions determine trust independently of unrelated warnings. A local lifecycle event proves delivery, not successful task execution.
-Setup starts a visible Codex terminal only after Open Hook Review; the user runs
+Actions labelled to open the review terminal start or reuse it when needed.
+The desktop alternative only shows directions. The user runs
 `/hooks`. Polling stays local and never submits prompts or continues a turn.
 
 The collector writes per-chat records under an exclusive short lock, atomically
-replacing bounded JSON. It ignores invalid/stale IDs and delayed other-turn events.
+replacing bounded JSON. On Windows, a busy destination gets up to three retries
+within the hook timeout. It ignores invalid/stale IDs and delayed other-turn events.
 Diagnostics rotate at a bounded size and exclude message contents. Status collection
 fails open and must never interrupt the user's turn.
 
@@ -239,17 +241,18 @@ remains outstanding.
 Setup webview
 -------------
 
-One reusable page puts required activity hooks first, with optional automatic
-labels and project instructions. Each shows its next action, with diagnostics
-and options under Details. Arrangement instructions appear only after the action.
-Initial setup requires installed, enabled and trusted hooks; old dismissal flags
-cannot bypass it. Verified browsing completion is saved across workspaces in the local profile store and admits browsing
-after restart, independently of current hook trust. Later failures never replace
-the chat list or cancel a colour picker. Unknown status retries quietly for 30
-seconds before a nonblocking notice; confirmed configuration problems show their
-next action immediately. Background checks reuse results for up to 15 seconds,
-while explicit setup checks refresh immediately. Completion never grants trust.
-Delivery verification and collector failures remain activity diagnostics.
+The setup page offers optional live activity, automatic labels, parallel work
+suggestions, account switching and project instructions. Quick setup combines
+only the first two. Saved chats and the dashboard are available independently
+of hook setup. The sidebar skips hook checks when activity is off. Otherwise it
+uses the last available status without waiting for a new check. Successful checks
+are cached for up to 60 seconds and other results for 15 seconds. A transient
+failure must last 30 seconds before the sidebar displays a notice. Navigator checks
+all local workspace folders in batches of up to 100. An incomplete batch
+prevents a workspace-wide confirmation.
+
+Visible setup watches for pending approval every five seconds for up to two
+minutes. An explicit status check restarts the window. Only Codex grants trust.
 Activation does not show an invitation toast.
 Automatic labels have a separate managed global instruction block and an
 application-level preference. Disabling reports retains existing assignments;

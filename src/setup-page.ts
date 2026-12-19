@@ -29,11 +29,18 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
   let plan: ReturnType<typeof prepareAgentHelper> | undefined;
   let activity: Awaited<ReturnType<typeof hookSetupStatus>> | undefined;
   let checking: Promise<boolean> | undefined;
+  let checkUntil = Date.now() + 120000;
+  const trustedLocal = () => !vscode.env.remoteName && vscode.workspace.isTrusted && !!vscode.workspace.workspaceFolders?.length;
+  const suggestions = () => vscode.workspace.getConfiguration('codexNavigator').get('parallelSuggestions', false);
   async function refreshActivity(): Promise<boolean> {
     if (disposed) return false;
     if (checking) return checking;
     checking = (async () => {
-      try { activity = await hookSetupStatus(context, home); send({ type: 'activity', activity }); send({ type: 'accounts', accounts: await vscode.commands.executeCommand('codexNavigator.accountStatus') }); return true; }
+      try {
+        activity = await hookSetupStatus(context, home);
+        send({ type: 'activity', activity });
+        return true;
+      }
       catch (error) { send({ type: 'error', text: error instanceof Error ? error.message : String(error) }); return false; }
     })();
     try { return await checking; } finally { checking = undefined; }
@@ -53,6 +60,18 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
       .slice(0, 500).map((repo: any) => ({ path: repo.rootUri.fsPath,
         name: aliases[repo.rootUri.fsPath] || folders.find(folder => folder.uri.toString() === repo.rootUri.toString())?.name || path.basename(repo.rootUri.fsPath) }));
   }
+  async function setLabels(enable: boolean) {
+    installAgentHelper(prepareLabelHelper(home, enable));
+    // Refresh only the global-file snapshot we changed, preserving routing drafts and their settings revision.
+    try { plan = prepareAgentHelper(home); } catch { plan = undefined; }
+    await vscode.workspace.getConfiguration('codexNavigator').update('agentRepositoryLabels', enable, vscode.ConfigurationTarget.Global);
+    send({ type: 'labels', labels: labelsStatus() });
+  }
+  function review() {
+    if (disposed || !trustedLocal()) return;
+    checkUntil = Date.now() + 120000;
+    openHookReview(home);
+  }
   async function refresh(replaceChoices = true) {
     choices = routingChoices();
     let routingError = '';
@@ -63,7 +82,7 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
     const routing = await routingStatus(plan, choices, workspace, scopes, repositories().map((repo: { path: string }) => repo.path));
     await refreshActivity();
     const accounts = await vscode.commands.executeCommand('codexNavigator.accountStatus');
-    send({ type: 'state', accounts, routing, labels: labelsStatus(), replaceChoices, revision: ++revision, choices, activity, globalFile: plan?.instructions ?? '', routingError,
+    send({ type: 'state', accounts, routing, suggestions: suggestions(), labels: labelsStatus(), replaceChoices, revision: ++revision, choices, activity, globalFile: plan?.instructions ?? '', routingError,
       repositories: repositories() });
     if (JSON.stringify(routingChoices()) !== JSON.stringify(choices)) { send({ type: 'stale' }); }
     return routing;
@@ -73,16 +92,21 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
     vscode.workspace.onDidChangeConfiguration(event => {
       if (['instructionRouting', 'mainInstructionsFile', 'instructionScope', 'instructionFallbackNames'].some(key => event.affectsConfiguration('codexNavigator.' + key))) { send({ type: 'stale' }); }
       if (event.affectsConfiguration('codexNavigator.agentRepositoryLabels')) { send({ type: 'labels', labels: labelsStatus() }); }
+      if (event.affectsConfiguration('codexNavigator.parallelSuggestions')) send({ type: 'suggestions', enabled: suggestions() });
     }));
-  const poll = setInterval(() => { if (panel.visible && !busy) void refreshActivity(); }, 5000);
+  // Only watch for approval during a visible setup attempt. Check Status can restart the watch.
+  const poll = setInterval(() => {
+    if (panel.visible && !busy && trustedLocal() && Date.now() < checkUntil && activity?.enabled
+        && activity.installed && activity.nodeAvailable && activity.trusted !== true) void refreshActivity();
+  }, 5000);
   subscriptions.push({ dispose() { clearInterval(poll); } });
   if (git) { subscriptions.push(git.onDidOpenRepository(listChanged), git.onDidCloseRepository(listChanged)); }
   subscriptions.push(panel.webview.onDidReceiveMessage(async message => {
     if (!message || typeof message !== 'object' || typeof message.type !== 'string' || busy || disposed) { return; }
-    const allowed = ['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'ready', 'refresh', 'browseMain', 'browseScope', 'saveRouting', 'disableRouting', 'enableAutomaticLabels', 'disableAutomaticLabels', 'installHooks', 'disableHooks', 'verifyHooks', 'reviewHooks', 'showNavigator', 'arrangeNavigator', 'reload', 'focusSettings', 'downloadNode', 'done'];
+    const allowed = ['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'ready', 'refresh', 'browseMain', 'browseScope', 'saveRouting', 'disableRouting', 'enableAutomaticLabels', 'disableAutomaticLabels', 'installHooks', 'installDesktop', 'enableRecommended', 'repairHooks', 'enableSuggestions', 'disableSuggestions', 'disableHooks', 'verifyHooks', 'reviewHooks', 'showNavigator', 'arrangeNavigator', 'reload', 'focusSettings', 'downloadNode', 'done'];
     if (!allowed.includes(message.type)) { return; }
     if (message.type === 'done') { panel.dispose(); return; }
-    if (vscode.env.remoteName || !vscode.workspace.isTrusted || !vscode.workspace.workspaceFolders?.length) {
+    if (!trustedLocal()) {
       send({ type: 'error', text: 'Open a trusted local workspace to continue.' }); return;
     }
     busy = true;
@@ -111,28 +135,48 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
         send({ type: 'notice', text: 'Drag the Navigator heading above the Codex heading. Release when the insertion indicator appears above Codex, then resize the divider. VS Code remembers your arrangement.' });
       }
       else if (message.type === 'showNavigator') { await vscode.commands.executeCommand('codexNavigator.chats.focus'); }
-      else if (message.type === 'reviewHooks') { openHookReview(home); send({ type: 'notice', text: 'In the Codex terminal, type /hooks and trust all Navigator hooks. Then reload this VS Code window and send a normal chat message.' }); }
+      else if (message.type === 'reviewHooks') {
+        if (await refreshActivity() && activity?.enabled && activity.installed && activity.trusted !== true) review();
+      }
       else if (message.type === 'verifyHooks') {
-        if (await refreshActivity()) send({ type: 'notice', text: 'Status checked. ' + activity?.nextStep });
+        checkUntil = Date.now() + 120000;
+        if (await refreshActivity() && activity?.trusted === true) send({ type: 'notice', text: activity.nextStep });
+      }
+      else if (message.type === 'enableSuggestions' || message.type === 'disableSuggestions') {
+        await vscode.workspace.getConfiguration('codexNavigator').update('parallelSuggestions',
+          message.type === 'enableSuggestions', vscode.ConfigurationTarget.Global);
+        send({ type: 'suggestions', enabled: suggestions() });
       }
       else if (message.type === 'enableAutomaticLabels' || message.type === 'disableAutomaticLabels') {
         const enable = message.type === 'enableAutomaticLabels';
-        installAgentHelper(prepareLabelHelper(home, enable));
-        // Refresh only the global-file snapshot we changed, preserving routing drafts and their settings revision.
-        try { plan = prepareAgentHelper(home); } catch { plan = undefined; }
-        await vscode.workspace.getConfiguration('codexNavigator').update('agentRepositoryLabels', enable, vscode.ConfigurationTarget.Global);
-        send({ type: 'labels', labels: labelsStatus() });
+        await setLabels(enable);
         send({ type: 'notice', text: enable ? 'Automatic labels enabled. Start a new Codex chat to load the reporting guidance. Project instruction routing is unchanged.'
           : 'Automatic agent reports are off. Existing labels are kept. Start a new chat to stop loading the reporting guidance.' });
       }
-      else if (message.type === 'installHooks' || message.type === 'disableHooks') {
+      else if (['installHooks', 'installDesktop', 'enableRecommended', 'repairHooks', 'disableHooks'].includes(message.type)) {
         if (checking) await checking;
-        const enable = message.type === 'installHooks';
-        await configureActivityHooks(context.extensionPath, home, enable);
+        const enable = message.type !== 'disableHooks';
+        if (enable && (!await refreshActivity() || !activity?.nodeAvailable)) return;
+        if (disposed || !trustedLocal()) return;
+        const install = enable && (!activity?.installed || message.type === 'repairHooks');
+        if (install || !enable) await configureActivityHooks(context.extensionPath, home, enable);
         await context.globalState.update('activityHooks.enabled', enable);
-        if (enable) await context.globalState.update('activityHooks.installedAt', Date.now());
-        await refreshActivity();
-        send({ type: 'notice', text: enable ? 'Hooks installed. Review them in Codex, reload this window, then send a normal chat message to verify activity.' : 'Navigator hooks removed. Reload this window to refresh running Codex sessions.' });
+        if (install) await context.globalState.update('activityHooks.installedAt', Date.now());
+        checkUntil = Date.now() + 120000;
+        if (!await refreshActivity() || disposed || !trustedLocal()) return;
+        if (!enable) {
+          send({ type: 'notice', text: 'Navigator hooks removed. Reload to refresh running Codex sessions.' });
+          return;
+        }
+        if (!activity?.installed) throw new Error('Could not verify the installed hooks. Check the details under Live activity.');
+        if (message.type === 'enableRecommended') {
+          const labels = labelsStatus();
+          if (!labels.enabled || !labels.installed) {
+            try { await setLabels(true); }
+            catch (error) { send({ type: 'error', text: 'Hooks installed. Automatic labels need attention. ' + String(error) }); }
+          }
+        }
+        if (message.type !== 'installDesktop' && activity.trusted !== true) review();
       }
       else {
         if (message.revision !== revision || JSON.stringify(routingChoices()) !== JSON.stringify(choices)) {

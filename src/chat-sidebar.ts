@@ -12,7 +12,7 @@ import { ColourOptions } from './colour-picker';
 import { normaliseColour } from './colours';
 import { chatPins, placePinnedChats } from './chat-pins';
 import { highlightMode } from './highlight-settings';
-import { HookAdmission, HookReadiness } from './hook-admission';
+import { HookNotice, HookReadiness } from './hook-admission';
 import type { Accounts } from './accounts';
 import { usageIndicator, usageIndicatorStates } from './usage-indicator';
 
@@ -139,23 +139,21 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
   private goalDirty = false;
   private goalChanging = false;
   private goals: Record<string, ChatGoal> = {};
-  private setupRequired = true;
   private actionCount = 0;
   private profileVersion = 0;
   private publishedProfile = '';
   get busy() { return this.actionCount > 0; }
   private get saved(): SavedState { return this.profiles ?? this.context.globalState; }
-  private hookAdmission: HookAdmission;
+  private readonly hookNotice = new HookNotice();
   private colour?: { token: string; options: ColourOptions; resolve: (value: string | null | undefined) => void };
 
   constructor(private context: vscode.ExtensionContext, private readChats: () => Promise<SidebarChat[]>,
     private goalHost?: { read(ids: string[]): Promise<Record<string, ChatGoal>>; stop(): void;
       change(id: string, expected: ChatGoal): Promise<ChatGoal> }, private themeChanged?: (background: string) => void,
     private readRepositories: () => { root: string; label: string; colour?: string }[] = () => [],
-    private activityReady: () => Promise<HookReadiness> = async () => ({ ready: false, message: 'Install and verify Navigator hooks to show your chats.' }),
+    private activityReady: () => Promise<HookReadiness> = async () => ({ ready: false, message: '' }),
     private readStartup?: () => Promise<SidebarChat[]>, private profiles?: ChatProfiles) {
     this.usageDetailsVisible = context.globalState.get<boolean>('usageDetails.visible.v1', false) === true;
-    this.hookAdmission = new HookAdmission(profiles?.shared('browsingCompleted', false) || context.workspaceState.get('navigatorSetup.completed.v1', false));
     for (const state of usageIndicatorStates) {
       this.subscriptions.push(vscode.commands.registerCommand('codexNavigator.usage.' + state, async () => {
         this.usageDetailsVisible = !this.usageDetailsVisible;
@@ -252,36 +250,28 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     let readiness: HookReadiness = { ready: false, transient: true, message: 'Hook status could not be checked. Open setup and choose Check Status.' };
     try { readiness = await this.activityReady(); } catch { /* Keep setup accessible if diagnostics fail. */ }
     if (this.disposed || version !== this.profileVersion) { this.dirty = true; return; }
-    if (this.profiles?.shared('browsingCompleted', false)) this.hookAdmission.completed = true;
-    const { welcome, notice } = this.hookAdmission.update(readiness);
-    if (readiness.ready && this.profiles && !this.profiles.shared('browsingCompleted', false)) await this.profiles.updateShared('browsingCompleted', true);
+    const welcome = !this.rows.length;
+    const notice = this.hookNotice.update(readiness);
     this.updateDescription();
     const profileToken = profile?.id ?? 'default';
     const profileChanged = profileToken !== this.publishedProfile;
     this.publishedProfile = profileToken;
     this.dashboardSnapshot = eligible.filter(row => !Object.hasOwn(hidden, row.id))
       .map(row => ({ ...row, title: names[row.id] || row.title }));
-    this.setupRequired = welcome;
-    if (readiness.ready && !this.context.workspaceState.get('navigatorSetup.completed.v1', false)) {
-      await this.context.workspaceState.update('navigatorSetup.completed.v1', true);
-    }
-    const setupStarted = this.context.globalState.get('navigatorSetup.started', false)
-      || !!this.context.globalState.get('activityHooks.installedAt', 0);
-    if (welcome) {
+    if (welcome && this.visibleIds.length) {
       this.onMonitoringStopped?.();
       this.visibleIds = []; this.goals = {}; this.goalHost?.stop();
-      this.colour?.resolve(undefined); this.colour = undefined;
     }
     const settings = vscode.workspace.getConfiguration('codexNavigator');
     const highlights = highlightMode(settings);
     if (!this.disposed) { await this.view?.webview.postMessage({ type: 'state', welcome, profileId: profileToken, profileChanged, profileView: this.profiles?.get('profileView.v1', {}), workspaceOnly: !!preferences.workspaceOnly,
-      setupMessage: (setupStarted && welcome ? 'Setup needs attention. ' : '') + readiness.message, activityNotice: notice, chatLayout: settings.get('chatLayout', 'auto'),
-      rows: welcome ? [] : visible, repositories: welcome ? [] : this.readRepositories(), showChatTooltips: settings.get('showChatTooltips', false), highlightDurationSeconds: settings.get('highlightDurationSeconds', 180), highlightRecentlyViewedChats: highlights !== 'off', highlightOnlyLastViewedChat: highlights === 'last', emptyMessage: this.rows.length ? 'No chats to show. Check Chat Profile, workspace filtering, hidden chats or Recent Chats Only.' : 'No saved local chats yet.' }); }
+      setupMessage: 'Start a chat in Codex to see it here. Live activity is optional.', activityNotice: notice, chatLayout: settings.get('chatLayout', 'auto'),
+      rows: visible, repositories: this.readRepositories(), showChatTooltips: settings.get('showChatTooltips', false), highlightDurationSeconds: settings.get('highlightDurationSeconds', 180), highlightRecentlyViewedChats: highlights !== 'off', highlightOnlyLastViewedChat: highlights === 'last', emptyMessage: this.rows.length ? 'No chats to show. Check Chat Profile, workspace filtering, hidden chats or Recent Chats Only.' : 'No saved local chats yet.' }); }
     if (this.visible && !welcome) this.onActivities?.(visible);
   }
 
   private async refreshGoals(): Promise<void> {
-    if (!this.goalHost || this.disposed || !this.view?.visible || this.colour || this.setupRequired) return;
+    if (!this.goalHost || this.disposed || !this.view?.visible || this.colour) return;
     if (this.goalPending) { this.goalDirty = true; return; }
     this.goalPending = true;
     try {
@@ -289,21 +279,19 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
         this.goalDirty = false;
         const ids = [...this.visibleIds];
         this.goals = await this.goalHost.read(ids);
-        if (!this.disposed && !this.setupRequired && this.view?.visible) await this.view.webview.postMessage({ type: 'goals', ids, goals: this.goals });
-      } while (this.goalDirty && !this.setupRequired && !this.disposed && this.view?.visible);
+        if (!this.disposed && this.view?.visible) await this.view.webview.postMessage({ type: 'goals', ids, goals: this.goals });
+      } while (this.goalDirty && !this.disposed && this.view?.visible);
     } finally { this.goalPending = false; }
   }
 
   async showControl(type: 'search' | 'filter' | 'repositoryPage'): Promise<void> {
     await vscode.commands.executeCommand('codexNavigator.chats.focus');
     await this.refresh();
-    if (this.setupRequired) return;
     await this.view?.webview.postMessage({ type });
   }
 
   async pickColour(options: ColourOptions): Promise<string | null | undefined> {
     await vscode.commands.executeCommand('codexNavigator.chats.focus');
-    if (this.setupRequired) return undefined;
     if (!this.view || this.disposed) throw new Error('Open Navigator to choose a colour.');
     this.colour?.resolve(undefined);
     return new Promise(resolve => {
@@ -342,7 +330,6 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
     }
     if (type === 'accountAction') { await this.accounts?.act(message); await this.publishAccounts(); return; }
     if (type === 'welcomeSetup' || type === 'settings') {
-      await this.context.globalState.update('navigatorSetup.started', true);
       await vscode.commands.executeCommand('codexNavigator.setUp');
       await this.refresh(); return;
     }
@@ -352,7 +339,6 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
       return;
     }
     if (type === 'visibleChats') {
-      if (this.setupRequired) return;
       const ids = (message as { ids?: unknown }).ids;
       if (!Array.isArray(ids) || ids.length > 200) return;
       const next = [...new Set(ids.filter((value): value is string => typeof value === 'string'
@@ -380,7 +366,6 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
       if (this.colour) await this.view?.webview.postMessage({ type: 'colour', token: this.colour.token, ...this.colour.options });
       return;
     }
-    if (this.setupRequired) return;
     if (type === 'profileView') {
       const value = (message as any).value;
       if (this.profiles && (message as any).profileId === this.profiles.activeId && value && typeof value.search === 'string' && value.search.length <= 200) {
@@ -414,7 +399,7 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
         value: names[id] || row.title, prompt: 'Codex name: ' + row.title,
         placeHolder: 'Leave blank to use the Codex name',
         validateInput: value => value.trim().length > 200 || /[\x00-\x1f\x7f]/.test(value) ? 'Use up to 200 characters on one line.' : undefined });
-      if (value === undefined || this.disposed || this.setupRequired) return;
+      if (value === undefined || this.disposed) return;
       const name = value.trim();
       if (name.length > 200 || /[\x00-\x1f\x7f]/.test(name)) return;
       // Re-read after the input dialog so another rename is not overwritten.

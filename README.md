@@ -45,12 +45,10 @@ Features
 Get started
 -----------
 
-1. Install Navigator and open its view. All Navigator features are free, with no trial, purchase, or activation.
-2. Choose **Set Up Codex Navigator**, then **Install Hooks**.
-3. Choose **Open Hook Review**, type `/hooks` in the Codex terminal, and review and trust all Navigator hooks.
-4. In setup, enable **Account Switching** to save sign-ins, **Automatic Labels** to follow your projects, and **Project Instructions** to help Codex find repository rules, as needed. Start a new Codex chat after enabling labels or instructions.
-
-Navigator shows your chats once hooks are installed, enabled and trusted. Later hook problems keep your chats available, with a compact notice when attention is needed.
+1. Open Navigator to browse saved chats and use the repository dashboard. All features are free.
+2. To see live status and label chats automatically, choose **Set Up Codex Navigator** and use **Quick setup**. You can also enable each feature separately.
+3. When the review terminal opens, type `/hooks` in Codex. Review the four Navigator hooks and approve them if you trust them. Setup checks for approval automatically.
+4. Start a new chat to use automatic labels. **Parallel work**, **Account switching** and **Project instructions** have separate controls in setup.
 
 **Tip:** Drag the Navigator heading above the Codex heading to move it to the top.
 

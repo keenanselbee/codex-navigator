@@ -7,16 +7,57 @@
 </head>
 <body>
 <main>
-<header><h1>Set up Codex Navigator</h1><p>Install and verify hooks to use Navigator. Account switching, automatic labels and project instructions are optional.</p><div class="actions"><button data-action="showNavigator">Open Navigator</button><button class="secondary" data-action="arrangeNavigator">Arrange Navigator</button></div></header>
+<header>
+<div class="heading"><h1>  <svg aria-hidden="true" viewBox="12 14 276 276">
+   <path d="M150 30 182 124 280 152 182 180 150 270 118 180 20 152 118 124Z"/>
+   <path d="M68 81 117 106 113 120 96 125Z M232 81 204 125 187 120 183 106Z M68 223 96 179 113 184 117 199Z M232 223 183 199 187 184 204 179Z"/>
+  </svg> Codex Navigator</h1><button data-action="showNavigator">Open Navigator</button></div>
+<p>Browse saved chats, pin favourites and use the dashboard right away. Everything below is optional.</p>
+<button class="secondary" data-action="arrangeNavigator">Arrange Navigator</button>
+</header>
 <div id="message" role="status" aria-live="polite"></div>
 <div id="stale" hidden>Settings changed elsewhere. <button data-action="refresh" class="secondary">Refresh choices</button><span> This replaces unsaved choices.</span></div>
+<div id="recommended" hidden>
+<strong>Quick setup</strong>
+<p>Enable live activity and automatic labels together. This installs four local hooks and adds reporting instructions to your global AGENTS.md. In the terminal, type <code>/hooks</code> to review them in Codex.</p>
+<button data-action="enableRecommended">Enable both and open review terminal</button>
+</div>
 <section aria-labelledby="activity-title">
-<div class="heading"><h2 id="activity-title">Activity hooks (required)</h2><span id="activity-status" class="badge">Checking...</span></div>
-<p>See when chats are working or ready. Chats appear after hooks are verified.</p>
-<p id="activity-next"></p>
+<div class="heading"><h2 id="activity-title">Live activity</h2><span id="activity-status" class="badge">Checking...</span></div>
+<p>See which chats are working, waiting for you or finished. This installs four local Codex hooks.</p>
+<p id="activity-next" role="status"></p>
 <p id="node-help" class="hint" hidden>Navigator needs Node.js to run its local helpers. If it is not installed, download the LTS version. Use Check Status to verify the fix.</p>
-<div class="actions"><button id="download-node" data-action="downloadNode" hidden>Download Node.js</button><button id="install-hooks" data-action="installHooks">Install Hooks</button><button id="review-hooks" data-action="reviewHooks" hidden>Open Hook Review</button><button id="reload-hooks" class="secondary" data-action="reload" hidden>Reload Window</button><button id="verify-hooks" class="secondary" data-action="verifyHooks" hidden>Check Status</button></div>
-<details><summary>Details and removal</summary><p id="activity-detail" class="muted"></p><p id="activity-checked" class="hint"></p><p id="install-detail"></p><p id="trust-detail"></p><p id="event-detail"></p><p id="hook-home" class="path"></p><p>Node.js must be on PATH. The review terminal opens in this workspace with the same Codex home. Only Codex can grant hook trust.</p><p>Hooks run locally without AI calls. Message text is discarded; only identifiers, events, status and times are stored. Installation backs up hooks.json and keeps unrelated hooks.</p><div class="actions"><button id="repair-hooks" class="secondary" data-action="installHooks">Reinstall Hooks</button><button class="secondary" data-action="disableHooks">Remove Navigator Hooks</button></div></details>
+<div class="actions">
+<button id="download-node" data-action="downloadNode" hidden>Download Node.js</button>
+<button id="install-hooks" data-action="installHooks" disabled>Enable and open review terminal</button>
+<button id="desktop-hooks" class="secondary" data-action="installDesktop" hidden>Enable for desktop review</button>
+<button id="review-hooks" data-action="reviewHooks" hidden>Open review terminal</button>
+<button id="verify-hooks" class="secondary" data-action="verifyHooks" hidden>Check Status</button>
+</div>
+<details><summary>Diagnostics and removal</summary>
+<p id="activity-detail" class="muted"></p><p id="activity-checked" class="hint"></p>
+<p id="install-detail"></p><p id="trust-detail"></p><p id="event-detail"></p><p id="hook-home" class="path"></p>
+<p>Use the same Codex home for review. If activity is missing after approval, reload the window and try a normal chat. Check Status verifies delivery separately.</p>
+<p>Hooks run locally. The collector discards message text and records identifiers, events, status and times. Navigator backs up hooks.json before changing it and preserves unrelated hooks.</p>
+<div class="actions">
+<button id="reload-hooks" class="secondary" data-action="reload" hidden>Reload Window</button>
+<button id="repair-hooks" class="secondary" data-action="repairHooks">Reinstall and open review terminal</button>
+<button id="remove-hooks" class="secondary" data-action="disableHooks">Remove Navigator Hooks</button>
+</div></details>
+</section>
+<section aria-labelledby="labels-title">
+<div class="heading"><h2 id="labels-title">Automatic labels</h2><span id="labels-status" class="badge">Checking...</span></div>
+<p>Label new chats by repository. This adds reporting instructions to your global AGENTS.md and installs a local helper.</p>
+<p id="labels-detail" class="hint"></p>
+<div class="actions"><button id="enable-labels" data-action="enableAutomaticLabels">Enable Automatic Labels</button><button id="disable-labels" class="secondary" data-action="disableAutomaticLabels" hidden>Turn Off</button></div>
+<details><summary>Details</summary><p>Adds reporting guidance to your global Codex instructions and installs a local helper. Start a new chat after enabling. Fixed labels stay fixed; manual labels do not need reporting guidance.</p><p id="labels-file" class="path"></p><p>Optional Detect Chat Focus recognises explicit repository switches when an agent misses a report. It reads local user messages and respects fixed labels and no-write requests.</p><button class="secondary" data-action="focusSettings">Configure Detect Chat Focus</button></details>
+</section>
+<section aria-labelledby="parallel-title">
+<div class="heading"><h2 id="parallel-title">Parallel work</h2><span id="parallel-status" class="badge">Off</span></div>
+<p>Offer a separate work folder when a chat is already active. You choose when to create one. Existing chats stay where they are.</p>
+<p class="hint" id="parallel-detail"></p>
+<div class="actions"><button id="enable-suggestions" data-action="enableSuggestions">Show folder suggestions</button>
+<button id="disable-suggestions" class="secondary" data-action="disableSuggestions" hidden>Turn Off</button></div>
 </section>
 <section aria-labelledby="accounts-title">
 <div class="heading"><h2 id="accounts-title">Account switching</h2><span id="accounts-status" class="badge">Off</span></div>
@@ -26,16 +67,9 @@
 <div class="actions"><button id="enable-accounts" data-action="enableAccounts">Enable Account Switching</button><button id="manage-accounts" class="secondary" data-action="manageAccounts">Manage Saved Accounts</button><button id="disable-accounts" class="secondary" data-action="disableAccounts" hidden>Turn Off</button></div>
 <details><summary>Storage, switching and removal</summary><p>After enabling, use the account icon beside Search and the optional New Chat button. Account switching supports native local Codex with file-backed authentication. It does not change your storage settings.</p><p>Switching changes the shared Codex sign-in and reloads this window. Finish work in other Codex windows and terminals first; those windows may also need reloading. Selected identifies the local credentials; check Codex settings if its displayed account differs.</p><p>Navigator saves reusable login credentials, not your password. Turning this feature off stops automatic capture and keeps saved accounts. Forgetting saved accounts does not sign Codex out.</p><button class="secondary" data-action="forgetAccounts">Forget All Saved Accounts</button></details>
 </section>
-<section aria-labelledby="labels-title">
-<div class="heading"><h2 id="labels-title">Automatic labels</h2><span id="labels-status" class="badge">Checking...</span></div>
-<p>Let agents report which repository a chat is about.</p>
-<p id="labels-detail" class="hint"></p>
-<div class="actions"><button id="enable-labels" data-action="enableAutomaticLabels">Enable Automatic Labels</button><button id="disable-labels" class="secondary" data-action="disableAutomaticLabels" hidden>Turn Off</button></div>
-<details><summary>Details</summary><p>Adds reporting guidance to your global Codex instructions and installs a local helper. Start a new chat after enabling. Fixed labels stay fixed; manual labels do not need reporting guidance.</p><p id="labels-file" class="path"></p><p>Optional Detect Chat Focus recognises explicit repository switches when an agent misses a report. It reads local user messages and respects fixed labels and no-write requests.</p><button class="secondary" data-action="focusSettings">Configure Detect Chat Focus</button></details>
-</section>
 <section aria-labelledby="routing-title">
 <div class="heading"><h2 id="routing-title">Project instructions</h2><span id="routing-status" class="badge">Checking...</span></div>
-<p>Help Codex find project rules, with optional shared instructions.</p>
+<p>Help Codex find project rules in this workspace. This adds guidance to your global Codex instructions.</p>
 <div class="actions"><button id="save-routing" data-action="saveRouting" disabled>Enable Project Instructions</button><button id="disable-routing" class="secondary" data-action="disableRouting" hidden>Turn Off</button></div>
 <details id="routing-details"><summary>Details and options</summary><p id="routing-detail" class="muted"></p><p>Complements Codex's built-in AGENTS.md discovery. Agents still need to read and follow the files. No extra AI calls.</p>
 <div class="workspace-note"><strong id="scope-title">Automatically follow this workspace</strong><p id="scope-detail">Uses the folders in this VS Code workspace and their project instructions. This updates as you add or remove workspace folders.</p>

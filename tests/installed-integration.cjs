@@ -80,7 +80,7 @@ exports.run = async function (_fixtureContext, vscode) {
     }
     // Exercise a real row action while obsolete credentials remain present.
     await sidebar.refresh();
-    await until(() => !sidebar.pending && !sidebar.setupRequired && sidebar.rows.some(row => row.id === id));
+    await until(() => !sidebar.pending && sidebar.rows.some(row => row.id === id));
     await sidebar.receive({ type: 'action', action: 'pin', id, position: 0 });
     assert.ok(profiles.get('pinnedChats.v1', {})[id], 'free row action is available');
     await sidebar.receive({ type: 'action', action: 'pin', id, position: 0 });

@@ -8,14 +8,24 @@ const events=['userPromptSubmit','stop','interrupt','sessionEnd'];
 
 test('setup preserves hook failure diagnostics and clears them after verified recovery',async()=>{
  let mode='timeout',disposed=0;
+ const workspaceFolders=[{uri:{scheme:'file',fsPath:cwd}}], batches=[];
  const exports={},config={hooks:Object.fromEntries(['UserPromptSubmit','Stop','Interrupt','SessionEnd'].map(event=>[event,[{hooks:[{type:'command',command:activityCommand(home),timeout:1}]}]]))};
  class Reader {
   constructor(binary,home,report){this.report=report;}
-  async readHooks(){if(mode==='timeout'){this.report('Codex hooks/list timed out after 10 seconds.');return;}return mode==='invalid'?{}:response();}
+  async readHooks(roots){
+   if(mode==='timeout'){this.report('Codex hooks/list timed out after 10 seconds.');return;}
+   if(mode==='invalid')return {};
+   batches.push(roots.length);
+   return {data:roots.map(root=>{
+    const item=response().data[0];item.cwd=root;
+    if(mode==='partial'&&root.endsWith('last'))item.hooks[0].enabled=false;
+    return item;
+   })};
+  }
   dispose(){disposed++;}
  }
  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/hook-setup'),'utf8'),{exports,require:name=>
-  name==='vscode'?{workspace:{workspaceFolders:[{uri:{scheme:'file',fsPath:cwd}}]},extensions:{getExtension:()=>({extensionPath:'fixture'})}}:
+  name==='vscode'?{workspace:{workspaceFolders},extensions:{getExtension:()=>({extensionPath:'fixture'})}}:
   name==='./chat-goals'?{ChatGoals:Reader}:
   name==='./platform'?{...require('../dist/platform'),codexBinary:()=> 'fixture',codexRuntimeIssue:()=>''}:
   name==='node:child_process'?{execFile(binary,args,options,done){done(null,'v26.0.0\n');}}:
@@ -28,14 +38,22 @@ test('setup preserves hook failure diagnostics and clears them after verified re
  mode='invalid';const invalid=await exports.hookSetupStatus(context,home);assert.match(invalid.detail,/incomplete hook status/);
  mode='ready';const ready=await exports.hookSetupStatus(context,home);assert.equal(ready.detail,'');assert.equal(ready.trusted,true);
  assert.equal(exports.hookReadiness(ready).ready,true);assert.equal(disposed,3);
+ assert.equal(exports.sidebarHookStatus(context,home).ready,true);
+ assert.equal(exports.sidebarHookStatus({globalState:{get:()=>false}},home).message,'');
+ assert.equal(disposed,3,'no extra runtime for cached status or disabled activity');
+ for(let i=1;i<=100;i++)workspaceFolders.push({uri:{scheme:'file',fsPath:path.join(cwd,i===100?'last':String(i))}});
+ mode='partial';const partial=await exports.hookSetupStatus(context,home);
+ assert.equal(partial.trusted,false);assert.equal(exports.hookReadiness(partial).ready,false);
+ assert.deepEqual(batches.slice(-2),[100,1]);
+ mode='ready';assert.equal((await exports.hookSetupStatus(context,home)).trusted,true);
 });
 
 test('hook review starts the bundled runtime without requiring a standalone daemon package',()=>{
  const exports={},extensionPath=path.resolve('.codex-temp/codex-extension'),binary=path.join(extensionPath,'codex');
- let options,shown=false;
+ let options,shown=false,created=0;
  const fixture={workspace:{workspaceFolders:[{uri:{fsPath:cwd}}]},
   extensions:{getExtension:id=>{assert.equal(id,'openai.chatgpt');return {extensionPath};}},
-  window:{createTerminal:value=>{options=value;return {show(){shown=true;}};}}};
+  window:{terminals:[],createTerminal:value=>{created++;options=value;const terminal={show(){shown=true;}};fixture.window.terminals.push(terminal);return terminal;}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../dist/hook-setup'),'utf8'),{exports,require:name=>
   name==='vscode'?fixture:name==='./platform'?{codexBinary:root=>{assert.equal(root,extensionPath);return binary;},codexRuntimeIssue:()=>''}:
   name.startsWith('./')?require('../dist/'+name.slice(2)):require(name)});
@@ -43,6 +61,8 @@ test('hook review starts the bundled runtime without requiring a standalone daem
  assert.equal(options.name,'Codex hook review');assert.equal(options.shellPath,binary);
  assert.deepEqual(Array.from(options.shellArgs),['--no-daemon']);
  assert.equal(options.cwd,cwd);assert.equal(options.env.CODEX_HOME,home);assert.equal(shown,true);
+ shown=false;exports.openHookReview(home);assert.equal(created,1);assert.equal(shown,true);
+ fixture.window.terminals.length=0;exports.openHookReview(home);assert.equal(created,2);
 });
 
 test('Node probe reports bounded actionable failures without exposing process output', async () => {
@@ -66,7 +86,7 @@ test('Node probe reports bounded actionable failures without exposing process ou
   assert.ok(!issue.includes('private diagnostic'));
  }
 });
-test('chat admission requires all readiness checks and retains delivery evidence during idle time',()=>{
+test('live activity requires all readiness checks and retains delivery evidence during idle time',()=>{
  const valid={enabled:true,installed:true,nodeAvailable:true,trusted:true,observed:'2026-01-01T00:00:00Z',detail:'',nextStep:'Verified'};
  assert.equal(exportsFixture.hookReadiness(valid).ready,true,'old successful evidence is valid while idle');
  assert.equal(exportsFixture.hookReadiness({...valid,observed:undefined}).ready,true,'no event is needed to browse');
@@ -92,21 +112,15 @@ test('unsupported metadata and missing events cannot claim trust; warnings retai
  const error=response();error.data[0].errors=['Cannot load hook configuration'];assert.equal(parseHookTrust(error,home,[cwd]),undefined);
 });
 
-test('completed setup survives outages and explicit hook problems without granting trust',()=>{
- const {HookAdmission}=require('../dist/hook-admission'), admission=new HookAdmission();
+test('optional activity notices suppress short failures and recover without a browsing flag',()=>{
+ const {HookNotice}=require('../dist/hook-admission'), notice=new HookNotice();
  const unknown={ready:false,transient:true,message:'Trust unavailable'};
- assert.equal(admission.update(unknown,0).welcome,true,'new installations still require verified setup');
- assert.equal(admission.update({ready:true,message:'Ready'},100).welcome,false);
- assert.equal(admission.update(unknown,1000).notice,'','short failures are quiet');
- const persistent=admission.update(unknown,31000);
- assert.equal(persistent.welcome,false);assert.match(persistent.notice,/unavailable/);
- assert.equal(unknown.ready,false,'browsing admission is not evidence of trust');
- assert.equal(admission.update({ready:true,message:'Ready'},32000).notice,'');
- assert.equal(admission.update(unknown,33000).notice,'','recovery resets the delay');
- const removed=admission.update({ready:false,message:'Install hooks'},34000);
- assert.equal(removed.welcome,false);assert.equal(removed.notice,'Install hooks');
- const restored=new HookAdmission(admission.completed);
- assert.equal(restored.update(unknown,35000).welcome,false,'completion survives extension restart');
+ assert.equal(notice.update(unknown,0),'');
+ assert.match(notice.update(unknown,30000),/unavailable/);
+ assert.equal(notice.update({ready:true,message:'Ready'},31000),'');
+ assert.equal(notice.update(unknown,32000),'');
+ assert.equal(notice.update({ready:false,message:'Check hooks'},33000),'Check hooks');
+ assert.equal(notice.update({ready:false,message:''},34000),'');
 });
 test('event verification rejects recent delivery failures until a successful event arrives',async()=>{
  const directory=fs.mkdtempSync(path.resolve('.codex-temp/hook-verification-'));fs.mkdirSync(path.join(directory,'codex-navigator'));

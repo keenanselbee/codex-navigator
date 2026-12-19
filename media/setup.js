@@ -1,7 +1,7 @@
 'use strict';
 const api = acquireVsCodeApi();
 const el = id => document.getElementById(id);
-let state, busy = false;
+let state, busy = false, desktopReview = false;
 function scopeText() {
   const custom = el('scope-mode').value === 'custom';
   el('custom-scopes').hidden = !custom;
@@ -26,6 +26,10 @@ function controls() {
   document.querySelectorAll('button, input, textarea, select').forEach(node => { node.disabled = busy; });
   el('install-hooks').disabled = busy || !state?.activity?.nodeAvailable;
   el('repair-hooks').disabled = busy || !state?.activity?.nodeAvailable;
+  el('desktop-hooks').disabled = el('install-hooks').disabled;
+  el('recommended').hidden = !state?.activity?.nodeAvailable || !!state.activity.enabled || !!state.activity.installed
+    || !!state.activity.detail || !!state.labels?.error || !!state.labels?.enabled;
+  if (state) showSuggestions(state.suggestions);
   el('enable-labels').disabled = busy || !state || !!state.labels?.error;
   el('disable-labels').disabled = busy || !state || !!state.labels?.error;
   el('review-hooks').disabled = busy || !state?.activity?.installed;
@@ -48,6 +52,17 @@ function showLabels(labels) {
   el('enable-labels').hidden = !!(labels.enabled && labels.installed);
   el('disable-labels').hidden = !labels.enabled;
 }
+function showSuggestions(enabled) {
+  el('enable-suggestions').hidden = !!enabled;
+  el('disable-suggestions').hidden = !enabled;
+  const activity = state?.activity;
+  el('parallel-status').textContent = !enabled ? 'Off' : !activity?.enabled ? 'Waiting for live activity'
+    : !activity.installed || !activity.nodeAvailable || activity.detail ? 'Check live activity'
+    : activity.trusted === true ? 'On' : activity.trusted === false ? 'Waiting for approval' : 'Approval unverified';
+  el('parallel-detail').textContent = state?.activity?.enabled
+    ? 'Warnings about shared folders and overlapping files stay on even when suggestions are off.'
+    : 'Suggestions use live activity. You can always open Work folders from the dashboard.';
+}
 function showActivity(activity) {
   if (!activity) return;
   const installed = activity.installed && activity.enabled;
@@ -56,18 +71,27 @@ function showActivity(activity) {
   el('download-node').hidden = !!activity.nodeAvailable;
   el('install-hooks').hidden = !!installed || !activity.nodeAvailable;
   el('review-hooks').hidden = !installed || !activity.nodeAvailable || activity.trusted === true;
-  el('reload-hooks').hidden = !installed || !activity.nodeAvailable || ready;
-  el('verify-hooks').hidden = !installed && !!activity.nodeAvailable;
-  el('activity-next').textContent = !activity.nodeAvailable ? activity.nextStep : ready ? activity.nextStep : !installed
-    ? 'Install hooks, then review them in Codex.' : activity.trusted !== true
-      ? 'Open Hook Review, type /hooks, and trust all Navigator hooks. Then reload and send a chat message.'
-      : 'Reload this window and send a normal chat message to verify activity.';
-  el('activity-status').textContent = activity.label;
+  el('reload-hooks').hidden = !installed || !activity.nodeAvailable;
+  el('repair-hooks').hidden = !installed;
+  el('remove-hooks').hidden = !activity.enabled && !activity.installed;
+  const update = activity.collectorOutdated && activity.nodeAvailable && !activity.detail;
+  el('desktop-hooks').hidden = !!installed || !activity.nodeAvailable || activity.trusted === true;
+  el('verify-hooks').hidden = !installed && !!activity.nodeAvailable && !activity.detail;
+  const terminal = 'In the Codex terminal, type /hooks and review the four Navigator hooks.';
+  const desktop = 'In Codex desktop, check Settings > Hooks if it uses the same Codex home. If the hooks are missing there, use the review terminal.';
+  el('activity-next').textContent = !activity.nodeAvailable || activity.detail ? activity.nextStep
+    : ready ? activity.deliveryDetail || (activity.observed ? 'Activity updates received.' : 'Approved. Activity will appear when a chat runs.')
+    : activity.collectorOutdated ? activity.nextStep : !installed ? activity.trusted === true ? 'You can reuse the approved hooks on this device.' : 'Review the hooks once in Codex. Navigator checks for approval automatically for two minutes.'
+    : (desktopReview ? desktop : terminal) + ' If the status has not updated, choose Check Status.';
+  el('activity-status').textContent = !installed && activity.nodeAvailable && !activity.detail
+    ? update ? 'Update needed' : activity.enabled ? 'Repair needed' : 'Off' : activity.label;
+  el('activity-status').classList.toggle('ready', ready && !activity.deliveryDetail);
   el('activity-detail').textContent = [activity.detail, activity.deliveryDetail,
     ...(activity.warnings || []).map(warning => typeof warning === 'string' ? warning : JSON.stringify(warning))].filter(Boolean).join('\n');
   el('activity-checked').textContent = 'Last checked: ' + new Date(activity.checkedAt).toLocaleTimeString();
-  el('install-detail').textContent = !activity.nodeAvailable ? activity.nextStep : 'Node.js is available. ' + (activity.installed && activity.enabled ? 'Navigator hooks and collector are installed.' : 'Install four small hooks for activity updates.');
-  el('install-hooks').textContent = activity.installed && activity.enabled ? 'Reinstall Hooks' : 'Install Hooks';
+  el('install-detail').textContent = !activity.nodeAvailable || update ? activity.nextStep : 'Node.js is available. ' + (activity.installed && activity.enabled ? 'Navigator hooks and collector are installed.' : 'Install four small hooks for activity updates.');
+  el('install-hooks').textContent = update ? 'Update collector and check approval' : activity.trusted === true ? 'Use approved hooks'
+    : activity.enabled ? 'Repair and open review terminal' : 'Enable and open review terminal';
   el('trust-detail').textContent = activity.trusted === true ? 'Codex reports all four hooks trusted and enabled for this workspace.' : activity.trusted === false ? 'One or more hooks need review or are disabled. Open /hooks in Codex.' : 'Trust has not been verified. Open /hooks in Codex and check the entries.';
   el('event-detail').textContent = activity.observed ? 'A real hook event was received at ' + new Date(activity.observed).toLocaleString() + '. This verifies event delivery, not the outcome of a task.' : activity.nextStep;
   el('hook-home').textContent = 'Codex home: ' + activity.home;
@@ -79,6 +103,7 @@ function lines(id) { return el(id).value.split(/\r?\n/).map(value => value.trim(
 document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
   const type = button.dataset.action;
   if (busy) return;
+  if (['installHooks','reviewHooks','enableRecommended','installDesktop','repairHooks'].includes(type)) desktopReview = type === 'installDesktop';
   const message = { type, revision: state?.revision };
   if (type === 'saveRouting') message.choices = { main: el('main').value.trim(), scopes: el('scope-mode').value === 'workspace' ? [] : lines('scopes'), fallbackNames: lines('fallback') };
   if (type === 'saveRouting' && el('scope-mode').value === 'custom' && !message.choices.scopes.length) {
@@ -110,6 +135,9 @@ window.addEventListener('message', event => {
     el('save-routing').textContent = message.choices.enabled ? 'Save Project Instructions' : 'Enable Project Instructions';
     el('disable-routing').hidden = !message.choices.enabled;
     list(message.repositories); scopeText(); controls(); notice(message.routingError || '', !!message.routingError);
+  } else if (message.type === 'suggestions') {
+    if (state) state.suggestions = message.enabled;
+    showSuggestions(message.enabled);
   } else if (message.type === 'accounts') {
     if (state) state.accounts = message.accounts;
     showAccounts(message.accounts); controls();

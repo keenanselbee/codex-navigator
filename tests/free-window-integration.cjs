@@ -30,7 +30,7 @@ exports.run = async function (_fixtureContext, vscode) {
     assert.equal(await context.secrets.get('license.production.v1'), expected);
     assert.equal(profiles.activeId, 'default', 'new workspace inherits Default');
     assert.equal(profiles.get('customLabels.v1')['local/00000000-0000-0000-0000-000000000012'], 'UBC', 'workspace switch preserves custom labels');
-    assert.equal(profiles.shared('browsingCompleted', false), true, 'new workspace retains browsing admission');
+    await wait(() => provider.dashboardChats.length > 0, 'saved chats available in new workspace without approval');
     const names = profiles.get('chatNames.v1', {});
     fs.writeFileSync(marker('ready'), JSON.stringify({ free: true }));
     const link=JSON.parse(fs.readFileSync(path.join(root,'notification-origin-link.json'),'utf8')).uri;

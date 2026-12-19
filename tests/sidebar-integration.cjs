@@ -49,7 +49,7 @@ exports.run = async function (context, fixtureVscode) {
     };
     const original = ChatSidebar.prototype.resolveWebviewView;
     ChatSidebar.prototype.resolveWebviewView = function (view) {
-      this.activityReady = async () => ({ready:hooksReady,message:'Open Hook Review and trust all Navigator hooks.'});
+      this.activityReady = async () => ({ready:hooksReady,message:''});
       original.call(this, view); companionProvider = this; companion = view; companionContext = this.context;
       const post=view.webview.postMessage.bind(view.webview);view.webview.postMessage=message=>{if(message.type==='state'){stateLog.push({welcome:message.welcome,rows:message.rows.length,setupMessage:message.setupMessage});}return post(message);};
       view.webview.onDidReceiveMessage(message => { if (message.type === 'fixture:probe') probeResolve?.(message); if (message.type === 'fixture:loaded') fixtureLoaded = true; });
@@ -281,7 +281,7 @@ exports.run = async function (context, fixtureVscode) {
       await until(async()=>{const p=await probe();return !p.licensePresent&&p.rows>0;}, 'restart restores the free chat view');
       companionProvider.activityReady=async()=>({ready:false,transient:true,message:'Temporary hook check outage'});
       await companionProvider.refresh();
-      assert.equal((await probe()).welcome,false,'persisted setup completion admits chats during a restart outage');
+      assert.equal((await probe()).welcome,false,'chats stay visible during a restart outage');
       companionProvider.activityReady=async()=>({ready:true,message:'Fixture hooks verified'});
       const restoredColours=(await probe()).rowColours;
       assert.equal(restoredColours[id(11)],'rgb(255, 0, 0)','chat-only override survives restart');
@@ -315,25 +315,25 @@ exports.run = async function (context, fixtureVscode) {
       fs.writeFileSync(windowMarker('verify-free'), '{}');
       await until(() => windowReached('passed'), 'second window remains free with a malformed legacy licence record');
       fs.writeFileSync(path.join(root, 'result-restart.json'), JSON.stringify({ phase:'restart', passed:true, vscode:vscode.version,
-        verified:['account menu opens from toolbar after restart with keyboard controls and escaped metadata', 'saved synthetic account survives real VS Code SecretStorage process restart and can be forgotten', 'unused legacy licence record survives real VS Code process restart', 'startup chat view restored before live metadata', 'second real window remains free despite malformed legacy licence state', 'new workspace shares Default labels and browsing admission', 'two real windows merge independent organisation edits'],
+        verified:['account menu opens from toolbar after restart with keyboard controls and escaped metadata', 'saved synthetic account survives real VS Code SecretStorage process restart and can be forgotten', 'unused legacy licence record survives real VS Code process restart', 'startup chat view restored before live metadata', 'second real window remains free despite malformed legacy licence state', 'new workspace shares Default labels and saved chats', 'two real windows merge independent organisation edits'],
         notificationClick: 'External CLI activation from a second window reached the originating window and exact chat URI.',
         scope:'Same isolated local profile after full host exit. No uninstall/reinstall or provider requests.' }, null, 2));
       return;
     }
-    await until(async()=>(await probe()).welcome, 'fresh free installation opens setup directly');
+    await until(async()=>{const p=await probe();return !p.welcome&&p.rows>0;}, 'saved chats appear without setup');
     assert.equal((await probe()).licensePresent,false,'no licence screen exists');
     assert.equal(await companionContext.secrets.get('license.production.v1'),undefined,'free startup creates no trial record');
     assert.equal((await vscode.commands.getCommands(true)).includes('codexNavigator.license'),false,'no licence command exists');
     await checkAccountMenu();
     await companion.webview.postMessage({type:'fixture:size',width:320,height:100});
-    assert.equal((await probe()).skipPresent,false,'setup has no bypass or dismiss control');
-    assert.equal((await probe()).rows,0,'missing hooks hide saved chats');
+    assert.ok((await probe()).rows>0,'missing hooks leave saved chats accessible');
+    assert.equal((await probe()).skipPresent,false,'no setup bypass needed');
     await companionContext.globalState.update('navigatorWelcome.v1',true);
     await companionContext.globalState.update('activityPrompt.dismissed',true);
     await companionProvider.refresh();
-    assert.equal((await probe()).welcome,true,'old dismissals do not admit chats');
+    assert.equal((await probe()).welcome,false,'old dismissals have no effect on browsing');
     hooksReady=true; await companionProvider.refresh();
-    await until(async()=>!(await probe()).welcome,'verified hooks expose chats');
+    await until(async()=>!(await probe()).welcome,'hook readiness keeps chats visible');
     try { await until(async () => {const p=await probe();return p.rows>0&&p.rows<8&&p.fits;}, 'only complete chats in a small view'); }
     catch(error) { throw new Error(error.message+' '+JSON.stringify({probe:await probe(),storedWelcome:companionContext.globalState.get('navigatorWelcome.v1'),stateLog:stateLog.slice(-15)})); }
     assert.ok((await probe()).text.includes('Fixture'),'local chat index renders before metadata or any Codex chat is opened');
@@ -926,12 +926,10 @@ exports.run = async function (context, fixtureVscode) {
     const setupChecks = await require('./setup-integration.cjs').run(companionContext, vscode, until, companionProvider.profiles);
     // Setup's automatic-label test deliberately replaces this chat's custom label.
     await vscode.commands.executeCommand('codexNavigator.setCustomLabel',target,'UBC');
-    const {hookReadiness,hookSetupStatus}=require('../dist/hook-setup');
-    companionProvider.activityReady=async()=>hookReadiness(await hookSetupStatus(companionContext,process.env.CODEX_HOME,true));
+    const {sidebarHookStatus}=require('../dist/hook-setup');
+    companionProvider.activityReady=async()=>sidebarHookStatus(companionContext,process.env.CODEX_HOME);
     await companionProvider.refresh();
-    await until(async()=>{const p=await probe();return !p.welcome&&p.rows>0;},'removed hooks preserve established chats');
-    assert.match(stateLog.at(-1).setupMessage,/Install Navigator hooks/);
-    assert.match((await probe()).activityNotice,/Install Navigator hooks/);
+    await until(async()=>{const p=await probe();return !p.welcome&&p.rows>0&&!p.activityNotice;},'removed hooks preserve chats without reminders');
     companionProvider.activityReady=async()=>{throw Error('Temporary metadata outage');};
     await companionProvider.refresh();
     assert.equal((await probe()).welcome,false,'an inconclusive background check cannot reopen onboarding');
@@ -955,6 +953,8 @@ exports.run = async function (context, fixtureVscode) {
       '{malformed legacy record',
     ]) {
       await companionContext.secrets.store(protectedKey,legacyRecord);
+      await until(async()=>await companionContext.secrets.get(protectedKey)===legacyRecord,
+        'VS Code exposes the stored fixture value before Navigator actions');
       await companionProvider.refresh();
       const state=await probe();
       assert.equal(state.licensePresent,false);assert.ok(state.rows>0,'legacy licence state never blocks chats');
@@ -976,7 +976,7 @@ exports.run = async function (context, fixtureVscode) {
     await vscode.commands.executeCommand('codexNavigator.refreshInstructionRouting');
     assert.equal(JSON.parse(fs.readFileSync(routingRecord,'utf8')).enabled,false,'routing removal remains available');
     const result = { phase: 'initial', passed: true, vscode: vscode.version,
-      verified: [...setupChecks, 'profile create/copy/switch preserves independent organisation and routing', 'frame height fitting with bounded row expansion', 'mandatory initial setup despite old dismissal flags', 'hook outages preserve established chats with nonblocking diagnosis', 'shared custom-label colours and explicit chat overrides', 'Navigator rename and original-title lookup/search/reset', 'natural visible count below and above eight', 'complete rows without scroll or Show more',
+      verified: [...setupChecks, 'profile create/copy/switch preserves independent organisation and routing', 'frame height fitting with bounded row expansion', 'saved chats available before hook approval', 'hook outages preserve established chats with nonblocking diagnosis', 'shared custom-label colours and explicit chat overrides', 'Navigator rename and original-title lookup/search/reset', 'natural visible count below and above eight', 'complete rows without scroll or Show more',
         'native recency order independent of activity', 'recency outage preserves order', 'whole-panel pointer ordering hold', 'safe title text', 'coloured label text', 'automatic distinct repository colours', 'multi-repo Auto default', 'Automatic versus No colour picker', 'star control', 'search',
         'height-driven layouts', 'width-dependent columns', 'resize preserves focus', 'column and fitted row counts survive webview reload', 'native header search',
         'native extension URI dispatch', 'both sidebar views visible', 'no patch bridge',

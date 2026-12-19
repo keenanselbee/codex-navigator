@@ -24,33 +24,42 @@ Find help
 Setup
 -----
 
-Run **Codex Navigator: Set Up Codex Navigator**. Setup puts Activity hooks first, followed by optional Automatic
-labels and Project instructions. Details and diagnostics are collapsed.
+Navigator can show saved chats and the repository dashboard as soon as you open it.
+Run **Codex Navigator: Set Up Codex Navigator** to choose optional features.
+**Quick setup** enables live activity and automatic repository labels together.
+It installs the local hooks and adds reporting guidance to your global Codex
+instructions. Start a new chat to load that guidance.
 
-1. Choose **Install Hooks**. Navigator installs its local collector and adds its
-   four activity hooks to `<CODEX_HOME>/hooks.json`. Unrelated hooks are retained,
-   and changed JSON is backed up.
-2. Choose **Open Hook Review**. Wait for Codex to start in the provided terminal,
-   enter `/hooks`, and review and trust all four Navigator hooks. This uses the
-   CLI bundled with the Codex extension; no separate CLI installation is needed.
-   You can close the terminal afterward. Changed hook definitions need review again.
-3. Optionally reload VS Code, send a normal chat message, then choose **Check
-   Status**. A fresh collector event confirms delivery. Navigator does not submit
-   a test prompt, and delivery verification does not block the chat list.
+### Live activity
 
-First-time setup requires installed, enabled and trusted hooks. Once setup has
-been verified in this local Navigator store, later hook problems leave saved
-chats available, including after a restart. A compact notice offers the next
-step. Setup never writes trust records or bypasses Codex's review.
+1. Choose **Enable and open review terminal**. Navigator installs its local
+   collector and four entries in `<CODEX_HOME>/hooks.json`. It backs up changes
+   and keeps unrelated hooks. Existing approved hooks can be reused.
+2. In the bundled Codex terminal, type `/hooks`. Review the four Navigator
+   entries and approve them if you trust them. Changed definitions need review
+   again. You can close the terminal after review.
+3. Leave setup visible. It checks for approval for up to two minutes.
+   **Check Status** restarts the check. **Ready** means Codex reported approval.
+   **Event received** means the local collector also recorded a real event.
+
+If setup reports **Update needed**, choose **Update collector and check
+approval**. Navigator replaces its local collector and checks whether
+Codex needs your approval again.
+
+Prefer the desktop app? Choose **Enable for desktop review**, then look in
+**Settings > Hooks** in Codex desktop. Both apps must use the same Codex home.
+If the entries are missing, choose **Open review terminal** in Navigator.
+Navigator never grants trust, sends a test prompt or requires a chat just to
+finish setup.
 
 Choose **Arrange Navigator** for instructions on dragging its heading above
 Codex and resizing the divider. VS Code remembers the arrangement.
 
 ### Troubleshooting hooks
 
-**Check Status** shows the result, last-checked time and next action. Installation,
-trust and delivery are separate checks: a trusted hook may not have run yet.
-The visible setup page refreshes automatically and preserves unsaved options.
+**Check Status** shows the result and next action. Expand **Diagnostics and
+removal** for the last check time and delivery details. Activity checks
+preserve unsaved project instruction options.
 Hook scans can take up to ten seconds across a multi-repository workspace. If a
 check fails, Check Status shows timeout, process, RPC error code, or incomplete
 response details. A failed check does not change hook trust; retry Check Status
@@ -61,7 +70,7 @@ these diagnostics.
 |---|---|
 | Node.js unavailable | If Node is not installed, choose Download Node.js in setup and install the LTS version. Otherwise, follow the PATH, permission or timeout guidance. Fully quit and reopen VS Code, then choose Check Status. Node must be available to the extension host, not just another terminal. |
 | Hooks missing or changed | Install Navigator hooks, then review their current definitions. |
-| Disabled or unverified trust | Open Hook Review and inspect `/hooks`. Codex policy or configuration may disable hooks. |
+| Disabled or unverified trust | Choose **Open review terminal** and inspect `/hooks`. Codex policy or configuration may disable hooks. |
 | Trusted but no event | Reload, start a new chat turn and inspect the diagnostics path shown in setup. A quiet chat does not invalidate earlier delivery evidence. |
 | Activity disagrees with the chat | Check the Codex Navigator output channel for activity and runtime diagnostics. |
 

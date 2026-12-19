@@ -20,7 +20,7 @@ test('Default shares organisation across workspaces and preserves conflicting mi
   a.migrate(state({ 'customLabels.v1': { a: 'Work' }, 'navigatorSetup.completed.v1': true }), state({ 'chatNames.v1': { a: 'Renamed' } }));
   b.migrate(state({ 'customLabels.v1': { a: 'School', b: 'Other' } }), state({}));
   assert.deepEqual(a.get('customLabels.v1'), { a: 'Work', b: 'Other' });
-  assert.equal(b.shared('browsingCompleted', false), true);
+  assert.equal(b.shared('browsingCompleted', false), false, 'legacy hook admission is obsolete');
   assert.equal(b.legacy().find(item => item.workspace === 'workspace-b').data['customLabels.v1'].a, 'School');
   assert.equal(b.legacy().find(item => item.workspace === 'workspace-b').conflict, true);
   b.migrate(state({ 'customLabels.v1': { a: 'Changed legacy value' } }), state({}));
