@@ -1,8 +1,11 @@
 import * as vscode from 'vscode';
 import { readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
-import { checkSnapshot, prepareAgentHelper, prepareLabelHelper, installAgentHelper, labelHelperStatus } from './agent-helper';
+import { checkSnapshot, prepareAgentHelper, prepareLabelHelper, installAgentHelper, labelHelperStatus,
+  prepareReservationHelper, reservationHelperStatus } from './agent-helper';
 import { configureActivityHooks } from './chat-activity';
 import { hookSetupStatus, openHookReview } from './hook-setup';
 import { codexHome } from './scope-store';
@@ -51,6 +54,10 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
     const enabled = vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels', false);
     try { return { ...labelHelperStatus(home), enabled }; }
     catch (error) { return { installed: false, enabled, error: String(error) }; }
+  }
+  function reservationStatus() {
+    try { return reservationHelperStatus(home); }
+    catch (error) { return { installed: false, present: false, error: String(error) }; }
   }
   const git = vscode.extensions.getExtension('vscode.git')?.exports?.getAPI(1);
   function repositories() {
@@ -110,7 +117,7 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
     const routing = await routingStatus(plan, choices, workspace, scopes, repositories().map((repo: { path: string }) => repo.path));
     await refreshActivity();
     const accounts = await vscode.commands.executeCommand('codexNavigator.accountStatus');
-    send({ type: 'state', accounts, routing, suggestions: suggestions(), labels: labelsStatus(), replaceChoices, revision: ++revision, choices, activity, globalFile: plan?.instructions ?? '', routingError,
+    send({ type: 'state', accounts, routing, suggestions: suggestions(), reservations: reservationStatus(), labels: labelsStatus(), replaceChoices, revision: ++revision, choices, activity, globalFile: plan?.instructions ?? '', routingError,
       repositories: repositories() });
     if (JSON.stringify(routingChoices()) !== JSON.stringify(choices)) { send({ type: 'stale' }); }
     return routing;
@@ -131,7 +138,7 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
   if (git) { subscriptions.push(git.onDidOpenRepository(listChanged), git.onDidCloseRepository(listChanged)); }
   subscriptions.push(panel.webview.onDidReceiveMessage(async message => {
     if (!message || typeof message !== 'object' || typeof message.type !== 'string' || busy || disposed) { return; }
-    const allowed = ['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'ready', 'refresh', 'browseMain', 'browseScope', 'saveRouting', 'disableRouting', 'enableAutomaticLabels', 'disableAutomaticLabels', 'installHooks', 'installDesktop', 'enableRecommended', 'repairHooks', 'enableSuggestions', 'disableSuggestions', 'disableHooks', 'verifyHooks', 'reviewHooks', 'showNavigator', 'arrangeNavigator', 'reload', 'focusSettings', 'downloadNode', 'done'];
+    const allowed = ['enableAccounts', 'disableAccounts', 'forgetAccounts', 'manageAccounts', 'ready', 'refresh', 'browseMain', 'browseScope', 'saveRouting', 'disableRouting', 'enableAutomaticLabels', 'disableAutomaticLabels', 'installHooks', 'installDesktop', 'enableRecommended', 'repairHooks', 'enableSuggestions', 'disableSuggestions', 'enableReservations', 'disableReservations', 'disableHooks', 'verifyHooks', 'reviewHooks', 'showNavigator', 'arrangeNavigator', 'reload', 'focusSettings', 'downloadNode', 'done'];
     if (!allowed.includes(message.type)) { return; }
     if (message.type === 'done') { panel.dispose(); return; }
     if (!trustedLocal()) {
@@ -174,6 +181,26 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
         await vscode.workspace.getConfiguration('codexNavigator').update('parallelSuggestions',
           message.type === 'enableSuggestions', vscode.ConfigurationTarget.Global);
         send({ type: 'suggestions', enabled: suggestions() });
+      }
+      else if (message.type === 'enableReservations' || message.type === 'disableReservations') {
+        const enable = message.type === 'enableReservations';
+        if (enable) {
+          try {
+            await promisify(execFile)('node', ['-e', 'require("node:sqlite").DatabaseSync || process.exit(1)'],
+              { windowsHide: true, timeout: 3000, maxBuffer: 4096 });
+          } catch { throw Error('Folder reservations require Node.js with built-in SQLite. Check Node.js on PATH.'); }
+        }
+        if (disposed || !trustedLocal()) return;
+        if (!plan || revision !== message.revision) throw Error('Refresh setup before changing folder reservations.');
+        const next = prepareReservationHelper(home, enable);
+        checkSnapshot(plan, next);
+        installAgentHelper(next);
+        await refresh(false);
+        const status = reservationHelperStatus(home);
+        if (enable && !status.installed) throw Error('Check folder reservation guidance and repair setup.');
+        send({ type: 'notice', text: enable ? 'Start a new chat to use folder reservations.'
+          : status.present ? 'Another global file still contains reservation guidance. Review it before removing it.'
+          : 'Reservation guidance removed. Existing reservations remain in Work folders.' });
       }
       else if (message.type === 'enableAutomaticLabels' || message.type === 'disableAutomaticLabels') {
         const enable = message.type === 'enableAutomaticLabels';

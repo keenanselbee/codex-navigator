@@ -48,7 +48,9 @@ Get started
 1. Open Navigator to browse saved chats and use the repository dashboard. All features are free.
 2. To see live status and label chats automatically, choose **Set Up Codex Navigator** and use **Quick setup**. You can also enable each feature separately.
 3. When the review terminal opens, type `/hooks` in Codex. Review the four Navigator hooks and approve them if you trust them. Setup checks for approval automatically.
-4. Start a new chat to use automatic labels. **Parallel work**, **Account switching** and **Project instructions** have separate controls in setup.
+4. Start a new chat to use automatic labels. **Parallel work**, **Account switching**, and **Project instructions** have separate controls in setup.
+
+Working in two chats? In **Parallel work**, enable [folder reservations](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#working-in-parallel) to ask new chats to check for another editor before changing files.
 
 **Tip:** Drag the Navigator heading above the Codex heading to move it to the top.
 

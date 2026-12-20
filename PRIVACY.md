@@ -91,6 +91,14 @@ changes and non-ignored untracked files into memory and copies them to the
 new folder. Check for sensitive untracked files first. VS Code worktree copy
 and link settings may apply.
 
+Optional folder reservations add separate guidance to global Codex instructions.
+The helper verifies local VS Code session metadata and the requested Git root.
+It stores hashes of the Git directory, checkout, chat ID, and turn token with
+a start time in `<CODEX_HOME>/codex-navigator/work-reservations.sqlite`.
+The dashboard matches these records to available chat titles in memory.
+Reservations remain until released by the chat or cleared after review.
+Removing the guidance leaves existing reservations in place.
+
 Routing helpers save repository paths and scoped rules under
 `<CODEX_HOME>/codex-navigator`. Routing setup adds its marked section to global
 Codex instructions and backs up the original. Automatic labels independently add
@@ -104,8 +112,9 @@ as described below. Codex operates under OpenAI's terms and privacy practices. V
 handles downloads and update checks; opening external project links visits the
 hosting service under its own policies.
 
-Before uninstalling, turn off Automatic labels, remove Navigator hooks in setup
-and reload Codex. To remove
+Before uninstalling, finish editing, review outstanding reservations, remove
+reservation guidance, turn off Automatic labels, remove Navigator hooks in
+setup, and reload Codex. To remove
 routing, turn it off, then remove Navigator's marked global instruction section
 and local helper directory when no sessions rely on them. Uninstalling does not
 erase these files, backups, saved settings or diagnostics automatically. Do not

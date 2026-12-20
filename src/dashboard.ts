@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { openSidebarChat, SidebarChat } from './chat-sidebar';
 import { ChatProfiles, type NoteUpload } from './chat-profiles';
 import { diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
+import { clearReservation, reservations } from './work-reservation';
 import { localChanges, captureChanges, applyChanges } from './worktree-copy';
 import { readProfiles, selectProfile } from './routing-config';
 import { instructionPaths, readRoutingSnapshots } from './routing';
@@ -213,7 +214,12 @@ export class Dashboard {
     }
     const available = folders.states.filter(folder => !folder.unavailable);
     const profiles = available.length ? routingProfiles(this.home, available.map(folder => folder.root)) : undefined;
+    let held: ReturnType<typeof reservations> | undefined;
+    try { held = reservations(this.home, folders.key, this.chats()); } catch { /* Keep other Git data available. */ }
+    const missingReservations = Array.from(held ?? []).flatMap(([id, record]) =>
+      folders.registered.has(id) ? [] : [{ id, ...record }]);
     const states = await Promise.all(folders.states.map(async folder => ({ ...folder, id: folderKey(folder.root),
+      reservation: held?.get(folderKey(folder.root)),
       routing: folder.unavailable ? 'Unavailable' : await routingFor(this.home, folder.root, profiles),
     })));
     signal.throwIfAborted();
@@ -224,8 +230,8 @@ export class Dashboard {
     this.watched = repository?.state?.onDidChange?.(() => this.changed());
     const notes = this.profiles.shared('notes:' + folders.key, { notes: [''], revision: 0 });
     const disk = this.context.workspaceState.get<DiskStats>('dashboard.disk.v2.' + folderKey(group.root));
-    this.send({ type: 'data', id: group.id, key: folders.key, root: folders.selected.root, head, states,
-      canCreate: !!repository?.createWorktree && !!head, omitted: folders.omitted, stale: folders.stale,
+    this.send({ type: 'data', id: group.id, key: folders.key, root: folders.selected.root, head, states, missingReservations,
+      reservationError: !held, canCreate: !!repository?.createWorktree && !!head, omitted: folders.omitted, stale: folders.stale,
       ...(this.overview?.sent ? {} : this.overview?.data), overviewUnavailable: !this.overview,
       scanning: !!this.scan, disk, ...notes });
     if (this.overview) this.overview.sent = true;
@@ -254,12 +260,34 @@ export class Dashboard {
       }
     }
   }
-  private async create(root: string, head: string) {
+  private async reviewReservation(state: FolderSnapshot, id: string, generation: string) {
+    const folder = state.states.find(item => folderKey(item.root) === id);
+    if (folder?.unavailable || (!folder && state.registered.has(id))) return;
+    const selected = reservations(this.home, state.key, this.chats()).get(id);
+    if (!selected || selected.generation !== generation) { this.refresh(); return; }
+    const panel = this.panel;
+    const action = await vscode.window.showWarningMessage('Clear this folder reservation?', { modal: true,
+      detail: (folder?.root ?? 'Missing work folder in ' + state.selected.root) + '\n'
+        + (selected.title || 'Local chat') + ' since ' + new Date(selected.started).toLocaleString()
+        + '\n\nConfirm the chat and its tools have stopped. Clearing a reservation cannot stop edits or undo changes.',
+    }, 'Clear reservation');
+    if (action !== 'Clear reservation' || !panel || this.panel !== panel || !vscode.workspace.isTrusted
+        || vscode.env.remoteName || this.current?.key !== state.key || !this.repo(state.selected.root)) return;
+    const root = folder?.root ?? state.selected.root;
+    if (!await clearReservation(this.home, state.key, root, generation, folder ? undefined : id)) {
+      void vscode.window.showWarningMessage('The folder or reservation changed. Review Work folders again.');
+    }
+    this.refresh();
+  }
+
+  private async create(root: string, head: string, generation?: string) {
     if (this.creating || !head) return;
     this.creating = true;
     const panel = this.panel;
     try {
-      const topic = await vscode.window.showInputBox({ title: 'Start separate work', prompt: 'Short task name for a new local branch',
+      const held = () => this.current && reservations(this.home, this.current.key).get(folderKey(root));
+      if (generation && held()?.generation !== generation) { this.refresh(); return; }
+      const topic = generation ? 'task-' + randomBytes(4).toString('hex') : await vscode.window.showInputBox({ title: 'Start separate work', prompt: 'Short task name for a new local branch',
         placeHolder: 'keyboard-navigation', validateInput: value => /^[a-z0-9][a-z0-9-]{0,47}$/.test(value) ? undefined : 'Use lowercase letters, numbers, or hyphens.' });
       if (!topic) return;
       const branch = 'navigator/' + topic;
@@ -267,16 +295,16 @@ export class Dashboard {
       if (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; })) {
         void vscode.window.showWarningMessage('This folder already exists. Choose a different task name.'); return;
       }
-      const preview = await localChanges(root);
-      const dirty = !!preview.raw, copy = 'Current working state';
+      const preview = generation ? undefined : await localChanges(root);
+      const dirty = !!preview?.raw, copy = 'Current working state';
       const options = dirty && preview.supported ? ['Last commit', copy] : ['Create folder'];
       const summary = dirty ? '\n\n' + preview.tracked + ' tracked changes, ' + preview.untracked.length + ' untracked files. ' +
         (preview.supported ? 'Last commit starts clean. Current working state also copies saved edits and new files, preserving staging.'
           : 'Only the last commit is available for conflicts, links, or unsupported paths.') : '';
-      const action = await vscode.window.showInformationMessage('Create a separate work folder?', { modal: true,
+      const action = await vscode.window.showInformationMessage(generation ? 'Prepare a folder from the last commit?' : 'Create a separate work folder?', { modal: true,
         detail: branch + ' from ' + head.slice(0, 10) + '\n' + folder + summary +
           '\n\nYour original folder and chats stay here. VS Code copy and symlink settings may also apply.' }, ...options);
-      if (!action || panel !== this.panel || !vscode.workspace.isTrusted) return;
+      if (!action || !options.includes(action) || panel !== this.panel || !vscode.workspace.isTrusted) return;
       const repo = this.repo(root);
       if (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; })) {
         void vscode.window.showWarningMessage('The destination is now occupied. Choose another folder.'); return;
@@ -287,7 +315,7 @@ export class Dashboard {
         void vscode.window.showWarningMessage('The source changed. Review the folder and try again.'); return;
       }
       let snapshot;
-      if (action === copy) {
+      if (action === copy && preview) {
         try { snapshot = await captureChanges(root, head, preview); }
         catch {
           void vscode.window.showWarningMessage('Could not copy this working state. Check for new edits, links, or large files. No folder was created.');
@@ -298,6 +326,10 @@ export class Dashboard {
       if (snapshot && (await lstat(folder).catch(error => { if (error.code !== 'ENOENT') throw error; }) ||
           (await gitRead(root, ['rev-parse', 'HEAD'])).trim() !== head || snapshot.key !== this.current.key)) {
         void vscode.window.showWarningMessage('The repository or destination changed. Review it before retrying.'); return;
+      }
+      if (generation && held()?.generation !== generation) {
+        void vscode.window.showWarningMessage('The reservation changed. Review Work folders before continuing.');
+        this.refresh(); return;
       }
       const destination = await repo.createWorktree({ path: folder, branch, commitish: head, noTrack: true });
       if (folderKey(destination) !== folderKey(folder) || folderKey(await realpath(folder)) !== folderKey(folder)
@@ -434,6 +466,12 @@ export class Dashboard {
     if (type === 'scan') await this.inventory(group.root, id);
     if (type === 'cancel') this.scan?.abort();
     if (type === 'create' && message.head === state.selected.head) await this.create(state.selected.root, message.head);
+    if (type === 'prepare' && typeof message.generation === 'string' && message.generation && message.head === state.selected.head) {
+      await this.create(state.selected.root, message.head, message.generation);
+    }
+    if (type === 'clearReservation' && typeof message.folder === 'string' && typeof message.generation === 'string') {
+      await this.reviewReservation(state, message.folder, message.generation);
+    }
     if (type === 'guide' && Number.isInteger(message.index)) {
       const folder = state.states[message.index];
       if (folder && !folder.unavailable && folderKey(folder.root) === message.folder

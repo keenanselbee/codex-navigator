@@ -33,6 +33,12 @@ test('folder warnings use reported checkouts even when another worktree is unuse
   assert.match(render('removed'), /unverified/);
   assert.equal(render('other'), '');
   assert.match(node('work').innerHTML, /main/);
+  context.data.root = 'linked';
+  context.data.states[1].root = 'linked';
+  context.data.states[1].reservation = { title: '<chat>', generation: 'review' };
+  vm.runInContext('currentProject=data; rows=[]; displayActivity()', context);
+  assert.match(node('overlap').innerHTML, /Folder reserved by &lt;chat&gt;/);
+  assert.match(node('overlap').innerHTML, /Prepare separate folder/);
 });
 
 function fixture(t) {
@@ -252,6 +258,20 @@ function dashboardView() {
   return { node, run, load, sent };
 }
 
+test('Work folders offers review for a missing reservation and removes it on refresh', () => {
+  const { load, run, node } = dashboardView();
+  const states = [{ head: 'abc', edits: [], committed: [], root: 'main' }];
+  load([''], 0, { states, missingReservations: [{ id: 'absent', generation: 'hash', title: '<task>', started: 1 }] });
+  run('displayActivity(); foldersDialog()');
+  assert.match(node('overlap').innerHTML, /missing work folder/i);
+  assert.match(node('dcontent').innerHTML, /&lt;task&gt;/);
+  assert.match(node('dcontent').innerHTML, /clearReservation:absent:hash/);
+  load([''], 0, { states, missingReservations: [] });
+  run('displayActivity(); foldersDialog()');
+  assert.doesNotMatch(node('overlap').innerHTML, /missing work folder/i);
+  assert.doesNotMatch(node('dcontent').innerHTML, /clearReservation/);
+});
+
 test('a stale delete dialog cannot remove the note now occupying the same position', () => {
   const { load, run, node, sent } = dashboardView();
   load(['Plan tests', 'Write docs'], 1);
@@ -326,6 +346,7 @@ function dashboardHost(root, profiles) {
     require: name => name === 'vscode' ? { workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) } }
       : name === './dashboard-data' ? { ...data, workFolders: async () => ({ key: folderKey(root), selected: folder, states: [folder] }),
         readOverview: async () => { throw Error('maxBuffer'); } }
+      : name === './work-reservation' ? require('../dist/work-reservation')
       : name === './worktree-copy' ? require('../dist/worktree-copy')
       : name === './routing' ? { async *readRoutingSnapshots() {} }
       : name === './routing-config' ? { readProfiles: async () => [], selectProfile: () => undefined }

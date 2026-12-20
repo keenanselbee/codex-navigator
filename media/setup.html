@@ -58,6 +58,12 @@
 <p class="hint" id="parallel-detail"></p>
 <div class="actions"><button id="enable-suggestions" data-action="enableSuggestions">Show folder suggestions</button>
 <button id="disable-suggestions" class="secondary" data-action="disableSuggestions" hidden>Turn Off</button></div>
+<h3>Folder reservations <span id="reservation-status" class="badge">Checking...</span></h3>
+<p>Ask new local VS Code chats to reserve a Git folder before editing. A second chat should pause and offer a separate folder. Only participating chats coordinate.</p>
+<p class="hint">Adds guidance to your global Codex instructions and installs a local Node.js helper. Existing chats stay in place. Review interrupted reservations in Work folders.</p>
+<p id="reservation-file" class="path"></p>
+<div class="actions"><button id="enable-reservations" data-action="enableReservations" hidden>Enable reservations</button>
+<button id="disable-reservations" class="secondary" data-action="disableReservations" hidden>Remove guidance</button></div>
 </section>
 <section aria-labelledby="accounts-title">
 <div class="heading"><h2 id="accounts-title">Account switching</h2><span id="accounts-status" class="badge">Off</span></div>

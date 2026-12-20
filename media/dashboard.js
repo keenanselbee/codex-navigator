@@ -115,6 +115,10 @@ function modal(title,body){
 const dismiss=()=>$('popup').close();
 $('close').onclick=dismiss;
 $('popup').addEventListener('click',e=>{if(e.target===$('popup')&&(e.clientX<$('popup').getBoundingClientRect().left||e.clientX>$('popup').getBoundingClientRect().right||e.clientY<$('popup').getBoundingClientRect().top||e.clientY>$('popup').getBoundingClientRect().bottom))dismiss()});
+function reservationReview(id,record){
+ return '<p>Reserved by '+esc(record.title||'a local chat')+' since '+esc(new Date(record.started).toLocaleString())+'</p>'+
+  btn('clearReservation:'+id+':'+record.generation,'Review reservation','link');
+}
 function foldersDialog(){
  const p=project();
  if(!p)return;
@@ -125,10 +129,12 @@ function foldersDialog(){
    '<p class="mono">'+esc(f.root)+'</p><p>'+summary+'</p><p class="small">'+esc(f.routing)+' · '+
    (f.upstream?esc(f.upstream)+' · '+f.ahead+' ahead · '+f.behind+' behind':'No upstream')+'</p>'+
    '<div class="folderFiles">'+changed.slice(0,100).map(file=>'<div>'+btn('file:'+file,esc(file),'filelink')+'</div>').join('')+'</div>'+
-   (f.unavailable?'':btn('guide:'+i+':'+f.id,'Use this folder','btn'))+'</div>';
+   (f.unavailable?'':f.reservation?reservationReview(f.id,f.reservation):btn('guide:'+i+':'+f.id,'Use this folder','btn'))+'</div>';
  }).join('');
+ const missing=(p.missingReservations||[]).map(r=>'<div class="block"><strong>Missing work folder</strong>'+
+  reservationReview(r.id,r)+'</div>').join('');
  modal('Work folders','<p>Keep one editing chat per folder. Start at the last commit for independent work, or copy your saved changes into the new folder.</p>'+
-  (p.canCreate?'<button class="btn primary" id="create">Start separate work</button>':'')+html+
+  (p.canCreate?'<button class="btn primary" id="create">Start separate work</button>':'')+missing+html+
   (p.stale?'<p>'+p.stale+' stale Git registrations excluded.</p>':'')+
   '<p class="small">Compare branch changes against the original checkout. Review and integrate one task at a time. Closing a chat leaves files in place.</p>');
  if($('create'))$('create').onclick=()=>{dismiss();send('create',{head:p.head})};
@@ -170,7 +176,13 @@ function displayActivity(){
   const message=sharedFolder?'Multiple chats report the same work folder. Coordinate edits before continuing.':'Some chat folders are unverified. Check where each chat is working.';
   warnings.unshift('<div class="notice">'+ic('warn','amber')+'<span class="fill">'+message+'</span>'+btn('folders:','Review folders')+'</div>');
  }
- if(p.suggest&&active.length&&p.canCreate&&(sharedFolder||unknown||active.length===1)){
+ const reservation=p.states.find(f=>f.root===p.root)?.reservation;
+ if(p.reservationError)warnings.push('<div class="notice">Could not read folder reservations. Check before editing.</div>');
+ if(p.missingReservations?.length)warnings.push('<div class="notice">Missing work folder with a reservation. '+btn('folders:','Review folders')+'</div>');
+ if(reservation){
+  warnings.push('<div class="row wrap"><span class="small">Folder reserved by '+esc(reservation.title||'a local chat')+'</span>'+
+   btn('folders:','Review folders','link')+(p.canCreate?btn('prepare:'+esc(reservation.generation),'Prepare separate folder','link'):'')+'</div>');
+ }else if(p.suggest&&active.length&&p.canCreate&&(sharedFolder||unknown||active.length===1)){
   warnings.push('<div class="row wrap">'+btn('separate:','Start separate work','link')+'<span class="small dim">Create a folder for a new chat</span></div>');
  }
  if(p.omitted||p.states.some(f=>f.unavailable))warnings.push('<div class="notice">Some folders were not inspected. Check Git before integrating.</div>');
@@ -299,7 +311,8 @@ function loadProject(data){
  }
  const changed=fresh||p.head!==data.head||p.overviewUnavailable!==data.overviewUnavailable;
  const diskChanged=p.disk?.at!==data.disk?.at;
- p.states=data.states;p.head=data.head;p.stale=data.stale;p.omitted=data.omitted;
+ p.missingReservations=data.missingReservations;
+ p.root=data.root;p.states=data.states;p.reservationError=data.reservationError;p.head=data.head;p.stale=data.stale;p.omitted=data.omitted;
  p.canCreate=data.canCreate;p.disk=data.disk;p.overviewUnavailable=data.overviewUnavailable;
  if(changed){
   p.files=data.files||[];recentChanges=data.history||[];
@@ -388,6 +401,8 @@ document.addEventListener('click',e=>{
  if(op==='folders')foldersDialog();
  if(op==='setup')send('setup');
  if(op==='separate'&&project()?.canCreate)send('create',{head:project().head});
+ if(op==='prepare'&&project()?.canCreate)send('prepare',{head:project().head,generation:k});
+ if(op==='clearReservation'){dismiss();send('clearReservation',{folder:tail[0],generation:tail[1]})}
  if(op==='guide'){dismiss();send('guide',{index:Number(tail[0]),folder:tail[1]})}
  if(op==='file')showFile(k);
  if(op==='pending'){filterGroup='';$('search').value='';chooseView('active');mapSizes()}

@@ -30,6 +30,9 @@ function controls() {
   el('recommended').hidden = !state?.activity?.nodeAvailable || !!state.activity.enabled || !!state.activity.installed
     || !!state.activity.detail || !!state.labels?.error || !!state.labels?.enabled;
   if (state) showSuggestions(state.suggestions);
+  const reservations = state?.reservations;
+  el('enable-reservations').disabled = busy || !reservations || !!reservations.error || !state.activity?.nodeAvailable;
+  el('disable-reservations').disabled = busy || !reservations?.present;
   el('enable-labels').disabled = busy || !state || !!state.labels?.error;
   el('disable-labels').disabled = busy || !state || (!state.labels?.enabled && !!state.labels?.error);
   el('review-hooks').disabled = busy || !state?.activity?.installed;
@@ -144,6 +147,12 @@ window.addEventListener('message', event => {
     }
     showAccounts(message.accounts);
     showLabels(message.labels);
+    const r = message.reservations || {};
+    el('reservation-status').textContent = r.error ? 'Check guidance' : r.installed ? 'Installed' : r.present ? 'Needs repair' : 'Off';
+    el('reservation-file').textContent = r.error || r.instructions || '';
+    el('enable-reservations').hidden = !!r.installed;
+    el('enable-reservations').textContent = r.present ? 'Repair reservations' : 'Enable reservations';
+    el('disable-reservations').hidden = !r.present;
     el('global-file').textContent = message.globalFile;
     showActivity(message.activity);
     el('routing-status').textContent = message.routing.label;

@@ -246,7 +246,7 @@ Setup webview
 -------------
 
 The setup page offers optional live activity, automatic labels, parallel work
-suggestions, account switching and project instructions. Quick setup combines
+suggestions, folder reservations, account switching, and project instructions. Quick setup combines
 only the first two. Saved chats and the dashboard are available independently
 of hook setup. The sidebar skips hook checks when activity is off. Otherwise it
 uses the last available status without waiting for a new check. Successful checks
@@ -275,7 +275,20 @@ Routing saves check revision, configuration drift and global instruction drift.
 Activity status refreshes preserve unsaved routing drafts. Installation and removal
 require explicit setup actions.
 
-Setup and readiness use the same standalone markers for both features.
+Folder reservations use a third managed block. The helper verifies a local
+VS Code session, the working directory, and the exact Git root. One insert uses two
+unique constraints. Within a shared Git directory, each folder can have one
+chat, and each chat can hold one folder. Verification and release also require
+the token issued for that turn. The dashboard uses its hash to match the
+reviewed reservation after confirmation. If a worktree disappears, the
+dashboard checks its reservation against the full Git worktree list, including
+folders beyond the inspection limit. Clearing it requires a surviving checkout
+of the same repository and a fresh check that the folder is still missing.
+No timer or activity signal can take over a reservation.
+Worktree preparation uses the existing confirmed
+Git action. Existing conversations keep their working directories.
+
+Setup and readiness use the same standalone markers for all three features.
 They ignore inline text, quoted markers, and examples inside backtick or tilde
 fences. A marked section must also match a known heading, scope, structure,
 and helper invocation. Setup refuses markers inside multiline code spans,

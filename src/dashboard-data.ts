@@ -69,8 +69,14 @@ export async function repositoryIdentity(root: string, signal?: AbortSignal) {
   return folderKey(await realpath(common));
 }
 
-export async function workFolders(root: string, signal?: AbortSignal) {
+export async function listWorktrees(root: string, signal?: AbortSignal) {
   const result = parseFolders(await gitRead(root, ['worktree', 'list', '--porcelain', '-z'], signal));
+  // Recovery must include registered folders beyond the dashboard's inspection limit.
+  return { ...result, registered: new Set(result.folders.map(folder => folderKey(folder.root))) };
+}
+
+export async function workFolders(root: string, signal?: AbortSignal) {
+  const result = await listWorktrees(root, signal);
   const selected = result.folders.find(f => folderKey(f.root) === folderKey(root));
   if (!selected) throw Error('Checkout unavailable.');
   const primary = result.folders.find(f => f.original);
@@ -114,7 +120,7 @@ export async function workFolders(root: string, signal?: AbortSignal) {
   }
   const original = states.find(state => state.original);
   if (original) original.committed = [...originalOverlaps];
-  return { key, selected, states, stale: result.stale, omitted: result.folders.length - inspected.length };
+  return { key, selected, states, registered: result.registered, stale: result.stale, omitted: result.folders.length - inspected.length };
 }
 
 export async function readOverview(root: string, head: string, signal?: AbortSignal): Promise<Overview> {

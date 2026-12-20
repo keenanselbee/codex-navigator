@@ -236,7 +236,8 @@ exports.run = async function (context, fixtureVscode) {
                 observer.disconnect();
                 image.loading = 'eager';
                 image.decode().then(() => send('fixture:dashboard', { text: box.value, splits,
-                  width: image.naturalWidth, height: image.naturalHeight }));
+                  width: image.naturalWidth, height: image.naturalHeight,
+                  reserved: document.getElementById('overlap').textContent.includes('Folder reserved by') }));
               };
               const observer = new MutationObserver(ready);
               observer.observe(document.getElementById('todos'), { childList: true, subtree: true });
@@ -253,6 +254,10 @@ exports.run = async function (context, fixtureVscode) {
       if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') assert.equal(dashboardResult.saved, true);
       else {
         assert.equal(dashboardResult.text, 'Fixture note');
+        assert.equal(dashboardResult.reserved, true, 'reservation survives a full host restart');
+        const home = process.env.CODEX_HOME;
+        const { coordinate } = require(path.join(home, 'codex-navigator', 'work-reservation.js'));
+        await assert.rejects(coordinate(['reserve', path.join(root, 'parent')], home, id(2), path.join(root, 'parent')), /Another chat reserved/);
         assert.equal(dashboardResult.width, 17);
         assert.equal(dashboardResult.height, 9);
         for (const [i, percent] of [45, 35, 25].entries()) {

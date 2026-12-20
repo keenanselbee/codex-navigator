@@ -269,6 +269,30 @@ Use **Parallel work** in setup to show **Start separate work** when another
 chat is active. This optional suggestion needs live activity. Turning it off
 keeps file overlap checks and work folder warnings available.
 
+**Enable reservations** is a separate opt-in under **Parallel work**. It
+adds guidance to your global Codex instructions and installs a helper that
+requires Node.js with built-in SQLite. Start new local VS Code chats after
+setup. You can leave labels, live activity, and project routing off.
+
+- Before editing, a participating chat reserves the Git checkout for that
+  turn. Read-only tasks skip the check. A second chat should pause at a
+  busy folder. You can wait for the first chat to finish or use the dashboard.
+- **Prepare separate folder** proposes a local branch and sibling folder
+  from the last commit. Review and confirm, then start a new chat there.
+  VS Code's worktree copy and link settings may still apply. To name the
+  branch or include pending edits yourself, use **Start separate work**.
+- After an interruption, open **Work folders** and choose **Review reservation**.
+  If a reserved folder was removed, open the same repository from a remaining
+  checkout and look for **Missing work folder**. Confirm the chat and its tools
+  have stopped before clearing the reservation. This leaves files and branches
+  untouched. Reservations have no timeout. **Remove guidance** leaves existing
+  reservations available for review.
+
+This relies on chats following instructions and sharing the same local Codex
+home. Editors, scripts, older chats, and other machines can still change files.
+Check pending work and the branch again before committing. A reservation
+cannot move a chat, change permissions, or approve a Git action.
+
 **Active tasks** shows a branch only when the runtime reports an active chat
 at a known work folder root. **Folder unverified** means Navigator cannot
 confirm that match. A repository label alone cannot establish where edits

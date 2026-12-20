@@ -8,6 +8,8 @@ const begin = '<!-- codex-navigator:start -->';
 const end = '<!-- codex-navigator:end -->';
 const labelsBegin = '<!-- codex-navigator-labels:start -->';
 const labelsEnd = '<!-- codex-navigator-labels:end -->';
+const reserveBegin = '<!-- codex-navigator-reservations:start -->';
+const reserveEnd = '<!-- codex-navigator-reservations:end -->';
 
 function markdownCode(value: string): string {
   const length = Math.max(0, ...Array.from(value.matchAll(/`+/g), match => match[0].length)) + 1;
@@ -28,6 +30,17 @@ interface ManagedBlock {
 // The marker names are public. Also require the feature's heading, scope,
 // and helper invocation before treating a marked region as generated text.
 function managedBody(open: string, body: string) {
+  if (open === reserveBegin) {
+    const lines = body.trim().split(/\r?\n/);
+    return lines.length === 8 && lines[0] === '## Codex Navigator folder reservations'
+      && !lines[1] && lines[2] === 'Local VS Code chats, main agent only. Never override CODEX_THREAD_ID.'
+      && !lines[3] && lines.slice(4).every(line => line.startsWith('- '))
+      && ['reserve', 'check', 'release'].every((command, i) => {
+        const line = lines[[4, 5, 7][i]];
+        return /run `+ *node .*?[\\/]codex-navigator[\\/]work-reservation\.js["'] /.test(line)
+          && line.includes(' ' + command + ' "<exact Git root>"');
+      }) ? 'current' : false;
+  }
   const labels = open === labelsBegin;
   const heading = labels ? '## Codex Navigator automatic labels' : '## Codex Navigator project instructions';
   const command = labels ? /[\\/]codex-navigator[\\/]report-scope\.js["'] "<primary Git root>" "<optional related Git root>"/
@@ -50,12 +63,13 @@ function managedBody(open: string, body: string) {
 
 function scanInstructions(text: string, filename: string) {
   const blocks = new Map<string, ManagedBlock>();
-  const pairs = new Map([[begin, end], [labelsBegin, labelsEnd]]);
+  const pairs = new Map([[begin, end], [labelsBegin, labelsEnd], [reserveBegin, reserveEnd]]);
+  const ends = new Set(pairs.values());
   let active: { open: string; start: number } | undefined;
   let fence = '';
   let literalEnd = '';
   function ambiguous(): never {
-    throw new Error('Ambiguous Navigator instruction markers. Check both managed blocks in ' + filename + ' before setup.');
+    throw new Error('Ambiguous Navigator instruction markers. Check the managed blocks in ' + filename + ' before setup.');
   }
 
   // Only standalone, unquoted markers at the left margin can claim a block.
@@ -77,7 +91,7 @@ function scanInstructions(text: string, filename: string) {
     // A verbatim copy has a valid body too. Refuse markers nested inside a
     // literal example, including across lines. Ignore delimiters in managed text.
     if (!active) {
-      if (literalEnd && (pairs.has(line) || line === end || line === labelsEnd)) { ambiguous(); }
+      if (literalEnd && (pairs.has(line) || ends.has(line))) { ambiguous(); }
       for (const [token] of line.matchAll(/`+|<!--|-->|<\/?(?:pre|textarea|script|style|code)(?=[\s>]|$)/gi)) {
         const tag = token.toLowerCase();
         if (literalEnd) {
@@ -90,7 +104,7 @@ function scanInstructions(text: string, filename: string) {
     if (pairs.has(line)) {
       if (active || blocks.has(line)) { ambiguous(); }
       active = { open: line, start };
-    } else if (line === end || line === labelsEnd) {
+    } else if (ends.has(line)) {
       if (!active || pairs.get(active.open) !== line) { ambiguous(); }
       const body = text.slice(active.start + active.open.length, start);
       const format = managedBody(active.open, body);
@@ -98,7 +112,7 @@ function scanInstructions(text: string, filename: string) {
       // Older blocks did not claim any surrounding whitespace.
       blocks.set(active.open, { start: active.start, end: format === 'legacy' ? start + line.length : Math.min(offset, text.length) });
       active = undefined;
-    } else if (/^(?:<!-- codex-navigator(?:-labels)?:(?:start|end) -->[ \t]*)+$/.test(line)) {
+    } else if (/^(?:<!-- codex-navigator(?:-labels|-reservations)?:(?:start|end) -->[ \t]*)+$/.test(line)) {
       ambiguous();
     }
   }
@@ -149,12 +163,14 @@ const commonFiles = ['report-scope.js', 'scope-store.js', 'history.js', 'model.j
 function prepareHelper(home: string, open: string, block: string, fallback?: string) {
   const snapshot = instructionSnapshot(home);
   const destination = path.join(home, 'codex-navigator');
-  const files = !block ? [] : fallback ? [...commonFiles, 'routing-config.js', 'routing.js'] : commonFiles;
+  const files = !block ? [] : open === reserveBegin
+    ? ['work-reservation.js', 'agent-helper.js', 'scope-store.js', 'history.js', 'platform.js', 'dashboard-data.js']
+    : fallback ? [...commonFiles, 'routing-config.js', 'routing.js'] : commonFiles;
   const sources = files.map(name => ({ name, bytes: fs.readFileSync(path.join(__dirname, name)) }));
   if (fallback) { sources.push({ name: 'fallback.md', bytes: Buffer.from(fallback, 'utf8') }); }
   const after = replaceBlock(snapshot, open, block);
   return { home, destination, ...snapshot, present: snapshot.blocks.has(open),
-    helper: path.join(destination, 'report-scope.js'), after, sources };
+    helper: path.join(destination, open === reserveBegin ? 'work-reservation.js' : 'report-scope.js'), after, sources };
 }
 
 export function prepareAgentHelper(home = codexHome()) {
@@ -222,7 +238,7 @@ export function installAgentHelper(plan: ReturnType<typeof prepareAgentHelper>) 
   return { helper, instructions, changed: before !== after };
 }
 
-// Separate ownership lets either feature be enabled without installing the other's guidance.
+// Each feature owns its own guidance.
 export function prepareLabelHelper(home = codexHome(), enabled = true) {
   home = path.resolve(home);
   const destination = path.join(home, 'codex-navigator');
@@ -241,8 +257,33 @@ ${labelsEnd}
   return prepareHelper(home, labelsBegin, block);
 }
 
+// Coordination is independent of labels, live hooks, and instruction routing.
+export function prepareReservationHelper(home = codexHome(), enabled = true) {
+  home = path.resolve(home);
+  const command = 'node ' + shellArgument(path.join(home, 'codex-navigator', 'work-reservation.js'));
+  const block = enabled ? `${reserveBegin}
+## Codex Navigator folder reservations
+
+Local VS Code chats, main agent only. Never override CODEX_THREAD_ID.
+
+- Skip read-only tasks. Run these commands from the exact target checkout root. After reading instructions, before the first write per checkout per turn, run ${markdownCode(command + ' reserve "<exact Git root>"')}. Keep the returned token for this turn.
+- Proceed only on reserved. On resume or before Git writes, run ${markdownCode(command + ' check "<exact Git root>" "<token>"')} and require verified. Verify the checkout, branch, permissions, and pending changes separately. Use explicit paths. A reservation never grants permission or moves a chat.
+- On a conflict, missing helper, or uncertain result, stop before editing and report it. Use Navigator Work folders to review or prepare a separate folder for a new chat.
+- After all writers stop, before ending the turn, run ${markdownCode(command + ' release "<exact Git root>" "<token>"')} for each owned reservation. Report failed releases. Never release another chat's reservation.
+${reserveEnd}
+` : '';
+  return prepareHelper(home, reserveBegin, block);
+}
+
 export function labelHelperStatus(home = codexHome()) {
-  const plan = prepareLabelHelper(home);
+  return helperStatus(prepareLabelHelper(home));
+}
+
+export function reservationHelperStatus(home = codexHome()) {
+  return helperStatus(prepareReservationHelper(home));
+}
+
+function helperStatus(plan: ReturnType<typeof prepareAgentHelper>) {
   const present = plan.present;
   const installed = present && plan.before === plan.after && plan.sources.every(source => {
     try { return fs.readFileSync(path.join(plan.destination, source.name)).equals(source.bytes); } catch { return false; }

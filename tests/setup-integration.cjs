@@ -129,6 +129,17 @@ exports.run=async function(context,vscode,until,profiles){
  await until(()=>vscode.workspace.getConfiguration('codexNavigator').get('instructionRouting')===true,'routing can be enabled after label setup in the same page');
  assert.ok(fs.readFileSync(instructions,'utf8').includes('codex-navigator:start'));
  assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels'),false,'routing does not re-enable label reports');
+ // Help a second chat avoid an occupied checkout, even after a host restart.
+ const beforeReservations=fs.readFileSync(instructions,'utf8');
+ await click('enableReservations');
+ await until(async()=>(await probe()).visibleActions.includes('disableReservations'),'reservation installer');
+ await click('disableReservations');
+ await until(async()=>(await probe()).visibleActions.includes('enableReservations'),'reservation removal');
+ assert.equal(fs.readFileSync(instructions,'utf8'),beforeReservations);
+ await click('enableReservations');
+ await until(async()=>(await probe()).visibleActions.includes('disableReservations'),'reservation reinstallation');
+ const {coordinate}=require(path.join(home,'codex-navigator','work-reservation.js'));
+ assert.equal((await coordinate(['reserve',repo],home,'00000000-0000-0000-0000-000000000001',repo)).status,'reserved');
  panel.dispose();
- return ['optional activity with automatic review and four independent choices', 'independent label setup and report preference', 'agent report supersedes intervening inferred switch', 'turn off reports with damaged instructions', 'override removal reports remaining guidance before separate removal', 'arrangement copy only after click', 'real setup webview','install/trust/event distinction','Codex-owned review dispatch','routing draft preserved','no horizontal overflow','remove own hooks','arrangement guidance without native move command'];
+ return ['opt-in reservation setup, removal, and real fixture reservation', 'optional activity with automatic review and four independent choices', 'independent label setup and report preference', 'agent report supersedes intervening inferred switch', 'turn off reports with damaged instructions', 'override removal reports remaining guidance before separate removal', 'arrangement copy only after click', 'real setup webview','install/trust/event distinction','Codex-owned review dispatch','routing draft preserved','no horizontal overflow','remove own hooks','arrangement guidance without native move command'];
 };
