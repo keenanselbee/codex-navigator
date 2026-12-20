@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { codexHome } from './scope-store';
 import { shellArgument } from './platform';
 
@@ -159,12 +160,14 @@ export function checkSnapshot(expected: Snapshot, current = instructionSnapshot(
   }
 }
 
-const commonFiles = ['report-scope.js', 'scope-store.js', 'history.js', 'model.js'];
+// Install dependencies before callers. A failed upgrade must leave the old
+// entry point usable with the backward-compatible modules published so far.
+const commonFiles = ['history.js', 'model.js', 'scope-store.js', 'report-scope.js'];
 function prepareHelper(home: string, open: string, block: string, fallback?: string) {
   const snapshot = instructionSnapshot(home);
   const destination = path.join(home, 'codex-navigator');
   const files = !block ? [] : open === reserveBegin
-    ? ['work-reservation.js', 'agent-helper.js', 'scope-store.js', 'history.js', 'platform.js', 'dashboard-data.js']
+    ? ['history.js', 'scope-store.js', 'platform.js', 'dashboard-data.js', 'agent-helper.js', 'work-reservation.js']
     : fallback ? [...commonFiles, 'routing-config.js', 'routing.js'] : commonFiles;
   const sources = files.map(name => ({ name, bytes: fs.readFileSync(path.join(__dirname, name)) }));
   if (fallback) { sources.push({ name: 'fallback.md', bytes: Buffer.from(fallback, 'utf8') }); }
@@ -228,14 +231,42 @@ export function installAgentHelper(plan: ReturnType<typeof prepareAgentHelper>) 
   const { destination, instructions, helper, before, after, sources } = plan;
   checkSnapshot(plan);
   fs.mkdirSync(destination, { recursive: true });
-  if (before !== after && before) {
-    const backup = path.join(destination, path.basename(instructions) + '.before-setup');
-    if (!fs.existsSync(backup)) { fs.writeFileSync(backup, before, { flag: 'wx', mode: 0o600 }); }
-  }
-  for (const { name, bytes } of sources) { publish(path.join(destination, name), bytes); }
-  if (before !== after) { publish(plan.target, Buffer.from(after), () => checkSnapshot(plan)); }
-  else { checkSnapshot(plan); }
-  return { helper, instructions, changed: before !== after };
+  // One writer per Codex home, including other extension hosts. SQLite releases
+  // the lock if setup crashes. No user instructions are stored in the database.
+  const lock = new DatabaseSync(path.join(destination, 'setup.sqlite'));
+  try {
+    try { lock.exec('BEGIN IMMEDIATE'); }
+    catch (error) {
+      if ((error as { errcode?: number }).errcode !== 5) throw error;
+      throw Error('Navigator setup is running in another window. Refresh setup and try again.');
+    }
+    checkSnapshot(plan);
+    if (before !== after && before) {
+      const backup = path.join(destination, path.basename(instructions) + '.before-setup');
+      if (!fs.existsSync(backup)) { fs.writeFileSync(backup, before, { flag: 'wx', mode: 0o600 }); }
+    }
+    const verify = ({ name, bytes }: typeof sources[number]) => {
+      if (!fs.readFileSync(path.join(destination, name)).equals(bytes)) {
+        throw Error('Helper changed during setup. Refresh setup and try again.');
+      }
+    };
+    for (const source of sources) {
+      publish(path.join(destination, source.name), source.bytes);
+      verify(source);
+    }
+    if (before !== after) {
+      const bytes = Buffer.from(after);
+      publish(plan.target, bytes, () => checkSnapshot(plan));
+      // Emptying an override can switch the effective file back to AGENTS.md.
+      if (!fs.readFileSync(instructions).equals(bytes) || (plan.exists && fs.realpathSync(instructions) !== plan.target)
+          || (after.trim() && effectiveInstructions(plan.home) !== instructions)) {
+        throw Error('Global instructions changed during setup. Refresh setup before continuing.');
+      }
+    } else { checkSnapshot(plan); }
+    // Other editors can change an earlier dependency while we publish guidance.
+    sources.forEach(verify);
+    return { helper, instructions, changed: before !== after };
+  } finally { lock.close(); }
 }
 
 // Each feature owns its own guidance.

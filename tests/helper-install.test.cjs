@@ -293,6 +293,83 @@ test('first install, repair, and disable preserve owner bytes and the independen
   assert.equal(fs.readFileSync(path.join(home,'codex-navigator','AGENTS.md.before-setup'),'utf8'), owner);
 });
 
+test('overlapping setup cannot replace another feature between snapshot check and publication', t => {
+  const { home, file } = temporaryHome(t);
+  fs.writeFileSync(file, 'Keep my rules\n');
+  const labels = prepareLabelHelper(home), routing = prepareAgentHelper(home);
+  const rename = fs.renameSync;
+  let attempted = false;
+  const mock = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === labels.target && !attempted) {
+      attempted = true;
+      const install = path.join(__dirname, '..', 'tools', 'install-agent-helper.cjs');
+      assert.throws(() => execFileSync(process.execPath, [install, home],
+        { windowsHide: true, stdio: 'pipe', timeout: 10000 }), /another window/);
+    }
+    rename(from, to);
+  });
+  installAgentHelper(labels);
+  mock.mock.restore();
+  assert.ok(attempted);
+  assert.throws(() => installAgentHelper(routing), /changed during setup/);
+  installAgentHelper(prepareAgentHelper(home));
+  assert.equal(labelHelperStatus(home).installed, true);
+  assert.ok(prepareAgentHelper(home).present);
+  assert.ok(fs.readFileSync(file, 'utf8').startsWith('Keep my rules\n'));
+});
+
+test('setup reports an external edit before returning success and leaves the edit alone', t => {
+  const { home, file } = temporaryHome(t);
+  const plan = prepareLabelHelper(home), rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (from, to) => {
+    rename(from, to);
+    if (to === plan.target) fs.appendFileSync(file, 'External edit\n');
+  });
+  assert.throws(() => installAgentHelper(plan), /changed during setup/);
+  assert.equal(fs.readFileSync(file, 'utf8'), plan.after + 'External edit\n');
+});
+
+test('an interrupted dependency upgrade preserves the working entry point until retry', t => {
+  const { prepareReservationHelper } = require('../dist/agent-helper');
+  for (const prepare of [prepareLabelHelper, prepareAgentHelper, prepareReservationHelper]) {
+    const { home, file } = temporaryHome(t);
+    const plan = prepare(home);
+    fs.mkdirSync(plan.destination);
+    const entry = prepare === prepareAgentHelper ? path.join(plan.destination, 'routing.js') : plan.helper;
+    const dependency = path.join(plan.destination, 'scope-store.js');
+    fs.writeFileSync(file, 'My rules\n');
+    fs.writeFileSync(dependency, 'exports.SessionIndex = class { get() { return "original"; } };');
+    fs.writeFileSync(entry, 'console.log(new (require("./scope-store").SessionIndex)().get());');
+    const rename = fs.renameSync;
+    const mock = t.mock.method(fs, 'renameSync', (from, to) => {
+      if (to === dependency) throw Error('Dependency locked');
+      rename(from, to);
+    });
+    assert.throws(() => installAgentHelper(prepare(home)), /Dependency locked/);
+    mock.mock.restore();
+    assert.equal(fs.readFileSync(file, 'utf8'), 'My rules\n');
+    assert.equal(execFileSync(process.execPath, [entry], { encoding: 'utf8', windowsHide: true }).trim(), 'original');
+    installAgentHelper(prepare(home));
+    assert.equal(typeof require(dependency).SessionIndex.lookup, 'function');
+    assert.ok(prepare(home).present);
+  }
+});
+
+test('setup detects a dependency changed while publishing guidance', t => {
+  const { home } = temporaryHome(t);
+  const plan = prepareLabelHelper(home);
+  const rename = fs.renameSync;
+  const mock = t.mock.method(fs, 'renameSync', (from, to) => {
+    rename(from, to);
+    if (to === plan.target) fs.writeFileSync(path.join(plan.destination, 'scope-store.js'), 'changed');
+  });
+  assert.throws(() => installAgentHelper(plan), /Helper changed during setup/);
+  mock.mock.restore();
+  assert.equal(labelHelperStatus(home).installed, false);
+  installAgentHelper(prepareLabelHelper(home));
+  assert.equal(labelHelperStatus(home).installed, true);
+});
+
 test('failed publication leaves instructions intact and explicit retry repairs setup', t => {
   const { home, file } = temporaryHome(t);
   fs.writeFileSync(file, 'Owner rules');
