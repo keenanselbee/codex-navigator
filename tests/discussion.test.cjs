@@ -19,10 +19,44 @@ test('explicit latest focus replaces previous projects and tolerates one small n
   assert.deepEqual(detectDiscussion('Please focus on the Context Suite - Private project', projects), ['private']);
 });
 
+test('explicit requests to leave labels or files alone suppress inferred focus', () => {
+  for (const restriction of ['Do not relabel this chat.', 'Leave the label unchanged.', 'No label changes.',
+    'Do not make any changes.', "Don\u2019t re-label the conversation.", 'Keep chat labels as-is.',
+    'Leave my metadata untouched.', 'No repository label updates.', 'Leave the label alone.', 'Please keep the current label.', 'Do not make edits.']) {
+    assert.equal(detectDiscussion('Focus on Context Suite. ' + restriction, projects), undefined, restriction);
+  }
+  assert.equal(detectDiscussion('Focus on Context Suite. Review the label changes.', projects), undefined);
+});
+
+test('a restriction in another part of the user message covers the entire request', async t => {
+  const directory = await fs.mkdtemp(path.join(__dirname, '../.codex-temp/discussion-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'chat.jsonl');
+  const message = texts => JSON.stringify({ type: 'response_item', timestamp: new Date().toISOString(),
+    payload: { type: 'message', role: 'user', content: texts.map(text => ({ type: 'input_text', text })) } });
+  await fs.writeFile(file, message(['Focus on Context Suite']) + '\n'
+    + message(['Switch to proprietary', 'Leave the label unchanged.']) + '\n');
+  assert.deepEqual((await new DiscussionReader().read(file, 'test', projects)).roots, ['parent']);
+});
+
+test('list separators cannot collapse two roots into one similarly named project', () => {
+  const catalog = ['Sample', 'Other', 'Sample Other'].map(root => ({ root, names: [root] }));
+  for (const text of ['Sample, Other', 'Sample & Other', 'Sample and Other', 'Sample, and Other']) {
+    assert.deepEqual(detectDiscussion('Focus on ' + text, catalog), ['Sample', 'Other']);
+  }
+  assert.deepEqual(detectDiscussion('Focus on Sample Other', catalog), ['Sample Other']);
+  assert.equal(detectDiscussion('Focus on Sample, Other', catalog.slice(1)), undefined);
+  assert.equal(detectDiscussion('Focus on Sample,', catalog), undefined);
+  assert.deepEqual(detectDiscussion('Focus on "Sales & Marketing"',
+    [{root:'sales', names:['Sales & Marketing']}, {root:'other', names:['Sales Marketing']}]), ['sales']);
+});
+
 test('only projects explicitly discussed together receive multiple labels', () => {
+  assert.deepEqual(detectDiscussion('Focus on Research and Development',
+    [{root:'team', names:['Research and Development']}]), ['team']);
   assert.deepEqual(detectDiscussion('Focus on Context Suite and proprietary', projects), ['parent', 'private']);
   assert.deepEqual(detectDiscussion('Focus on proprietary, Context Suite', projects), ['private', 'parent']);
-  assert.deepEqual(detectDiscussion('Focus on Context Suite using proprietary as a reference', projects), ['parent']);
+  assert.equal(detectDiscussion('Focus on Context Suite using proprietary as a reference', projects), undefined);
   assert.equal(detectDiscussion('Focus on Context Suite and an unknown project', projects), undefined);
 });
 
@@ -40,8 +74,9 @@ test('duplicate names and fuzzy ties are ambiguous, while full names disambiguat
   assert.equal(detectDiscussion('Focus on ct', [{ root: 'short', names: ['CS'] }]), undefined);
 });
 
-test('incremental reader handles partial writes, ignores assistant/tool text, and retains latest user focus', async () => {
+test('incremental reader handles partial writes, ignores assistant/tool text, and retains latest user focus', async t => {
   const directory = await fs.mkdtemp(path.join(__dirname, '../.codex-temp/discussion-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const file = path.join(directory, 'chat.jsonl');
   const id = '00000000-0000-0000-0000-000000000001';
   const row = (role, text, time) => JSON.stringify({ type: 'response_item', timestamp: new Date(time).toISOString(), payload: { type: 'message', role, content: [{ type: 'input_text', text }] } });
@@ -60,8 +95,9 @@ test('incremental reader handles partial writes, ignores assistant/tool text, an
   assert.deepEqual((await reader.read(file, id, projects)).roots, ['private']);
 });
 
-test('reader starts from a bounded tail and does not treat truncated records as user messages', async () => {
+test('reader starts from a bounded tail and does not treat truncated records as user messages', async t => {
   const directory = await fs.mkdtemp(path.join(__dirname, '../.codex-temp/discussion-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const file = path.join(directory, 'large.jsonl');
   const id = '00000000-0000-0000-0000-000000000001';
   const make = text => JSON.stringify({ type: 'response_item', timestamp: new Date().toISOString(), payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } }) + '\n';
@@ -84,10 +120,23 @@ test('acknowledgement focus tolerates the reported cue and name typos',()=>{
  assert.deepEqual(detectDiscussion('lelts talk about keenansellbee.com reply ok',projects),['website']);
  assert.deepEqual(detectDiscussion('ltes focus on Context Suite',projects),['parent']);
  assert.deepEqual(detectDiscussion('Focus on "Context Suite"',projects),['parent']);
- for(const text of ['"Previous request:\nlelts talk about keenansellbee.com\nreply ok"\nWhy did this fail?', 'Example: "Switch to proprietary. Focus on Context Suite"', 'Do not update metadata. Focus on Context Suite', 'Focus on Context Suite; read-only', 'AUDIT\nFocus on Context Suite', 'Focus on Context Suite, no changes', "Focus on Context Suite but don't write anything"])
+ for(const text of ['"Previous request:\nlelts talk about keenansellbee.com\nreply ok"\nWhy did this fail?', 'Example: "Switch to proprietary. Focus on Context Suite"', 'Do not update metadata. Focus on Context Suite', 'Focus on Context Suite; read-only', 'No metadata updates. Focus on Context Suite', 'Focus on Context Suite, no changes', "Focus on Context Suite but don't write anything"])
   assert.equal(detectDiscussion(text,projects),undefined,text);
 });
 
 test('smart apostrophes preserve explicit no-write restrictions',()=>{
  assert.equal(detectDiscussion('Focus on Context Suite but don\u2019t change metadata',projects),undefined);
+});
+
+test('mixed requests and fenced examples stay with the agent', () => {
+  for (const text of ['Focus on Context Suite without changing the label.',
+    '~~~md\nFocus on Context Suite\n~~~', '~~~\n## My request:\nFocus on Context Suite',
+    'Focus on Context Suite' + ' '.repeat(512) + 'leave the label alone',
+    'Focus on proprietary. Switch to an unknown project']) {
+    assert.equal(detectDiscussion(text, projects), undefined, text);
+  }
+  assert.deepEqual(detectDiscussion('Focus on Audit log', [{root:'logs', names:['Audit log']}]), ['logs']);
+  assert.equal(detectDiscussion('Focus on Context Suite. Review the audit log.', projects), undefined);
+  assert.equal(detectDiscussion('CUSTOM\nFocus on Context Suite', projects), undefined);
+  assert.equal(detectDiscussion('Focus on Context Suite. Read only.', projects), undefined);
 });

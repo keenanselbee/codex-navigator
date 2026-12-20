@@ -4410,7 +4410,7 @@
           "codexNavigator.detectChatFocus": {
             "type": "boolean",
             "default": false,
-            "markdownDescription": "Try to detect explicit repository switches in your messages when agent reports are missed. Editor tabs do not choose the repository.",
+            "markdownDescription": "Detect short, explicit repository switches in local messages. Mixed requests are skipped. This works independently of agent reports.",
             "order": 1
           },
           "codexNavigator.silentMode": {

@@ -39,14 +39,20 @@ test('three labels and overflow preserve primary identity and all tooltip member
   assert.equal(four.members.length, 4);
 });
 
-test('helper reports for two conversation IDs independently and suppresses identical writes', async () => {
+test('helper keeps conversation IDs independent and refreshes repeated reports', async () => {
   const f = await fixture();
   const index = new SessionIndex(f.root);
   assert.equal((await index.get(a)).cwd, f.repo);
   await Promise.all([reportScope([f.repo], f.root, a), reportScope(['--clear'], f.root, b)]);
   assert.equal((await readScopeReport(f.root, a)).roots.length, 1);
   assert.deepEqual((await readScopeReport(f.root, b)).roots, []);
-  assert.equal(await reportScope([f.repo], f.root, a), false);
+  const previous = await readScopeReport(f.root, a);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(await reportScope([f.repo], f.root, a), true);
+  const refreshed = await readScopeReport(f.root, a);
+  assert.deepEqual(refreshed.roots, previous.roots);
+  assert.ok(refreshed.reportedAt > previous.reportedAt);
+  assert.deepEqual((await readScopeReport(f.root, b)).roots, []);
   await assert.rejects(reportScope([f.repo], f.root, '../wrong'), /verified/);
   await assert.rejects(reportScope([path.dirname(f.repo)], f.root, a));
 });

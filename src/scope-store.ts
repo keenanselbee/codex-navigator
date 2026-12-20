@@ -32,10 +32,8 @@ export async function readScopeReport(home: string, id: string, kind: 'reports' 
 }
 
 export async function writeScopeReport(home: string, id: string, roots: string[], kind: 'reports' | 'corrections' = 'reports'): Promise<boolean> {
-  const previous = await readScopeReport(home, id, kind);
-  const correction = kind === 'reports' ? await readScopeReport(home, id, 'corrections') : undefined;
-  if (previous && JSON.stringify(previous.roots) === JSON.stringify(roots)
-    && (!correction || previous.reportedAt >= correction.reportedAt)) { return false; }
+  // A newer discussion or manual choice can supersede the last report without
+  // changing its file. Each explicit report must carry its own timestamp.
   const record = parseScopeReport({ version: 1, threadId: id, roots, reportedAt: Date.now() }, id);
   if (!record) { throw new Error('Invalid scope report.'); }
   const directory = path.join(home, 'codex-navigator', kind);

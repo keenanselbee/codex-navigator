@@ -202,9 +202,12 @@ exports.run = async function (context, fixtureVscode) {
       const nonce = /nonce="([a-f0-9]+)"/.exec(view.html)[1];
       view.html = view.html.replace('</body>', `<script nonce="${nonce}">
         const initialRun = ${process.env.REPO_COMPANION_TEST_PHASE === 'initial'};
+        // Repository order follows chat activity and can change across restart.
+        const noteRepo = ${JSON.stringify(require('../dist/dashboard-data').folderKey(path.join(root, 'parent')))};
         let submitted = false;
         window.addEventListener('message', ({data}) => {
-          if (data.type === 'data' && !submitted) {
+          if (data.type === 'tabs' && data.id !== noteRepo) send('select', {id: noteRepo});
+          if (data.type === 'data' && data.id === noteRepo && !submitted) {
             const box = document.querySelector('#todos textarea');
             if (!box) return;
             submitted = true;

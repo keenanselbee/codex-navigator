@@ -19,54 +19,72 @@ function near(left: string, right: string): boolean {
     || left[at] === right[at + 1] && left[at + 1] === right[at] && left.slice(at + 2) === right.slice(at + 2);
 }
 
-export function userRequest(text: string): string {
-  // IDE attachments and instruction injections must not become discussion scope.
-  const marker = /^## My request:\s*$/m.exec(text);
-  if (marker) { text = text.slice(marker.index + marker[0].length); }
-  else if (/^\s*(?:<(?:environment_context|INSTRUCTIONS|recommended_plugins|send_user_message)|# (?:AGENTS\.md instructions|Context from my IDE setup))/i.test(text)) { return ''; }
-  return text.replace(/```[\s\S]*?(?:```|$)/g, '').replace(/"[^"\n]*(?:\n[^"\n]*)*"|\u201c[^\u201d]*\u201d/g, quote => /\n|\b(?:focus|switch|talk about|work on|review)\b/i.test(quote) ? '' : quote).split('\n').filter(line => !/^\s*>/.test(line)).join('\n').trim();
+function userRequest(text: string): string {
+  if (/^\s*# Context from my IDE setup:/i.test(text)) {
+    const marker = /^## My request:[ \t]*\r?$/m.exec(text);
+    return marker ? text.slice(marker.index + marker[0].length).trim() : '';
+  }
+  if (/^\s*(?:<(?:environment_context|INSTRUCTIONS|recommended_plugins|send_user_message)|# AGENTS\.md instructions)/i.test(text)) { return ''; }
+  return text.trim();
 }
 
 export function detectDiscussion(text: string, projects: ProjectName[]): string[] | undefined {
-  const request = userRequest(text);
-  if (!request || request.length > 32768) { return; }
-  // Explicit write restrictions also cover inferred metadata updates.
-  if (/\b(?:AUDIT|DNE|read[ -]only)\b/i.test(request)
-    || /\b(?:do not|don['\u2019]t|never)\s+(?:\w+\s+){0,3}(?:write|edit|modify|change|update|save|touch)\b/i.test(request)
-    || /\bno\s+(?:writes|edits|changes)\b/i.test(request)) return;
+  return detectRequestFocus(userRequest(text), projects);
+}
+
+// Only accept complete focus requests. Leave mixed instructions to the agent.
+function detectRequestFocus(request: string, projects: ProjectName[]): string[] | undefined {
+  request = request.trim();
+  if (!request || request.length > 512 || /~{3}|`{3}/.test(request)) { return; }
   const prefix = /^(?:(?:ok(?:ay)?|yes)[, ]+)?(?:(?:now|instead|next)[, ]+)?(?:(?:let['\u2019]?s|lelts|ltes|let us|please|can we|could we|can you|could you|i want to|we should)\s+)?(?:(?:focus|focsu|foucs|focs)\s+(?:on|back on)|(?:switch|swich|swtich|move|return)\s+(?:to|back to)|(?:work|working|continue working)\s+on|(?:discuss|revisit|review)|look\s+at|talk\s+about|(?:back|continue)\s+(?:to|with))\s+/i;
+  function resolve(name: string) {
+    // A qualifier such as "Project" may be part of an actual alias.
+    const full = normalize(name);
+    const allowTypo = !/\band\b/i.test(name);
+    const short = full.replace(/^the /, '').replace(/^(?:project|repo(?:sitory)?) /, '')
+      .replace(/ (?:project|repo(?:sitory)?)$/, '');
+    const exact = new Set<string>(), qualified = new Set<string>(), close = new Set<string>();
+    for (const { root, names } of projects) {
+      for (const alias of names) {
+        const candidate = normalize(alias);
+        if (!candidate) { continue; }
+        if (full === candidate) { exact.add(root); }
+        else if (short === candidate) { qualified.add(root); }
+        else if (allowTypo && near(short, candidate)) { close.add(root); }
+      }
+    }
+    return exact.size ? exact : qualified.size ? qualified : close;
+  }
   let latest: string[] | undefined;
-  for (const sentence of request.split(/\n|[.!?]\s+/)) {
+  for (const sentence of request.split(/\n+|[.!?]\s+/)) {
     const value = sentence.trim();
     const cue = prefix.exec(value);
-    if (!cue) { continue; }
-    let rest = value.slice(cue[0].length, cue[0].length + 512).replace(/^the\s+/i, '').replace(/^(?:project|repo(?:sitory)?)\s+/i, '').trim();
-    const roots: string[] = [];
-    let ambiguous = false;
-    for (let member = 0; member < 16; member++) {
-      const matches: { root: string; length: number; exact: boolean }[] = [];
-      for (const project of projects) {
-        for (const name of project.names) {
-          const normalized = normalize(name);
-          if (!normalized) { continue; }
-          const words = normalized.split(' ').length;
-          const tokens = [...rest.matchAll(/[\p{L}\p{N}]+/gu)].slice(0, words);
-          const last = tokens.at(-1);
-          const clean = last && tokens.length === words ? rest.slice(0, last.index! + last[0].length) : '';
-          if (near(normalize(clean), normalized)) { matches.push({ root: project.root, length: clean.length, exact: normalize(clean) === normalized }); }
-        }
-      }
-      const exact = matches.filter(item => item.exact);
-      const ranked = (exact.length ? exact : matches).sort((a, b) => b.length - a.length);
-      const best = ranked[0];
-      if (!best || new Set(ranked.filter(item => item.length === best.length).map(item => item.root)).size !== 1) { ambiguous = true; break; }
-      if (!roots.includes(best.root)) { roots.push(best.root); }
-      rest = rest.slice(best.length).replace(/^\s+(?:repo(?:sitory)?|project)\b/i, '').trim();
-      const connector = /^(?:,\s*(?:and\s+)?|and\s+|&\s*)/i.exec(rest);
-      if (!connector) { break; }
-      rest = rest.slice(connector[0].length).trim();
+    if (!cue) { return; }
+    const target = value.slice(cue[0].length).replace(/[.!?]$/, '').replace(/\s+reply ok$/i, '');
+    // Split explicit lists before normalisation can erase punctuation. A quoted
+    // name or an exact alias containing "and" can still identify one project.
+    const quoted = /^"[^"]+"$/.test(target);
+    if (quoted) {
+      const literal = target.slice(1, -1).toLowerCase();
+      const matches = projects.filter(project => project.names.some(name => name.toLowerCase() === literal));
+      if (matches.length !== 1) { return; }
+      latest = [matches[0].root];
+      continue;
     }
-    if (!ambiguous && roots.length) { latest = roots; }
+    if (!/[,&]/.test(target)) {
+      const whole = resolve(target);
+      if (whole.size > 1) { return; }
+      if (whole.size === 1) { latest = [...whole]; continue; }
+    }
+    const names = target.split(/,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/i);
+    if (names.length < 2 || names.length > 16) { return; }
+    const roots = new Set<string>();
+    for (const name of names) {
+      const matches = resolve(name);
+      if (matches.size !== 1) { return; }
+      roots.add([...matches][0]);
+    }
+    latest = [...roots];
   }
   return latest;
 }
@@ -102,11 +120,16 @@ export class DiscussionReader {
         if (record.type !== 'response_item' || payload?.type !== 'message' || payload.role !== 'user' || !Array.isArray(payload.content)) { continue; }
         const timestamp = Date.parse(record.timestamp);
         if (!Number.isFinite(timestamp) || timestamp > Date.now() + 300000 || timestamp < (cursor.latest?.reportedAt ?? 0)) { continue; }
+        // A restriction in one text part applies to the entire user message.
+        const parts: string[] = [];
         for (const item of payload.content) {
-          if (item?.type !== 'input_text' || typeof item.text !== 'string') { continue; }
-          const roots = detectDiscussion(item.text, projects);
-          if (roots) { cursor.latest = { version: 1, threadId: id, roots, reportedAt: timestamp }; }
+          if (item?.type === 'input_text' && typeof item.text === 'string') {
+            const part = userRequest(item.text);
+            if (part) { parts.push(part); }
+          }
         }
+        const roots = detectRequestFocus(parts.join('\n'), projects);
+        if (roots) { cursor.latest = { version: 1, threadId: id, roots, reportedAt: timestamp }; }
       }
       cursor.offset = lastNewline >= 0 ? start + lastNewline + 1 : start;
       cursor.size = stat.size;
