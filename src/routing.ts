@@ -137,7 +137,7 @@ export async function instructionPaths(main: string, roots: string[], files: str
 }
 
 export async function resolveRouting(args: string[], home = codexHome(), id = process.env.CODEX_THREAD_ID) {
-  if (!id || !await new SessionIndex(home).get(id)) { throw new Error('No verified local VS Code conversation identity.'); }
+  if (!id || !await SessionIndex.lookup(home, id)) { throw new Error('No verified local VS Code conversation identity.'); }
   let target: string | undefined;
   const files: string[] = [];
   for (let index = 0; index < args.length; index++) {

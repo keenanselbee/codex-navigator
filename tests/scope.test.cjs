@@ -11,8 +11,10 @@ const { correctScope } = require('../tools/correct-chat-scope.cjs');
 
 const a = '00000000-0000-0000-0000-000000000001';
 const b = '00000000-0000-0000-0000-000000000002';
-async function fixture() {
-  const root = await fs.mkdtemp(path.join(__dirname, '..', '.codex-temp', 'scope-'));
+async function fixture(t) {
+  const run = require('../tools/test-run.cjs').createTestRun(path.resolve(__dirname, '../.codex-temp'), 'scope-');
+  const root = run.directory;
+  t.after(async () => { run.clean([]); await fs.rmdir(root); });
   const repo = path.join(root, 'Parent');
   await fs.mkdir(repo);
   execFileSync('git', ['init', '--quiet', repo], { windowsHide: true });
@@ -23,6 +25,47 @@ async function fixture() {
   }
   return { root, repo, directory };
 }
+
+test('large session searches verify the latest rollout beyond the old scan limit', async t => {
+  const f = await fixture(t);
+  const latest = 'rollout-2026-09-27T18-28-24-' + a + '_' + b + '.jsonl';
+  const filename = path.join(f.directory, latest);
+  const metadata = source => JSON.stringify({ type: 'session_meta', payload: { id: a, cwd: f.repo, source } });
+  await fs.writeFile(filename, metadata('vscode'));
+  let count = 20000, scans = 0;
+  const open = fs.opendir;
+  t.mock.method(fs, 'opendir', async (dir, options) => {
+    if (dir !== f.directory) return open(dir, options);
+    scans++;
+    const entry = name => ({ name, isDirectory: () => false, isFile: () => true });
+    return (async function* () {
+      yield entry('rollout-2026-09-11T00-00-00-' + a + '.jsonl');
+      for (let i = 0; i < count; i++) yield entry('rollout-' + b + '.jsonl');
+      yield entry(latest);
+    })();
+  });
+  const index = new SessionIndex(f.root);
+  assert.deepEqual(await Promise.all([index.fileFor(a), index.fileFor(b)]),
+    [filename, path.join(f.directory, 'rollout-' + b + '.jsonl')]);
+  assert.equal(scans, 1);
+  assert.equal((await SessionIndex.lookup(f.root, a)).cwd, f.repo);
+  await fs.writeFile(filename, metadata('cli'));
+  assert.equal(await SessionIndex.lookup(f.root, a), undefined);
+  count = 200000;
+  await assert.rejects(SessionIndex.lookup(f.root, a), /Session search exceeded/);
+  index.invalidate();
+  await assert.rejects(index.get(a), /Session search exceeded/);
+  const failedAt = scans;
+  count = 1;
+  index.invalidate();
+  await assert.rejects(index.get(b), /Session search exceeded/);
+  await assert.rejects(index.fileFor(a), /Session search exceeded/);
+  assert.equal(scans, failedAt, 'watcher updates and cached chats respect the backoff');
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 31000);
+  assert.equal((await index.get(b)).id, b);
+  assert.equal(scans, failedAt + 1);
+});
 
 test('legacy manual labels remain pinned while directory guesses remain automatic', () => {
   assert.equal(effectiveMode(undefined, { root: 'file:/a', label: 'A' }), 'pinned');
@@ -39,8 +82,8 @@ test('three labels and overflow preserve primary identity and all tooltip member
   assert.equal(four.members.length, 4);
 });
 
-test('helper keeps conversation IDs independent and refreshes repeated reports', async () => {
-  const f = await fixture();
+test('helper keeps conversation IDs independent and refreshes repeated reports', async t => {
+  const f = await fixture(t);
   const index = new SessionIndex(f.root);
   assert.equal((await index.get(a)).cwd, f.repo);
   await Promise.all([reportScope([f.repo], f.root, a), reportScope(['--clear'], f.root, b)]);
@@ -57,8 +100,8 @@ test('helper keeps conversation IDs independent and refreshes repeated reports',
   await assert.rejects(reportScope([path.dirname(f.repo)], f.root, a));
 });
 
-test('subagent metadata, mismatched identity, and malformed reports fail closed', async () => {
-  const f = await fixture();
+test('subagent metadata, mismatched identity, and malformed reports fail closed', async t => {
+  const f = await fixture(t);
   await fs.writeFile(path.join(f.directory, `rollout-${b}.jsonl`), JSON.stringify({ type: 'session_meta', payload: { id: b, cwd: f.repo, source: { subagent: {} } } }));
   await assert.rejects(reportScope([f.repo], f.root, b), /verified/);
   assert.equal(parseScopeReport({ version: 1, threadId: b, roots: [f.repo], reportedAt: Date.now() }, a), undefined);
@@ -68,8 +111,8 @@ test('subagent metadata, mismatched identity, and malformed reports fail closed'
   assert.equal(await readScopeReport(f.root, a), undefined);
 });
 
-test('user correction stays separate and a fresh identical agent report can supersede it', async () => {
-  const f = await fixture();
+test('user correction stays separate and a fresh identical agent report can supersede it', async t => {
+  const f = await fixture(t);
   await reportScope([f.repo], f.root, a);
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(await correctScope(a, ['--clear'], f.root), true);
@@ -91,9 +134,9 @@ test('rotated filenames retain the conversation identity for indexing and watche
   assert.equal(sessionThreadId('rollout-' + a + '_invalid.jsonl'), undefined);
 });
 
-test('activity follows the newest rotated transcript on cold and cached reads', async () => {
+test('activity follows the newest rotated transcript on cold and cached reads', async t => {
   const { TranscriptActivity } = require('../dist/activity-events');
-  const f = await fixture(), index = new SessionIndex(f.root);
+  const f = await fixture(t), index = new SessionIndex(f.root);
   const original = path.join(f.directory, 'rollout-' + a + '.jsonl');
   const old = path.join(f.directory, 'rollout-2026-09-25T22-03-10-' + a + '.jsonl');
   await fs.rename(original, old);
@@ -118,5 +161,4 @@ test('activity follows the newest rotated transcript on cold and cached reads', 
     Date.now = () => now + 31000;
     assert.equal(await index.fileFor(a), old);
   } finally { Date.now = originalNow; }
-  await fs.rm(f.root, { recursive: true, force: true });
 });

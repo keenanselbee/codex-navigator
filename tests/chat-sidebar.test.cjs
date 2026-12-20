@@ -95,6 +95,34 @@ test('dashboard keeps older activity available, honours hidden chats and leaves 
   } finally { f.sidebar.dispose(); }
 });
 
+test('session exhaustion keeps dashboard titles without carrying stale activity across profiles', async t => {
+  const { SessionSearchLimitError } = require('../dist/scope-store');
+  const f = fixture();
+  t.after(() => f.sidebar.dispose());
+  f.view.visible = false;
+  f.sidebar.readChats = async () => [{ id: f.id, title: 'Saved work', roots: ['repo'], activity: 'working',
+    activeFolder: 'held', activitySampledAt: Date.now(), questionCount: 1 }];
+  await f.sidebar.refresh(true);
+  assert.equal(f.sidebar.dashboardChats[0].activeFolder, 'held');
+  f.sidebar.readChats = async () => { throw new SessionSearchLimitError(); };
+  await f.sidebar.refresh(true);
+  const row = f.sidebar.dashboardChats[0];
+  assert.equal(row.title, 'Saved work');
+  assert.equal(row.activity, 'unknown');
+  assert.equal(row.activeFolder, undefined);
+  assert.equal(row.activitySampledAt, undefined);
+  assert.equal(row.questionCount, 0);
+  f.stored.set('hiddenChats.v1', { [f.id]: 'Saved work' });
+  await f.sidebar.refresh(true);
+  assert.equal(f.sidebar.dashboardChats.length, 0);
+  f.stored.delete('hiddenChats.v1');
+  f.sidebar.readChats = async () => [{ id: f.id, title: 'Recovered' }];
+  await f.sidebar.refresh(true);
+  assert.equal(f.sidebar.dashboardChats[0].title, 'Recovered');
+  f.sidebar.profileChanged();
+  assert.equal(f.sidebar.dashboardChats.length, 0);
+});
+
 test('usage actions toggle live title details without opening a dialog', async () => {
   const f = fixture();
   const selected = { selected: true, usage: { primary: { usedPercent: 25, windowDurationMins: 300 },

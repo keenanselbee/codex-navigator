@@ -4,7 +4,7 @@ import { codexHome, SessionIndex, writeScopeReport } from './scope-store';
 import { sameRoot } from './model';
 
 export async function reportScope(args: string[], home = codexHome(), id = process.env.CODEX_THREAD_ID): Promise<boolean> {
-  if (!id || !(await new SessionIndex(home).get(id))) {
+  if (!id || !(await SessionIndex.lookup(home, id))) {
     throw new Error('No verified local VS Code conversation identity. Scope was not changed.');
   }
   return writeScopeReport(home, id, exactGitRoots(args));

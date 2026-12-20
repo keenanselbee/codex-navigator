@@ -6,6 +6,7 @@ import { ActivitySnapshot } from './activity-events';
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import { RecentConversation, threadIdPattern } from './history';
+import { SessionSearchLimitError } from './scope-store';
 import { ChatGoal } from './chat-goals';
 import { ChatActivity } from './chat-activity';
 import { ColourOptions } from './colour-picker';
@@ -224,7 +225,14 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
         await this.publishState();
       } while (this.dirty && this.visible);
     } catch (error) {
-      this.dashboardSnapshot = [];
+      if (error instanceof SessionSearchLimitError) {
+        // Keep the current profile's saved rows visible, without suggesting
+        // that an old activity sample still verifies a working folder.
+        const hidden = this.saved.get<Record<string, string>>('hiddenChats.v1', {})!;
+        this.dashboardSnapshot = this.dashboardSnapshot.filter(row => !Object.hasOwn(hidden, row.id))
+          .map(row => ({ ...row, activity: 'unknown', activitySampledAt: undefined, activeFolder: undefined,
+            activityDetail: undefined, alertActivity: undefined, questionCount: 0, waitingFor: undefined }));
+      } else { this.dashboardSnapshot = []; }
       await this.view?.webview.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     } finally { this.pending = false; }
   }
@@ -478,7 +486,7 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
 
   profileChanged(): void {
     this.onMonitoringStopped?.();
-    this.profileVersion++; this.rows = []; this.visibleIds = []; this.goals = {}; this.dirty = true;
+    this.profileVersion++; this.rows = []; this.dashboardSnapshot = []; this.visibleIds = []; this.goals = {}; this.dirty = true;
     this.colour?.resolve(undefined); this.colour = undefined;
   }
 

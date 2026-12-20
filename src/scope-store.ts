@@ -60,13 +60,24 @@ export function sessionThreadId(filename: string): string | undefined {
   return /(?:^|[-\\/])([0-9a-f-]{36})(?:_[0-9a-f-]{36})?\.jsonl$/i.exec(filename)?.[1];
 }
 
+export class SessionSearchLimitError extends Error {
+  constructor() { super('Session search exceeded 200,000 entries. Check the local sessions folder.'); }
+}
+
 // Index only standard session directory names; never parse conversation bodies.
 // Limit traversal so a malformed or unusually large store cannot monopolize the host.
 export class SessionIndex {
   private files = new Map<string, string>();
   private metadata = new Map<string, SessionMetadata>();
   private indexedAt = 0;
-  constructor(private home: string) {}
+  private indexing?: Promise<void>;
+  private retryAt = 0;
+  constructor(private home: string, private onlyId?: string) {}
+
+  // One-shot helpers need only one filename, even in a large session store.
+  static lookup(home: string, id: string) {
+    return new SessionIndex(home, id).get(id);
+  }
 
   invalidate() { this.indexedAt = 0; }
 
@@ -74,37 +85,51 @@ export class SessionIndex {
     return await this.get(id) ? this.files.get(id) : undefined;
   }
 
-  async get(id: string): Promise<SessionMetadata | undefined> {
-    if (!threadIdPattern.test(id)) { return; }
-    if (!this.indexedAt || Date.now() - this.indexedAt > 30000) {
-      this.indexedAt = Date.now();
-      const files = new Map<string, string>();
-      let remaining = 20000;
-      const visit = async (directory: string, depth: number): Promise<void> => {
-        let entries;
-        try { entries = await opendir(directory); }
-        catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') { return; } throw error; }
-        for await (const entry of entries) {
-          if (--remaining < 0) { break; }
-          if (entry.isDirectory() && depth < 3 && /^\d{2,4}$/.test(entry.name)) {
-            await visit(path.join(directory, entry.name), depth + 1);
-          } else if (entry.isFile()) {
-            const threadId = sessionThreadId(entry.name);
-            if (threadId && threadIdPattern.test(threadId)) {
-              const previous = files.get(threadId);
-              // Rollout filenames begin with their creation timestamp. Old files
-              // may be touched later, so modification time does not select a turn.
-              if (!previous || entry.name > path.basename(previous)) files.set(threadId, path.join(directory, entry.name));
-            }
+  private async refresh() {
+    const files = new Map<string, string>();
+    let remaining = 200000;
+    const visit = async (directory: string, depth: number): Promise<void> => {
+      let entries;
+      try { entries = await opendir(directory, { bufferSize: 128 }); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') { return; } throw error; }
+      for await (const entry of entries) {
+        // A truncated result could verify an older rollout of the same chat.
+        if (--remaining < 0) throw new SessionSearchLimitError();
+        if (entry.isDirectory() && depth < 3 && /^\d{2,4}$/.test(entry.name)) {
+          await visit(path.join(directory, entry.name), depth + 1);
+        } else if (entry.isFile()) {
+          if (this.onlyId && !entry.name.includes(this.onlyId)) continue;
+          const threadId = sessionThreadId(entry.name);
+          if (threadId && (!this.onlyId || threadId === this.onlyId) && threadIdPattern.test(threadId)) {
+            const previous = files.get(threadId);
+            // Rollout filenames begin with their creation timestamp. Old files
+            // may be touched later, so modification time does not select a turn.
+            if (!previous || entry.name > path.basename(previous)) files.set(threadId, path.join(directory, entry.name));
           }
         }
-      };
-      await visit(path.join(this.home, 'sessions'), 0);
-      for (const cachedId of this.metadata.keys()) {
-        if (files.get(cachedId) !== this.files.get(cachedId)) this.metadata.delete(cachedId);
       }
-      this.files = files;
+    };
+    await visit(path.join(this.home, 'sessions'), 0);
+    for (const cachedId of this.metadata.keys()) {
+      if (files.get(cachedId) !== this.files.get(cachedId)) this.metadata.delete(cachedId);
     }
+    this.files = files;
+  }
+
+  async get(id: string): Promise<SessionMetadata | undefined> {
+    if (!threadIdPattern.test(id)) { return; }
+    // A watcher can invalidate the index on every new rollout. Never let it
+    // trigger repeated full scans or return previously cached metadata on failure.
+    if (Date.now() < this.retryAt) throw new SessionSearchLimitError();
+    if (!this.indexing && (!this.indexedAt || Date.now() - this.indexedAt > 30000)) {
+      this.indexedAt = Date.now();
+      this.indexing = this.refresh().catch(error => {
+        this.invalidate();
+        if (error instanceof SessionSearchLimitError) this.retryAt = Date.now() + 30000;
+        throw error;
+      }).finally(() => { this.indexing = undefined; });
+    }
+    if (this.indexing) await this.indexing;
     if (this.metadata.has(id)) return this.metadata.get(id);
     const filename = this.files.get(id);
     if (!filename) { return; }

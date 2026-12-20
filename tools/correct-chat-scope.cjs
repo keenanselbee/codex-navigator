@@ -5,7 +5,7 @@ const { codexHome, SessionIndex, writeScopeReport } = require('../dist/scope-sto
 const { exactGitRoots } = require('../dist/report-scope');
 
 async function correctScope(id, roots, home = codexHome()) {
-  if (!id || !(await new SessionIndex(home).get(id))) {
+  if (!id || !(await SessionIndex.lookup(home, id))) {
     throw new Error('Choose an existing local VS Code conversation ID.');
   }
   return writeScopeReport(home, id, exactGitRoots(roots), 'corrections');
