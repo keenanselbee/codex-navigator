@@ -39,6 +39,28 @@ test('successful cleanup retains evidence and unlinks a junction without touchin
   assert.equal(fs.readFileSync(sentinel, 'utf8'), 'old evidence');
 });
 
+test('temporary log locks retry and persistent locks preserve the entire profile', t => {
+  const run = createTestRun(fixture(t), 'locked-');
+  const logs = path.join(run.directory, 'profile', 'logs');
+  fs.mkdirSync(logs, { recursive: true });
+  const cache = path.join(run.directory, 'profile', 'cache');
+  fs.writeFileSync(cache, 'fixture');
+  const rename = fs.renameSync;
+  let locks = 6;
+  t.mock.method(Atomics, 'wait', () => 'timed-out');
+  t.mock.method(fs, 'renameSync', (source, target) => {
+    if (source === logs && locks-- > 0) throw Object.assign(new Error('busy logs'), { code: 'EPERM' });
+    return rename(source, target);
+  });
+  assert.throws(() => run.clean([], hostLogEvidence(run.directory)), /busy logs/);
+  assert.equal(locks, 0);
+  assert.ok(fs.existsSync(cache));
+  assert.ok(fs.existsSync(logs));
+  locks = 1;
+  run.clean([], hostLogEvidence(run.directory));
+  assert.deepEqual(fs.readdirSync(run.directory), ['vscode-logs']);
+});
+
 test('failed host logs are flushed and the disposable fixture remains', async t => {
   const run = createTestRun(fixture(t), 'failed-');
   const cache = path.join(run.directory, 'cache');

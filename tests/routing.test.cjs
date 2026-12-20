@@ -17,8 +17,9 @@ test('only redundant automatic labels are hidden, counting nested Git roots sepa
   }
 });
 
-test('routing uses verified chat identity, main first, overrides, explicit focus and bounded nested file paths',async()=>{
+test('routing uses verified chat identity, main first, overrides, explicit focus and bounded nested file paths',async t=>{
   const home=await fs.mkdtemp(path.join(__dirname,'..','.codex-temp','routing-'));
+  t.after(()=>fs.rm(home,{recursive:true,force:true}));
   const parent=path.join(home,'repo'), nested=path.join(parent,'private'), src=path.join(nested,'src');
   await fs.mkdir(src,{recursive:true});
   for(const root of [parent,nested]) execFileSync('git',['init','--quiet',root],{windowsHide:true});

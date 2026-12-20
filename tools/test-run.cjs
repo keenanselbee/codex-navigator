@@ -13,12 +13,16 @@ function createTestRun(scratch, prefix) {
   const resolvedDirectory = fs.realpathSync(directory);
   const owned = fs.lstatSync(directory);
 
-  function clean(keep, evidence = []) {
+  function verifyRun() {
     const current = fs.lstatSync(directory);
     if (!current.isDirectory() || current.dev !== owned.dev || current.ino !== owned.ino
         || fs.realpathSync(directory) !== resolvedDirectory || path.dirname(resolvedDirectory) !== resolvedScratch) {
       throw new Error('Test output moved outside its original scratch directory: ' + directory);
     }
+  }
+
+  function clean(keep, evidence = []) {
+    verifyRun();
     for (const [source, destination] of evidence) {
       const original = path.join(directory, source);
       const relative = path.relative(directory, original);
@@ -27,7 +31,20 @@ function createTestRun(scratch, prefix) {
           || fs.realpathSync(path.dirname(original)) !== path.join(resolvedDirectory, path.dirname(relative))) {
         throw new Error('Test evidence escaped its run: ' + original);
       }
-      fs.renameSync(original, path.join(directory, destination));
+      // Windows can briefly hold VS Code logs open after the host exits.
+      const target = path.join(directory, destination);
+      const logs = source === path.join('profile', 'logs') && destination === 'vscode-logs';
+      for (let attempt = 0; ; attempt++) {
+        try {
+          fs.renameSync(original, target);
+          break;
+        } catch (error) {
+          if (!logs || attempt >= 5 || !['EPERM', 'EBUSY'].includes(error.code)) throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200 * (attempt + 1));
+          verifyRun();
+          if (fs.realpathSync(original) !== original || fs.existsSync(target)) throw error;
+        }
+      }
     }
     for (const name of fs.readdirSync(directory)) {
       if (keep.includes(name) || evidence.some(([, destination]) => destination === name)) continue;
