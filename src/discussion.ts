@@ -32,12 +32,30 @@ export function detectDiscussion(text: string, projects: ProjectName[]): string[
   return detectRequestFocus(userRequest(text), projects);
 }
 
+// Both the sentence and list passes must treat a quoted alias as one name.
+function splitOutsideQuotes(text: string, pattern: RegExp) {
+  const parts: string[] = [];
+  let start = 0;
+  for (const part of text.matchAll(pattern)) {
+    if (part[0].startsWith('"')) continue;
+    parts.push(text.slice(start, part.index).trim());
+    start = part.index + part[0].length;
+  }
+  parts.push(text.slice(start).trim());
+  return parts;
+}
+
 // Only accept complete focus requests. Leave mixed instructions to the agent.
 function detectRequestFocus(request: string, projects: ProjectName[]): string[] | undefined {
   request = request.trim();
   if (!request || request.length > 512 || /~{3}|`{3}/.test(request)) { return; }
   const prefix = /^(?:(?:ok(?:ay)?|yes)[, ]+)?(?:(?:now|instead|next)[, ]+)?(?:(?:let['\u2019]?s|lelts|ltes|let us|please|can we|could we|can you|could you|i want to|we should)\s+)?(?:(?:focus|focsu|foucs|focs)\s+(?:on|back on)|(?:switch|swich|swtich|move|return)\s+(?:to|back to)|(?:work|working|continue working)\s+on|(?:discuss|revisit|review)|look\s+at|talk\s+about|(?:back|continue)\s+(?:to|with))\s+/i;
   function resolve(name: string) {
+    if (name.includes('"')) {
+      const literal = /^"([^"]+)"$/.exec(name)?.[1].toLowerCase();
+      return new Set(projects.filter(project => project.names.some(alias => alias.toLowerCase() === literal))
+        .map(project => project.root));
+    }
     // A qualifier such as "Project" may be part of an actual alias.
     const full = normalize(name);
     const allowTypo = !/\band\b/i.test(name);
@@ -56,28 +74,18 @@ function detectRequestFocus(request: string, projects: ProjectName[]): string[] 
     return exact.size ? exact : qualified.size ? qualified : close;
   }
   let latest: string[] | undefined;
-  for (const sentence of request.split(/\n+|[.!?]\s+/)) {
-    const value = sentence.trim();
+  for (const value of splitOutsideQuotes(request, /"[^"\r\n]*"|\n+|[.!?]\s+/g)) {
     const cue = prefix.exec(value);
     if (!cue) { return; }
     const target = value.slice(cue[0].length).replace(/[.!?]$/, '').replace(/\s+reply ok$/i, '');
-    // Split explicit lists before normalisation can erase punctuation. A quoted
-    // name or an exact alias containing "and" can still identify one project.
-    const quoted = /^"[^"]+"$/.test(target);
-    if (quoted) {
-      const literal = target.slice(1, -1).toLowerCase();
-      const matches = projects.filter(project => project.names.some(name => name.toLowerCase() === literal));
-      if (matches.length !== 1) { return; }
-      latest = [matches[0].root];
-      continue;
-    }
-    if (!/[,&]/.test(target)) {
+    // An exact unquoted alias containing "and" can identify one project.
+    if (!/[,&"]/.test(target)) {
       const whole = resolve(target);
       if (whole.size > 1) { return; }
       if (whole.size === 1) { latest = [...whole]; continue; }
     }
-    const names = target.split(/,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/i);
-    if (names.length < 2 || names.length > 16) { return; }
+    const names = splitOutsideQuotes(target, /"[^"\r\n]*"|,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/gi);
+    if (names.length > 16 || names.some(name => !name)) { return; }
     const roots = new Set<string>();
     for (const name of names) {
       const matches = resolve(name);

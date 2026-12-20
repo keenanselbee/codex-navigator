@@ -51,6 +51,29 @@ test('list separators cannot collapse two roots into one similarly named project
     [{root:'sales', names:['Sales & Marketing']}, {root:'other', names:['Sales Marketing']}]), ['sales']);
 });
 
+test('quoted aliases are exact inside lists and malformed quotes leave labels alone', () => {
+  const catalog = ['Sales', 'Marketing', 'Sales & Marketing', 'Red, Blue', 'Research and Development', 'Tools']
+    .map(root => ({ root, names: [root] }));
+  for (const separator of [' and ', ', ', ' & ', ', and ']) {
+    assert.deepEqual(detectDiscussion('Switch to "Sales & Marketing"' + separator + 'Tools', catalog),
+      ['Sales & Marketing', 'Tools']);
+  }
+  assert.deepEqual(detectDiscussion('Review Tools, "Red, Blue", and "Research and Development"', catalog),
+    ['Tools', 'Red, Blue', 'Research and Development']);
+  for (const name of ['"Sales & Marketing', 'Sales & Marketing"', '"Toolz"', '""', '"Sales" Marketing']) {
+    assert.equal(detectDiscussion('Review ' + name + ' and Tools', catalog), undefined);
+  }
+});
+
+test('sentence breaks apply outside quoted project names only', () => {
+  const catalog = ['Acme Inc. Research', 'Build! Ship? Yes, Tools & Co.', 'Tools'].map(root => ({ root, names: [root] }));
+  assert.deepEqual(detectDiscussion('Switch to "Acme Inc. Research" and Tools', catalog), ['Acme Inc. Research', 'Tools']);
+  assert.deepEqual(detectDiscussion('Review Tools. Now switch to "Build! Ship? Yes, Tools & Co."', catalog),
+    ['Build! Ship? Yes, Tools & Co.']);
+  assert.equal(detectDiscussion('Review "Acme Inc. Research". Leave the label alone.', catalog), undefined);
+  assert.equal(detectDiscussion('Review "Acme Inc. Research and Tools', catalog), undefined);
+});
+
 test('only projects explicitly discussed together receive multiple labels', () => {
   assert.deepEqual(detectDiscussion('Focus on Research and Development',
     [{root:'team', names:['Research and Development']}]), ['team']);
