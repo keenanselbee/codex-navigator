@@ -73,6 +73,16 @@ test('separate folders report both uncommitted paths and outstanding branch chan
   const state = await workFolders(root);
   assert.equal(state.key, await repositoryIdentity(other));
   assert.equal(state.states.length, 2);
+  const { readFileHistory } = require('../dist/dashboard-data');
+  const hash = state.states[1].head;
+  const recent = await readFileHistory(other, hash, '7d');
+  assert.equal(recent.history.length, 2);
+  assert.equal(recent.history[0][2], 'Change a file');
+  assert.deepEqual(recent.history[0][3], ['two words.txt']);
+  assert.equal(recent.limited, false);
+  assert.deepEqual((await readFileHistory(other, hash, '30')).history, recent.history);
+  await assert.rejects(readFileHistory(root, hash, '--all'));
+  await assert.rejects(readFileHistory(root, '--all', '7d'));
   assert.equal(state.states[1].locked, true);
   assert.equal(state.states[1].branch, 'navigator/test');
   assert.deepEqual(state.states[1].committed, ['two words.txt']);
@@ -237,19 +247,24 @@ function dashboardView() {
     if (!nodes.has(id)) nodes.set(id, {
       children: [], set textContent(text) { this.text = text; this.children = []; },
       get textContent() { return this.text; }, append(item) { this.children.push(item); },
+      value: '', classList: { toggle() {} }, getAttribute(name) { return this[name]; }, setAttribute(name, value) { this[name] = String(value); },
+      getBoundingClientRect() { return { top: 0 }; }, insertAdjacentHTML(_, html) { this.innerHTML += html; },
       addEventListener() {}, focus() {}, scrollIntoView() {}, contains() { return false; },
       close() { this.open = false; }, showModal() { this.open = true; }, querySelectorAll() { return []; },
     });
     return nodes.get(id);
   };
+  const views = ['recent', 'active', 'tree', 'size'].map(view => Object.assign(node(view), { dataset: { view } }));
   const context = vm.createContext({
     acquireVsCodeApi: () => ({ postMessage: message => sent.push(structuredClone(message)) }),
-    document: { getElementById: node, createElement: () => node(Symbol()), querySelector: node, querySelectorAll: () => [], addEventListener() {} },
+    document: { getElementById: node, createElement: () => node(Symbol()), querySelector: node,
+      querySelectorAll: selector => selector === '[data-view]' ? views : [], addEventListener() {} },
     window: { addEventListener() {} }, ResizeObserver: class { observe() {} },
   });
   const run = source => vm.runInContext(source, context);
-  for (const file of ['dashboard.js', 'dashboard-images.js', 'dashboard-files.js']) run(fs.readFileSync(path.join(__dirname, '../media', file), 'utf8'));
-  run("selected='id'; renderPrompts=flash=()=>{}; let renders=0; mapSizes=renderFiles=()=>renders++");
+  for (const file of ['dashboard.js', 'dashboard-images.js', 'dashboard-file-model.js',
+    'dashboard-file-views.js', 'dashboard-explore.js', 'dashboard-files.js']) run(fs.readFileSync(path.join(__dirname, '../media', file), 'utf8'));
+  run("selected='id'; renderPrompts=flash=()=>{}; const renderPanel=renderFiles; let renders=0; mapSizes=renderFiles=()=>renders++");
   const load = (notes, revision, extra = {}) => {
     context.data = { key: 'repo', states: [{ edits: [], committed: [] }], head: 'abc', notes, revision, ...extra };
     run('loadProject(data)');
@@ -349,13 +364,199 @@ test('file history indexes paths and folders only when the overview changes', ()
   assert.equal(node('files').hidden, false);
 });
 
-function dashboardHost(root, profiles) {
+test('file views reuse tracked data across work-folder updates and isolate each repository', () => {
+  const { load, run, node, sent } = dashboardView();
+  run('renderFiles=renderPanel');
+  const files = [['dir/b.txt', 13, '2025-01-01', 'b'], ['dir/a.js', 1, '2026-01-01', 'a']];
+  load([''], 0, { files });
+  const html = () => node('results').innerHTML;
+  assert.equal(node('viewPicker').value, 'recent');
+  assert.ok(html().indexOf('a.js') < html().indexOf('b.txt'));
+  node('size').onclick();
+  assert.equal(node('viewPicker').value, 'size');
+  assert.ok(html().indexOf('b.txt') < html().indexOf('a.js'));
+  const collection = run("project().model.select('', '', '')");
+  const dir = collection.tree.folders[0];
+  assert.deepEqual([dir.count, dir.size, dir.latest], [2, 14, '2026-01-01']);
+  assert.equal(collection.files[0][0], 'dir/b.txt');
+  node('viewPicker').value = 'active';
+  node('viewPicker').onchange();
+  assert.equal(node('active')['aria-pressed'], 'true');
+  assert.deepEqual(sent, ['size', 'active'].map(view => ({ type: 'fileView', id: 'id', key: 'repo', view })));
+  const states = [{ edits: ['new.txt', 'dir/a.js'], committed: ['dir/a.js'] }, { edits: ['dir/a.js'], committed: [] }];
+  load([''], 0, { states, fileView: 'size' });
+  assert.match(html(), /new.txt/);
+  assert.match(html(), /2 folders/);
+  assert.equal(run("project().model.select('', '', '').tree"), collection.tree);
+  assert.equal(collection.tree.count, 2);
+  load([''], 0, { states: [{ edits: [], committed: [] }] });
+  assert.match(html(), /No matching files/);
+  load([''], 0, { key: 'another', files: [], fileView: 'obsolete' });
+  assert.equal(node('viewPicker').value, 'recent');
+  assert.notEqual(run("project().model.select('', '', '')"), collection);
+  load([''], 0, { files, fileView: 'tree' });
+  assert.equal(node('viewPicker').value, 'tree');
+  assert.equal(sent.length, 2, 'restoring a view does not trigger a save or Git refresh');
+});
+
+test('directory search has one visible row limit and preserves manual expansion when cleared', () => {
+  const { load, run, node } = dashboardView();
+  run('renderFiles=renderPanel');
+  const files = Array.from({ length: 400 }, (_, i) => ['package' + (i % 20) + '/nested/test' + i + '.js', i, '', '']);
+  load([''], 0, { files, fileView: 'tree' });
+  const count = () => (node('results').innerHTML.match(/class="file"/g) || []).length;
+  assert.equal(count(), 20);
+  assert.doesNotMatch(node('results').innerHTML, /Show more/);
+  run("expanded.add('package0/');renderFiles()");
+  assert.equal(count(), 21);
+  node('search').value = 'TEST';
+  node('search').oninput();
+  assert.equal(count(), 160);
+  assert.match(node('results').innerHTML, /Show more/);
+  run('limit+=200;renderFiles()');
+  assert.equal(count(), 360);
+  node('search').value = '';
+  node('search').oninput();
+  assert.equal(count(), 21);
+  node('groupBy').value = 'ext';
+  run("filterGroup='.js';renderFiles()");
+  assert.equal(count(), 21);
+  run("filterGroup='.ts';renderFiles()");
+  assert.match(node('results').innerHTML, /No matching files/);
+});
+
+test('longer histories keep commits 32 positions apart distinct and count folders once per commit', () => {
+  const { load, run } = dashboardView();
+  const history = Array.from({ length: 40 }, (_, i) => ['id' + i, '', 'entry' + i,
+    i === 0 ? ['a/one', 'a/two'] : i === 32 ? ['a/three'] : []]);
+  load([''], 0, { history });
+  assert.deepEqual([...run("project().model.hits.get('a/')")], [0, 32]);
+  assert.doesNotMatch(run("changeList('a/one')"), /entry32/);
+  assert.match(run("changeList('a/three')"), /entry32/);
+});
+
+test('shared views escape file names, respect filters and step through activity without current edits', () => {
+  const { node, run, load, sent } = dashboardView();
+  run('renderFiles=renderPanel');
+  const history = [['new', '2026-01-02', '<recent>', ['src/one.ts']], ['old', '2026-01-01', 'older', ['src/two.ts']]];
+  const files = [['src/one.ts', 7, '2026-01-02', 'new'], ['src/two.ts', 11, '2026-01-01', 'old'], ['danger/"><img>.html', 300, '', '']];
+  const states = [{ id: 'a', root: 'main', edits: ['src/one.ts', 'tmp.txt'], committed: [] },
+    { id: 'b', edits: [], committed: ['src/one.ts'] }];
+  load([''], 1, { files, history, states, root: 'main' });
+  const html = () => node('results').innerHTML;
+  for (const [id, mark] of Object.entries({ tree: 'dir:src/', flow: 'file:src/one.ts', compact: 'ticks',
+    matrix: 'column:1,2', treemap: 'class="tile"', structure: 'boxNode', skyline: 'tower', sunburst: '<path role="button"' })) {
+    node('viewPicker').value = id;
+    node('viewPicker').onchange();
+    assert.ok(html().includes(mark), id);
+    assert.doesNotMatch(html(), /<img>|NaN|Infinity/);
+    assert.equal(sent.at(-1).view, id);
+  }
+  run("focusDirectory('src/')");
+  assert.match(html(), /one.ts/);
+  assert.doesNotMatch(html(), /danger/);
+  node('pathStatus').value = 'overlap';
+  node('pathStatus').onchange();
+  assert.match(html(), /Overlap/);
+  assert.doesNotMatch(html(), /two.ts/);
+  run("showFile('src/one.ts')");
+  assert.match(node('dcontent').innerHTML, /Compare with HEAD/);
+  run('dismiss(); moveCursor(1)');
+  assert.doesNotMatch(html(), /Overlap|Local edit|new \//);
+  assert.match(html(), /two.ts/);
+  assert.equal(node('pathStatus').disabled, true);
+  run("showFile('src/one.ts')");
+  assert.doesNotMatch(node('dcontent').innerHTML, /Compare with HEAD|recent/);
+  run('dismiss(); moveCursor(-1)');
+  assert.match(html(), /Overlap/);
+  assert.equal(node('pathStatus').disabled, false);
+  node('pathStatus').value = 'all';
+  node('search').value = 'two.ts';
+  node('search').oninput();
+  assert.equal(run("activityFor('src/').last"), 1);
+  assert.equal(run("activityFor('src/').pending"), 0);
+});
+
+test('chart budgets keep small items accessible and empty weights have a list fallback', () => {
+  const { node, run, load } = dashboardView();
+  run('renderFiles=renderPanel');
+  const files = Array.from({ length: 10000 }, (_, i) => [String(i) + '.ts', 0]);
+  load([''], 1, { files, fileView: 'treemap' });
+  node('weight').value = 'count';
+  node('weight').onchange();
+  assert.ok(node('results').innerHTML.match(/class="tile"/g).length <= 96);
+  assert.equal(run('chartGroups[0].length'), files.length - 95);
+  run('groupList(0,0)');
+  assert.match(node('dcontent').innerHTML, /Next/);
+  run('dismiss()');
+  node('weight').value = 'bytes';
+  node('weight').onchange();
+  assert.match(node('results').innerHTML, /View in Folders/);
+  assert.doesNotMatch(node('results').innerHTML, /NaN|Infinity/);
+});
+
+test('range and folder responses must still belong to the current request and HEAD', () => {
+  const { node, run, load, sent } = dashboardView();
+  run('renderFiles=renderPanel');
+  load([''], 1, { files: [['a', 1]] });
+  for (const range of ['30', '7d']) {
+    node('fileRange').value = range;
+    node('fileRange').onchange();
+  }
+  const respond = message => run('explorerResult(' + JSON.stringify(message) + ')');
+  const history = [['first', '2026-01-01', 'first', ['a']]];
+  respond({ ...sent.at(-2), history });
+  respond({ ...sent.at(-1), head: 'other', history });
+  assert.equal(run('fileHistory().length'), 0);
+  respond({ ...sent.at(-1), history, limited: true });
+  assert.equal(run('positionHits("a")[0]'), 0);
+  assert.match(node('timeCaption').textContent, /limit reached/);
+  run("browseDisk('x/');browseDisk('y/')");
+  const disk = { entries: [['x/old', 10, 1, false]], count: 1, bytes: 10, skipped: 0 };
+  respond({ ...sent.at(-2), ...disk });
+  assert.doesNotMatch(node('dcontent').innerHTML, />old</);
+  respond({ ...sent.at(-1), ...disk, entries: [['y/<script>', 10, 1, false]] });
+  assert.match(node('dcontent').innerHTML, /&lt;script&gt;/);
+  load([''], 1, { key: 'different', files: [] });
+  assert.equal(run('fileHistory().length'), 0);
+  assert.equal(node('fileRange').value, '12');
+});
+
+test('folder inspection rejects escapes and links, skips Git internals and bounds its response', async t => {
+  const { checkedDashboardPath, readDiskFolder } = require('../dist/dashboard-data');
+  const base = fixture(t), root = path.join(base, 'checkout'), outside = path.join(base, 'outside');
+  fs.mkdirSync(path.join(root, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'build'));
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'secret'), 'outside');
+  fs.writeFileSync(path.join(root, '.git', 'config'), 'config');
+  fs.writeFileSync(path.join(root, 'build', 'thing'), 'hello');
+  fs.symlinkSync(outside, path.join(root, 'jump'), process.platform === 'win32' ? 'junction' : 'dir');
+  const control = new AbortController();
+  for (const key of ['../', 'build/../', 'jump/', '.GiT/', '/build/', 'bad\\path/', 'C:/', 'build//']) {
+    await assert.rejects(readDiskFolder(root, key, control.signal));
+  }
+  await assert.rejects(checkedDashboardPath(root, 'jump/secret', false));
+  assert.equal(await checkedDashboardPath(root, 'build/thing', false), fs.realpathSync.native(path.join(root, 'build', 'thing')));
+  const info = await readDiskFolder(root, '', control.signal);
+  assert.deepEqual(info.entries, [['build/', 5, 1, true]]);
+  assert.equal(info.limited, false);
+  for (let i = 0; i < 302; i++) fs.writeFileSync(path.join(root, 'build', String(i)), '');
+  const sub = await readDiskFolder(root, 'build/', control.signal);
+  assert.equal(sub.entries.length, 300);
+  assert.equal(sub.omitted, 3);
+  assert.equal(sub.entries[0][0], 'build/thing');
+  control.abort();
+  await assert.rejects(readDiskFolder(root, '', control.signal), { name: 'AbortError' });
+});
+
+function dashboardHost(root, profiles, api = {}) {
   const vm = require('node:vm'), exports = {}, sent = [];
   const data = require('../dist/dashboard-data');
   const folder = { root, head: 'abc', edits: [], committed: [] };
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/dashboard'), 'utf8'), {
-    exports, setTimeout, clearTimeout, clearInterval,
-    require: name => name === 'vscode' ? { workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) } }
+    exports, AbortController, setTimeout, clearTimeout, clearInterval,
+    require: name => name === 'vscode' ? { env: {}, ...api, workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) } }
       : name === './dashboard-data' ? { ...data, workFolders: async () => ({ key: folderKey(root), selected: folder, states: [folder] }),
         readOverview: async () => { throw Error('maxBuffer'); } }
       : name === './work-reservation' ? require('../dist/work-reservation')
@@ -370,6 +571,73 @@ function dashboardHost(root, profiles) {
   host.send = message => sent.push(message);
   return { host, sent };
 }
+
+test('file actions verify the checkout and the selected source before opening or comparing', async t => {
+  const dir = fixture(t), root = path.join(dir, 'test');
+  fs.mkdirSync(root);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, 'empty'), GIT_CONFIG_NOSYSTEM: '1' };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE']) delete env[key];
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.invalid',
+    '-c', 'core.hooksPath=' + path.join(dir, 'empty-hooks'), ...args], { cwd: root, env, windowsHide: true, stdio: 'pipe' });
+  git('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(root, '.gitignore'), 'private.txt\n');
+  fs.writeFileSync(path.join(root, 'tracked.txt'), 'start');
+  git('add', '.');
+  git('commit', '-qm', 'start');
+  fs.writeFileSync(path.join(root, 'tracked.txt'), 'modified');
+  fs.writeFileSync(path.join(root, 'private.txt'), 'ignored');
+  const opened = [], compared = [], warnings = [];
+  const { host, sent } = dashboardHost(root, { shared: () => ({ notes: [''], revision: 0 }) }, {
+    Uri: { file: value => value }, commands: { executeCommand: (...args) => compared.push(args) },
+    extensions: { getExtension: () => ({ exports: { getAPI: () => ({ toGitUri: (uri, head) => [uri, head] }) } }) },
+    window: { showTextDocument: uri => opened.push(uri), showWarningMessage: m => warnings.push(m) },
+  });
+  await host.load(new AbortController().signal);
+  const folders = await workFolders(root);
+  const { key, selected: { head } } = folders;
+  host.panel = { visible: true, dispose() {} };
+  t.after(() => host.dispose());
+  host.current = folders;
+  host.overview = { key, head, data: await readOverview(root, head) };
+  const request = (type, extra) => host.receive({ type, key, id: folderKey(root), head, request: 1, ...extra });
+  await request('inspect', { path: 'private.txt' });
+  await request('inspect', { path: 'tracked.txt', head: 'old' });
+  await request('inspect', { path: 'tracked.txt', key: 'other' });
+  assert.equal(opened.length, 0);
+  await request('inspect', { path: 'tracked.txt' });
+  await request('inspect', { path: 'tracked.txt', diff: true });
+  assert.deepEqual(opened, [fs.realpathSync.native(path.join(root, 'tracked.txt'))]);
+  assert.deepEqual(compared[0].slice(0, 3), ['vscode.diff', [opened[0], head], opened[0]]);
+  await request('history', { range: '30' });
+  assert.equal(sent.at(-1).history.length, 1);
+  await request('diskFolder', { folder: '' });
+  assert.equal(sent.at(-1).count, 3);
+  folders.states[0].checkout = 'changed';
+  await request('inspect', { path: 'tracked.txt' });
+  assert.equal(opened.length, 1);
+  assert.equal(warnings.length, 1);
+});
+
+test('only a valid file view for the selected repository can change its workspace setting', async t => {
+  const root = fixture(t), key = folderKey(root), state = new Map();
+  const { host, sent } = dashboardHost(root, { shared: () => ({ notes: [''], revision: 0 }) });
+  t.after(() => host.dispose());
+  host.context.workspaceState = { get: k => state.get(k), update: (k, v) => v ? state.set(k, v) : state.delete(k) };
+  const load = () => host.load(new AbortController().signal);
+  await load();
+  const select = (view, extra = {}) => host.receive({ type: 'fileView', id: key, key, view, ...extra });
+  await select('bogus');
+  await select('tree', { key: 'other' });
+  await select('tree', { id: 'other' });
+  assert.equal(state.size, 0);
+  await select('tree');
+  assert.equal(state.get('dashboard.fileView.' + key), 'tree');
+  assert.equal(sent.filter(message => message.type === 'data').length, 1);
+  await load();
+  assert.equal(sent.filter(message => message.type === 'data').at(-1).fileView, 'tree');
+  await select('recent');
+  assert.equal(state.size, 0);
+});
 
 test('dashboard persists only valid split proportions and restores workspace defaults on reset', async () => {
   const { host } = dashboardHost('repo', {});

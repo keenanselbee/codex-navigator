@@ -3,6 +3,8 @@ const vscode=acquireVsCodeApi();
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const icons={
+ clock:'M10 2a8 8 0 1 0 .01 0M10 5v5l4 2', expand:'M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5',
+ back:'M13 4l-6 6 6 6', forward:'M7 4l6 6-6 6', play:'M6 4l10 6-10 6Z', pause:'M7 4v12M13 4v12',
  refresh:'M16 8a6.5 6.5 0 1 0 0 5M16 3v5h-5',
  branch:'M5 2v12m0 0a2 2 0 1 0 .1 0M5 12c0-4 10 0 10-6m0 0a2 2 0 1 1 .1 0',
  commit:'M1 10h5m8 0h5M14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
@@ -32,7 +34,8 @@ function bytes(n){
 const dateLabel=dt=>dt?new Date(dt).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
 const btn=(key,label,style='link')=>`<button type="button" data-act="${esc(key)}" class="${style}">${label}</button>`;
 let projects=[],ids=[],recent=[],pins=new Set(),selected='',currentProject,rows=[],recentChanges=[];
-let filesView='recent',expanded=new Set(),pending=new Map(),limit=160,scanning=false;
+const expanded=new Set();
+let filesView='recent',pending=new Map(),editedPaths=new Set(),limit=160,scanning=false;
 const project=()=>currentProject;
 const counts=()=>pending;
 const send=(type,args={})=>vscode.postMessage({type,id:selected,...args});
@@ -108,6 +111,7 @@ $('all').onclick=()=>{
  };
 };
 function modal(title,body){
+ pauseHistory();
  $('dtitle').textContent=title;$('dcontent').innerHTML=body;
  if(!$('popup').open)$('popup').showModal();
  $('popup').scrollTop=0;
@@ -292,6 +296,7 @@ $('scan').onclick=()=>{
  scanning=!scanning;scanState();
 };
 function problem(text){
+ if(document.body?.classList.contains('filesFull'))$('expandFiles').click();
  $('problem').hidden=false;
  $('problem').textContent=text;
  $('help').disabled=$('jump').disabled=true;
@@ -305,7 +310,7 @@ function loadProject(data){
   releaseImages(currentProject?.images);
   currentProject={key:data.key,prompts:data.notes,revision:data.revision};
   loadImages(currentProject,data.images);
-  rows=[];expanded=new Set();filterGroup='';openLegends.clear();filesView='recent';limit=160;
+  rows=[];expanded.clear();collapsedMatches.clear();filterGroup='';openLegends.clear();filesView=validFileView(data.fileView);limit=160;
   $('storage').textContent='';$('search').value='';scanning=false;
   for(const id of ['desk','activity','past','running','files','results'])$(id).scrollTop=0;
   renderPrompts();
@@ -320,17 +325,17 @@ function loadProject(data){
  p.root=data.root;p.states=data.states;p.reservationError=data.reservationError;p.head=data.head;p.stale=data.stale;p.omitted=data.omitted;
  p.canCreate=data.canCreate;p.disk=data.disk;p.overviewUnavailable=data.overviewUnavailable;
  if(changed){
-  p.files=data.files||[];recentChanges=data.history||[];
-  p.index=new Map(p.files.map(f=>[f[0],f]));
-  p.historyIndex=historyIndex(recentChanges);
+  if($('popup').open)dismiss();
+  if(data.overviewUnavailable&&document.body?.classList.contains('filesFull'))$('expandFiles').click();
+  p.model=createFileModel(data.files||[],data.history||[]);
+  recentChanges=p.model.history;
+  resetExplorer(fresh);
   $('fileProblem').hidden=!data.overviewUnavailable;
   $('files').hidden=!!data.overviewUnavailable;
  }
- pending=new Map();
- for(const folder of data.states)for(const file of new Set([...folder.edits,...folder.committed])){
-  if(!pending.has(file))pending.set(file,[]);
-  pending.get(file).push(folder);
- }
+ const previousPending=pending,previousEdits=editedPaths;
+ pending=pendingPaths(data.states);
+ editedPaths=new Set(data.states.flatMap(s=>s.edits));
  const active=data.states.find(f=>f.root===data.root);
  $('branchName').textContent=(active?.branch||'Detached')+' · '+(data.head.slice(0,7)||'No commits');
  $('problem').hidden=true;
@@ -338,7 +343,8 @@ function loadProject(data){
  scanning=!!data.scanning;
  displayActivity();scanState();
  if(changed||diskChanged)mapSizes();
- if(changed||filesView==='active')renderFiles();
+ if(changed||filesView==='active'||!samePending(previousPending,pending)||previousEdits.size!==editedPaths.size||
+   [...editedPaths].some(path=>!previousEdits.has(path)))renderFiles();
 }
 function saveResult(data){
  const p=project();
@@ -379,7 +385,7 @@ window.addEventListener('message',({data})=>{
   projects=data.projects;
   projects.forEach(p=>p.color=['green','amber','blue','violet','aqua','rose'][parseInt(p.id.slice(0,4),16)%6]);
   ids=recent=projects.map(p=>p.id);pins=new Set(projects.filter(p=>p.pinned).map(p=>p.id));
-  if(data.id!==selected){dismiss();problem('Reading repository…')}
+  if(data.id!==selected){pauseHistory();dismiss();problem('Reading repository…')}
   selected=data.id;
   $('repos').replaceChildren();
   if(!selected){problem('Open a local Git repository to get started.');return}
@@ -389,6 +395,7 @@ window.addEventListener('message',({data})=>{
  }
  if(!selected||selected!==data.id)return;
  if(data.type==='data')loadProject(data);
+ if(data.type==='history'||data.type==='diskFolder')explorerResult(data);
  if(data.type==='activity'&&project()){rows=data.rows;project().suggest=data.suggest;project().live=data.live;displayActivity()}
  if(data.type==='noteImage')receiveImage(data);
  if(data.type==='saved')saveResult(data);
@@ -410,18 +417,19 @@ document.addEventListener('click',e=>{
  if(op==='clearReservation'){dismiss();send('clearReservation',{folder:tail[0],generation:tail[1]})}
  if(op==='guide'){dismiss();send('guide',{index:Number(tail[0]),folder:tail[1]})}
  if(op==='file')showFile(k);
- if(op==='pending'){filterGroup='';$('search').value='';chooseView('active');mapSizes()}
+ if(op==='pending'){resetPathFilters();filterGroup='';$('search').value='';chooseView('active');mapSizes()}
  if(op==='locate')locate(k);
  if(op==='reload'){dismiss();releaseImages(currentProject?.images);currentProject=undefined;problem('Reloading…');send('refresh')}
  if(op==='more'){limit+=200;renderFiles()}
  if(op==='todo'){dismiss();appendPrompt('Review '+k)}
  if(op==='dir'){
-  expanded.has(k)?expanded.delete(k):expanded.add(k);
+  const toggled=$('search').value.trim()?collapsedMatches:expanded;
+  toggled.has(k)?toggled.delete(k):toggled.add(k);
   renderFiles();
   [...$('results').querySelectorAll('button')].find(el=>el.dataset.act===b.dataset.act)?.focus({preventScroll:true});
  }
  if(op==='commit'){
-  const item=recentChanges.find(c=>c[0]===k);
+  const item=recentChanges.find(c=>c[0]===k)||fileHistory().find(c=>c[0]===k);
   if(item)modal(item[2],'<p class="mono">'+esc(k)+' · '+dateLabel(item[1])+'</p>'+
    item[3].slice(0,200).map(f=>'<div>'+btn('file:'+f,esc(f),'filelink')+'</div>').join(''));
  }

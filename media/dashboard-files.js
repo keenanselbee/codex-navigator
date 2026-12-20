@@ -1,91 +1,70 @@
 'use strict';
-function folders(list,root=''){
- const map=new Map();
- for(const file of list){
-  const tail=file[0].slice(root.length);
-  if(!tail.includes('/'))continue;
-  const name=root+tail.split('/')[0]+'/';
-  if(!map.has(name))map.set(name,[]);
-  map.get(name).push(file);
- }
- return [...map].map(([path,group])=>[path,group.reduce((a,x)=>a+x[1],0),group.reduce((a,x)=>a>x[2]?a:x[2],''),'',group.length,group]).sort((a,b)=>b[1]-a[1]);
+const hasHistory=()=>fileHistory().length>0&&filesView!=='active';
+const collapsedMatches=new Set();
+const viewButtons=Array.from(document.querySelectorAll('[data-view]'));
+const viewPicker=$('viewPicker');
+for(const button of viewButtons){
+ const option=document.createElement('option');
+ option.value=button.dataset.view;
+ option.textContent=button.textContent;
+ viewPicker.append(option);
+ button.onclick=()=>pickFileView(button.dataset.view);
 }
-const hasHistory=()=>recentChanges.length>0&&filesView!=='active';
-function historyIndex(commits){
- const index=new Map();
- commits.forEach((commit,i)=>{
-  const mark=key=>index.set(key,(index.get(key)||0)|(1<<i));
-  for(const path of commit[3]){
-   mark(path);
-   for(let j=path.indexOf('/');j>=0;j=path.indexOf('/',j+1))mark(path.slice(0,j+1));
-  }
- });
- return index;
+const moreViews=new Map([['flow','Flow'],['compact','Compact'],['matrix','Matrix'],['treemap','Treemap'],
+ ['structure','Structure'],['skyline','Skyline'],['sunburst','Sunburst']]);
+for(const [value,label] of moreViews){
+ const option=document.createElement('option');option.value=value;option.textContent=label;
+ viewPicker.append(option);
+}
+viewPicker.onchange=()=>pickFileView(viewPicker.value);
+function validFileView(view){
+ return moreViews.has(view)||viewButtons.some(button=>button.dataset.view===view)?view:'recent';
+}
+function pickFileView(view){
+ if(!project()?.model)return;
+ chooseView(validFileView(view));
+ send('fileView',{key:project().key,view:filesView});
+ if($('filebar').getBoundingClientRect().top<document.querySelector('header').offsetHeight+4)$('files').scrollIntoView({block:'start'});
 }
 function trace(path){
  if(!hasHistory())return '';
- const hits=project().historyIndex.get(path)||0;
- const matched=recentChanges.map((_,i)=>!!(hits&(1<<i)));
- const n=matched.filter(Boolean).length;
- const label=n+' of the last 12 commits, latest on the right';
- return '<span class="traces" aria-label="'+label+'" title="'+label+'">'+matched.reverse().map(hit=>'<i class="'+(hit?'hit':'')+'"></i>').join('')+'</span>';
+ const n=visibleHistory().length,hits=positionHits(path);
+ const label=hits.length+' of the last '+n+' commits, latest on the right';
+ const count=Math.min(12,n),bits=Array(count).fill('');
+ for(const i of hits)bits[Math.floor((i-Math.max(step,0))*count/n)]='hit';
+ return '<span class="traces" aria-label="'+label+'" title="'+label+'">'+bits.reverse().map(hit=>'<i class="'+hit+'"></i>').join('')+'</span>';
 }
 function changeList(key){
-
- const hits=project().historyIndex.get(key)||0;
- const history=recentChanges.filter((_,i)=>hits&(1<<i));
+ const history=positionHits(key).map(i=>fileHistory()[i]);
  if(!history.length)return '';
- return '<h3>In the last 12 commits</h3><ul class="recents">'+history.map(([id,date,subject])=>'<li><time>'+dateLabel(date)+'</time><span>'+esc(subject)+'</span></li>').join('')+'</ul>';
+ return '<h3>Selected history</h3><ul class="recents">'+history.map(([id,date,subject])=>'<li><time>'+dateLabel(date)+'</time>'+btn('commit:'+id,esc(subject))+'</li>').join('')+'</ul>';
 }
 function showFile(key){
- const item=project().files.find(row=>row[0]===key),owners=counts().get(key)||[];
+ const item=project().model.index.get(key),owners=inPast()?[]:counts().get(key)||[];
  const details=owners.map(f=>'<div class="block"><strong>'+esc(f.branch||'Detached HEAD')+'</strong><p class="mono">'+esc(f.root)+'</p><p>'+(f.edits.includes(key)?'Local change':'Committed on this branch')+'</p></div>').join('');
  modal(key,(item?'<p>'+bytes(item[1])+' tracked</p>':'')+
   (owners.length>1?'<p class="amber">Same path in separate folders. Check the changes before integrating.</p>':'')+
-  details+changeList(key)+'<div class="row">'+(item?btn('locate:'+key,'Show in folders','btn'):'')+btn('todo:'+key,'Add to TODO','btn')+'</div>');
+  details+changeList(key)+'<div class="row wrap">'+
+  (item||owners.some(f=>f.root===project().root&&f.edits.includes(key))?btn('inspect:'+key,'Open file','btn'):'')+
+  (item&&owners.some(f=>f.root===project().root&&f.edits.includes(key))?btn('diff:'+key,'Compare with HEAD','btn'):'')+
+  btn('copyFile:'+key,'Copy path','btn')+(item?btn('locate:'+key,'Show in folders','btn'):'')+btn('todo:'+key,'Add to TODO','btn')+'</div>');
 }
 function fileIcon(name){
  const [type,color]=typeFor(name);
  return ic(type==='Images'?'image':type==='Code'?'code':'file',color);
 }
-function fileRow(f,level,max,tree=false){
- const [path,n,d,hash,count,children]=f;
- const open=expanded.has(path),name=path.replace(/\/$/,'').split('/').pop(),parent=path.includes('/')?path.slice(0,path.lastIndexOf('/')):'';
+function fileRow(f,level,max,tree=false,open=false){
+ const [path,n,,,count]=f,children=count!==undefined;
+ const name=path.replace(/\/$/,'').split('/').pop(),parent=path.includes('/')?path.slice(0,path.lastIndexOf('/')):'';
  const contents=children?ic(open?'open':'chev','sm dim')+ic('folder','amber')+`<span class="dir">${esc(name)}</span><span class="tiny dim">${count}</span>`:fileIcon(name)+`<span class="filepath"><span class="filename">${esc(name)}</span>${!tree&&parent?`<span class="tiny dim">${esc(parent)}/</span>`:''}</span>`;
  const related=filesView==='active'?counts().get(path):null;
- const info=related?'<span class="date '+(related.length>1?'amber':'blue')+'" style="color:var(--'+(related.length>1?'amber':'blue')+')">'+related.length+' folder'+(related.length===1?'':'s')+'</span>':'<span class="date">'+dateLabel(d)+(hash?'<span class="mono brief">'+esc(hash)+'</span>':'')+'</span>';
+ const status=activityFor(path);
+ const latest=fileHistory()[status.last],date=latest?.[1]||'',short=latest?.[0]||'';
+ const info='<span class="date" style="color:'+status.ink+'">'+(related?related.length+' folder'+(related.length===1?'':'s'):
+  status.pending?status.label:dateLabel(date)+(short?'<span class="mono brief">'+esc(short)+'</span>':''))+'</span>';
  const bar=100*Math.log2(1+n/1024)/Math.log2(1+max/1024);
- return `<button class="file" style="--level:${level}" data-act="${children?'dir':'file'}:${esc(path)}" ${children?'aria-expanded="'+open+'"':''}><span class="path">${contents}</span>${trace(path)}${info}
+ return `<button class="file" style="--level:${level};--ink:${status.ink}" title="${esc(path+' / '+status.label)}" data-act="${children?'dir':'file'}:${esc(path)}" ${children?'aria-expanded="'+open+'"':''}><span class="path">${contents}</span>${filesView==='compact'&&children&&hasHistory()?compactTicks(f[5]):trace(path)}${info}
  <span class="bytes"><span class="sizebar"><b style="width:${bar}%"></b></span>${(n===null?'—':bytes(n))}</span></button>`;
-}
-function buildTree(list,base='',level=0){
- const roots=folders(list,base),leaf=list.filter(f=>!f[0].slice(base.length).includes('/')).sort((a,b)=>a[0].localeCompare(b[0]));
- const items=roots.concat(leaf),max=items.reduce((n,f)=>Math.max(n,f[1]),1);
- return items.slice(0,limit).map(f=>fileRow(f,level,max,true)+(f[5]&&expanded.has(f[0])?buildTree(f[5],f[0],level+1):'')).join('');
-}
-const types=[
- ['Code','blue',/\.(?:[cm]?[jt]sx?|css|scss|html?|py|ps1|sh|cmd|bat|java|go|rs|c|cpp|h|cs)$/i],
- ['Images','violet',/\.(?:png|gif|jpe?g|svg|webp|pdn|ico|avif|bmp)$/i],
- ['Docs','aqua',/(?:\.(?:md|mdx|txt|rst|pdf|docx?)|(?:^|\/)(?:license|notice|readme))$/i],
- ['Config','amber',/\.(?:jsonc?|ya?ml|xml|toml|code-workspace|ini|gitignore|vscodeignore|editorconfig|gitattributes)$/i],
- ['Audio','green',/\.(?:wav|mp3|flac|opus|ogg|m4a)$/i],
- ['Video','amber',/\.(?:mp4|mov|webm|mkv)$/i],
- ['Cache','peach',/\.(?:cache|tsbuildinfo)$/i],
- ['Data','rose',/\.(?:jsonl|sqlite|sqlite-wal|sqlite-shm|db|vscdb|dat|sql)$/i],
- ['Logs','lime',/\.log$/i],
- ['Backups','periwinkle',/\.(?:old|backup)$/i],
- ['Packages','blue',/\.(?:zip|tar|gz|tgz|vsix|asar)$/i],
- ['Build output','green',/\.(?:map|exe|node|dll|pdb|wasm)$/i],
- ['Other','muted',/.*/]
-];
-const typeFor=path=>types.find(([,color,match])=>match.test(path));
-function category(path,by){
- if(by==='folder')return path.includes('/')?path.split('/')[0]+'/':'Root files';
- if(by==='ext'){
-  const name=path.split('/').pop(),dot=name.lastIndexOf('.');
-  return dot<=0?'No extension':name.slice(dot).toLowerCase();
- }
- return typeFor(path)[0];
 }
 const fileCount=n=>money.format(n)+(n===1?' file':' files');
 const sumBytes=rows=>rows.reduce((n,f)=>n+f[1],0);
@@ -99,7 +78,7 @@ const stripIds={tracked:'strip',disk:'diskStrip'};
 const zero=()=>({size:0,count:0});
 const inc=(group,n,count)=>{group.size+=n;group.count+=count};
 function inventory(){
- const p=project(),items=p.files.map(([name,size])=>({
+ const p=project(),items=p.model.files.map(([name,size])=>({
   folder:category(name,'folder'),ext:category(name,'ext'),type:category(name,'type'),
   tracked:{size,count:1},disk:zero()
  }));
@@ -140,8 +119,9 @@ function comparison(scope,categoryName){
  const line=g=>'<div class="statLine"><span>'+(g.hue?'<span class="dot" style="--swatch:'+g.hue+'"></span>':'')+esc(g.name)+'</span>'+statistic(g.tracked)+statistic(g.disk)+'</div>';
  const text=p.disk?'On disk includes ignored files and excludes Git metadata and links.':'Calculate the disk total to compare it with tracked files.';
  const filter=categoryName&&total.tracked.count?'<button id="showTracked" class="btn">Show tracked files</button>':'';
- modal(categoryName||'Repository files','<div class="compareStats"><div class="statLine head"><span>'+summaryName[nested]+'</span><span>Tracked</span><span>On disk</span></div>'+line({...total,name:'Total'})+rows.map(line).join('')+'<p>'+text+'</p>'+filter+'</div>');
- if(filter)$('showTracked').onclick=()=>{dismiss();filterGroup=categoryName;$('search').value='';chooseView('recent');applyFilters()};
+ modal(categoryName||'Repository files','<div class="compareStats"><div class="statLine head"><span>'+summaryName[nested]+'</span><span>Tracked</span><span>On disk</span></div>'+line({...total,name:'Total'})+rows.map(line).join('')+'<p>'+text+'</p>'+filter+
+  (scope==='disk'?btn('disk:'+(categoryName&&by==='folder'&&categoryName.endsWith('/')?categoryName:''),'Explore on disk','btn'):'')+'</div>');
+ if(filter)$('showTracked').onclick=()=>{dismiss();resetPathFilters();filterGroup=categoryName;$('search').value='';chooseView('recent');applyFilters()};
 }
 for(const b of document.querySelectorAll('[data-summary]'))b.onclick=()=>comparison(b.dataset.summary);
 function highlightGroup(name){
@@ -199,6 +179,7 @@ function mapSizes(){
  }
 }
 function applyFilters(){
+ collapsedMatches.clear();limit=160;
  for(const el of $('space').querySelectorAll('[data-group][aria-pressed]'))el.setAttribute('aria-pressed',String(el.dataset.group===filterGroup));
  $('strip').classList.toggle('filtering',!!filterGroup);
  renderFiles();
@@ -210,38 +191,84 @@ function applyFilters(){
 $('groupBy').onchange=()=>{filterGroup='';openLegends.clear();mapSizes();applyFilters()};
 metricButtons.forEach(b=>b.onclick=()=>{metric=b.dataset.metric;mapSizes()});
 $('clearGroup').onclick=()=>{filterGroup='';applyFilters()};
-$('clearFiles').onclick=()=>{filterGroup='';$('search').value='';applyFilters()};
+$('clearFiles').onclick=()=>{fileScope='';$('pathStatus').value='all';filterGroup='';$('search').value='';applyFilters()};
+let userWeight='';
 function renderFiles(){
  const p=project(),q=$('search').value.trim().toLowerCase();
- const active=counts();
- const source=filesView==='active'?[...active.keys()].map(name=>p.index.get(name)||[name,null,'','']):p.files;
- const list=source.filter(x=>(filesView!=='active'||active.has(x[0]))&&(!filterGroup||category(x[0],$('groupBy').value)===filterGroup)&&x[0].toLowerCase().includes(q));
- document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===filesView));
- $('match').hidden=!q&&!filterGroup;
+ if(!p?.model)return;
+ const folders=treeViews.has(filesView),chart=chartViews.has(filesView),active=filesView==='active';
+ const filter=inPast()?'all':$('pathStatus').value;
+ const work=filter==='overlap'?new Map([...counts()].filter(([,owners])=>owners.length>1)):
+  active||filter==='pending'?counts():undefined;
+ const extras=!work&&!inPast()&&(folders||chart)?[...counts().keys()].filter(path=>!p.model.index.has(path)):[];
+ const data=p.model.select(q,$('groupBy').value,filterGroup,work,fileScope,extras);
+ const list=data.files;
+ prepareActivity(data,!!(q||filterGroup||work));drawCrumbs();timeControls();
+ if(chart)$('weight').value=userWeight||(filesView==='skyline'||filesView==='treemap'?'bytes':'count');
+ viewButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===filesView));
+ viewPicker.value=filesView;
+ $('fileSort').hidden=!folders;
+ $('weight').hidden=!chart||filesView==='structure';
+ $('fileKey').hidden=!chart&&!folders;
+ $('pendingKey').hidden=$('overlapKey').hidden=inPast();
+ $('timeToggle').hidden=active;
+ $('fileTime').hidden=active||$('timeToggle').getAttribute('aria-expanded')!=='true';
+ $('match').hidden=!q&&!filterGroup&&!work&&!fileScope;
  $('clearGroup').hidden=!filterGroup;$('clearGroup').textContent=filterGroup+' ×';
  $('clearGroup').setAttribute('aria-label','Remove '+filterGroup+' filter');
- $('clearFiles').hidden=!q;
- $('shown').textContent=fileCount(list.length)+' · '+bytes(sumBytes(list));
+ $('clearFiles').hidden=!q&&!filterGroup&&(!filter||filter==='all')&&!fileScope;
+ if(!$('match').hidden)$('shown').textContent=fileCount(list.length)+' · '+bytes(sumBytes(list));
  $('files').classList.toggle('history',hasHistory());
- $('columns').innerHTML='<span>'+(filesView==='tree'?'Folder or file':'File')+'</span>'+(hasHistory()?'<span class="traceheading">Last 12 commits →</span>':'')+'<span>'+(filesView==='active'?'Pending in':'Recent commit')+'</span><span>Size</span>';
- const desc=filesView==='active'?((a,b)=>active.get(b[0]).length-active.get(a[0]).length):filesView==='size'?((a,b)=>b[1]-a[1]):((a,b)=>b[2].localeCompare(a[2])||a[0].localeCompare(b[0]));
- const max=list.reduce((n,f)=>Math.max(n,f[1]),1);
- if(q&&filesView==='tree')for(const f of list.slice(0,limit))for(let j=0;j<f[0].length;j++)if(f[0][j]==='/')expanded.add(f[0].slice(0,j+1));
- $('results').innerHTML=list.length?(filesView==='tree'?buildTree(list):list.sort(desc).slice(0,limit).map(x=>fileRow(x,0,max)).join('')):'<p>No matching files.</p>';
- if(list.length>limit)$('results').insertAdjacentHTML('beforeend',btn('more:','Show more','link'));
+ $('files').setAttribute('data-view-mode',filesView);
+ $('columns').hidden=chart||filesView==='matrix';
+ const period=inPast()?'Through '+fileHistory()[step][0]:'Last '+fileHistory().length+' commits';
+ $('columns').innerHTML='<span>'+(folders?'Folder or file':'File')+'</span>'+
+  (hasHistory()?'<span class="traceheading">'+(filesView==='compact'?'Activity':esc(period)+' →')+'</span>':'')+
+  '<span>'+(active?'Pending in':'Recent commit')+'</span><span>Size</span>';
+ let more=false;
+ chartGroups=[];
+ if(!list.length)$('results').innerHTML='<p>No matching files.</p>';
+ else if(chart||folders){
+  const dir=data.tree.directories.get(fileScope)||data.tree;
+  if(chart)$('results').innerHTML=drawChart(dir);
+  else{
+   const tree=buildTree(dir,!!q);
+   $('results').innerHTML=tree.html;
+   more=tree.more;
+  }
+ }else{
+  const sorted=active?list:filesView==='size'?data.largest:
+   filePeriod||inPast()?orderRows(list,false,'activity'):data.recent;
+  $('results').innerHTML=sorted.slice(0,limit).map(file=>fileRow(file,0,data.max)).join('');
+  more=list.length>limit;
+ }
+ if(more)$('results').insertAdjacentHTML('beforeend',btn('more:','Show more','link'));
 }
 function chooseView(view){
+ pauseHistory();
+ if(view==='active')step=-1;
  limit=160;filesView=view;renderFiles();
  $('results').scrollTop=0;
  $('files').scrollTop=0;
 }
-document.querySelectorAll('[data-view]').forEach(btn=>btn.onclick=()=>{chooseView(btn.dataset.view);if($('filebar').getBoundingClientRect().top<document.querySelector('header').offsetHeight+4)$('files').scrollIntoView({block:'start'})});
-$('search').oninput=renderFiles;
+for(const id of ['search','pathStatus','fileSort','weight']){
+ $(id)[id==='search'?'oninput':'onchange']=()=>{
+  if(id==='weight')userWeight=$(id).value;
+  pauseHistory();collapsedMatches.clear();limit=160;renderFiles();
+  $('results').scrollTop=0;
+ };
+}
 function locate(key){
- dismiss();$('search').value='';expanded=new Set();filterGroup='';mapSizes();
+ dismiss();resetPathFilters();$('search').value='';expanded.clear();filterGroup='';mapSizes();
  for(let i=0;i<key.length;i++)if(key[i]==='/')expanded.add(key.slice(0,i+1));
  chooseView('tree');
- const row=[...$('results').querySelectorAll('button')].find(b=>b.dataset.act==='file:'+key);
+ const findRow=()=>[...$('results').querySelectorAll('button')].find(b=>b.dataset.act==='file:'+key);
+ let row=findRow();
+ if(!row){
+  // A file outside the visible row budget can still be reached directly.
+  $('search').value=key;collapsedMatches.clear();renderFiles();
+  row=findRow();
+ }
  if(row){row.scrollIntoView({block:'center'});row.focus({preventScroll:true})}
 }
 

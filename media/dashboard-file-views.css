@@ -1,0 +1,122 @@
+/* File controls stay in the existing resizable pane. */
+#filebar #viewPicker{display:block}
+#filebar select,#fileRange{font-size:12px;padding:4px 6px;min-height:27px;max-width:100%}
+#filebar{gap:5px 7px}
+#filebar #search{flex:0 1 165px;min-width:80px}
+#timeToggle[aria-expanded=true],#expandFiles[aria-pressed=true]{background:var(--active);color:var(--blue)}
+#fileTime{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:5px 0 9px}
+#fileCursor{flex:1;min-width:70px;accent-color:var(--blue);padding:0}
+#timeCaption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-basis:100%}
+#fileCrumbs{padding:0 0 7px;gap:1px}
+#fileCrumbs button{color:var(--blue);overflow-wrap:anywhere}
+#filesNotice{padding:6px 0;color:var(--amber)}
+@container (max-width:830px){
+ #filebar .tabs{display:none}
+ #filebar #search{flex:1 1 100px}
+}
+body.filesFull{display:block}
+body.filesFull :is(header,aside,.sash,#activity){display:none}
+body.filesFull main,body.filesFull #desk{display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden}
+body.filesFull #files{overflow:auto}
+body.filesFull #results{max-height:none;overflow:visible}
+/* Keep the chart in the space left below the two storage bars. */
+@media(min-width:741px) and (min-height:400px){
+ #files:is([data-view-mode=treemap],[data-view-mode=skyline],[data-view-mode=sunburst]){display:flex;flex-direction:column}
+ #files:is([data-view-mode=treemap],[data-view-mode=skyline],[data-view-mode=sunburst])>:not(#results){flex:none}
+ #files:is([data-view-mode=treemap],[data-view-mode=skyline],[data-view-mode=sunburst]) #results{flex:1 0 215px;container-type:size}
+ #results :is(.skyline,.tiles){height:100cqh}
+ .wheel{--dial-limit:min(100cqh,560px)}
+ #results .keys{max-height:100cqh}
+}
+#fileKey{display:flex;gap:6px 13px;font-size:11.5px;align-items:center;flex-wrap:wrap;color:var(--muted);margin:1px 0 8px}
+#fileKey span{display:inline-flex;align-items:center;gap:5px}
+#fileKey i{height:8px;width:8px;display:inline-block;border-radius:2px}
+#fileKey .gradient{width:55px;background:linear-gradient(90deg,var(--violet),var(--blue),var(--green))}
+#fileKey .edit{background:var(--amber)}
+#fileKey .overlap{background:var(--rose)}
+#fileKey .quietKey{background:var(--muted)}
+#filebar [aria-label="Filter by work folder status"]:disabled{opacity:.65}
+@container(max-width:505px){
+ #filebar{gap:5px}
+ #filebar #search{flex:1 1 calc(100% - 84px);order:2}
+ #filebar :is(#expandFiles,#timeToggle,#match){order:2}
+ #filebar select{flex:1 1 76px;min-width:72px}
+ #filebar #pathStatus{flex-grow:1.1}
+ #filebar #fileSort{flex-grow:1.4}
+ .cells button{color:var(--fg)}
+ .matrixRow{gap:3px}
+}
+@media(forced-colors:active){
+ .cells i[style],.traces i.hit,#results .tower{background:Highlight}
+ .wheel path{stroke:CanvasText;fill:Canvas}
+ .wheel path:is(:focus,:hover){fill:Highlight}
+}
+.diskRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.diskRow .filelink{display:flex;align-items:center;gap:6px;text-align:left;overflow-wrap:anywhere}
+#files:is([data-view-mode=tree],[data-view-mode=flow],[data-view-mode=compact]) .file .path::before{
+ content:"";width:3px;height:13px;flex:none;border-radius:1px;background:var(--ink)
+}
+#files[data-view-mode=compact] .file{min-height:24px;padding-block:2px;font-size:12px}
+.traces{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.traces.ticks{display:flex;gap:1px;overflow:hidden}
+.traces.ticks i{height:9px;min-width:1px;background:var(--ink)}
+.matrixRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%) 35px;gap:12px;align-items:center;width:100%;border-bottom:1px solid var(--line);border-radius:0;padding:6px;text-align:right;font-variant-numeric:tabular-nums}
+.matrixName,.matrixHeading>span:first-child{text-align:left;overflow-wrap:anywhere}
+.matrixName{padding-left:min(calc(var(--level)*15px),50%)}
+.matrixName svg{margin-right:6px}
+.matrixName b{color:var(--ink);font-size:11px}
+.matrixHeading{font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
+.cells{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
+.cells i{border-radius:2px;height:13px;background:color-mix(in srgb,var(--edge) 48%,transparent)}
+.cells button{font-size:11px;justify-content:center;white-space:nowrap;overflow:hidden;padding:4px 0}
+@container(max-width:520px){
+ .matrixRow{grid-template-columns:minmax(0,1fr) 44% 26px;gap:4px}
+ .cells{gap:1px}
+ .cells button{font-size:10px;height:18px;background:var(--line)}
+ .cells button .lastBin{display:none}
+ .cells button:hover{background:var(--active)}
+}
+#results :is(.tile,.tower,.boxNode,.hub,.clusterName,.arcKey){border-radius:2px;overflow:hidden}
+#results :is(.tile,.tower,.boxNode){background:color-mix(in srgb,var(--ink) 14%,var(--bg));border:1px solid color-mix(in srgb,var(--ink) 47%,var(--bg));color:var(--fg)}
+#results :is(.tile,.tower,.boxNode,.arcKey,.clusterName):is(:hover,:focus-visible){
+ background:color-mix(in srgb,var(--ink) 24%,var(--bg));outline:2px solid var(--focus);outline-offset:-2px;z-index:1
+}
+.tiles,.skyline{height:clamp(230px,44vh,600px)}
+.tiles{position:relative}
+#results .tile{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:0;border:1px solid var(--bg);box-shadow:inset 0 3px var(--ink)}
+.tile>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline:7px;width:100%;text-align:left}
+.tile small,.arcKey small{font-size:11px;color:var(--text)}
+.structure{display:grid;grid-template-columns:16% minmax(0,1fr);align-items:center;padding-block:12px}
+.trunk{display:flex;align-items:center}
+.trunk::after{content:"";flex:1;border-top:1px solid var(--edge)}
+.trunk button{max-width:100%;overflow-wrap:anywhere}
+@container(max-width:520px){.trunk::after{display:none}}
+.limb{display:grid;grid-template-columns:42% minmax(0,1fr);align-items:center;position:relative;padding:5px 0 5px 22px;border-left:1px solid var(--edge)}
+.limb::before,.twigs .boxNode::before{content:"";position:absolute;top:50%;left:0;width:22px;border-top:1px solid var(--edge)}
+.twigs{margin-left:16px;padding-left:16px;border-left:1px solid var(--edge);display:flex;flex-direction:column;gap:4px}
+#results .boxNode{display:flex;gap:6px;align-items:center;text-align:left;border-left:3px solid var(--ink);font-size:12px;padding:5px 8px;overflow-wrap:anywhere;min-height:28px}
+#results .twigs .boxNode{overflow:visible;position:relative}
+.twigs .boxNode::before{width:16px;left:-19px}
+.twigs:not(:empty)::before{content:"";position:absolute;top:50%;left:calc(42% + 13px);width:16px;border-top:1px solid var(--edge)}
+.skyline{display:flex;gap:8px;overflow:auto}
+.cluster{min-width:56px;display:flex;flex-direction:column;gap:4px}
+.cluster>div{display:flex;align-items:flex-end;gap:2px;flex:1;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%)}
+#results .tower{flex:1;min-width:0;min-height:5px;background:color-mix(in srgb,var(--ink) 65%,var(--bg));border:0;border-top:2px solid var(--ink);padding:0}
+.clusterName{display:block;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:5px 0}
+.radial{display:grid;grid-template-columns:minmax(0,56%) minmax(0,1fr);gap:14px;align-items:center}
+.wheel{position:relative;max-width:var(--dial-limit,min(65vh,540px));width:100%;margin:auto}
+.wheel svg{display:block;width:100%;height:auto;aspect-ratio:1}
+.wheel path{fill:color-mix(in srgb,var(--ink) 70%,var(--bg));stroke:var(--bg);stroke-width:1;cursor:pointer}
+.wheel path:is(:hover,:focus-visible){stroke:var(--fg);stroke-width:2;fill:var(--ink);outline:none}
+.hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:34%;text-overflow:ellipsis;white-space:nowrap;display:block}
+.keys{max-height:52vh;overflow:auto}
+.arcKey{width:100%;display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:9px;padding:7px 6px;text-align:left}
+.arcKey i{background:var(--ink);height:9px;border-radius:2px}
+.arcKey span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container(max-width:520px){
+ .radial{grid-template-columns:1fr}
+ .structure{display:block}
+ .trunk{margin-bottom:6px}
+ .limb{padding-left:12px}
+ .limb::before{width:12px}
+}

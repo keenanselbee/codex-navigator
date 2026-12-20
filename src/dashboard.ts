@@ -4,7 +4,8 @@ import { lstat, readFile, realpath } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { openSidebarChat, SidebarChat } from './chat-sidebar';
 import { ChatProfiles, type NoteUpload } from './chat-profiles';
-import { diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
+import { checkedDashboardPath, checkoutIdentity, readDiskFolder, readFileHistory,
+  diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
 import { clearReservation, reservations, reviewReservations } from './work-reservation';
 import { localChanges, captureChanges, applyChanges } from './worktree-copy';
 import { readProfiles, selectProfile } from './routing-config';
@@ -59,6 +60,7 @@ export class Dashboard {
   private current?: FolderSnapshot;
   private refreshController?: AbortController;
   private scan?: AbortController;
+  private readonly detailJobs = new Map<string, AbortController>();
   private watched?: vscode.Disposable;
   private timer?: NodeJS.Timeout;
   private debounce?: NodeJS.Timeout;
@@ -106,6 +108,10 @@ export class Dashboard {
       .replace('{{sizes}}', JSON.stringify(sizes))
       .replace('{{css}}', resource('dashboard.css')).replace('{{js}}', resource('dashboard.js'))
       .replace('{{images}}', resource('dashboard-images.js'))
+      .replace('{{fileModel}}', resource('dashboard-file-model.js'))
+      .replace('{{views}}', resource('dashboard-file-views.js'))
+      .replace('{{explore}}', resource('dashboard-explore.js'))
+      .replace('{{viewsCss}}', resource('dashboard-file-views.css'))
       .replace('{{layout}}', resource('dashboard-layout.js')).replace('{{files}}', resource('dashboard-files.js'));
   }
 
@@ -126,6 +132,7 @@ export class Dashboard {
     }, 5000);
   }
   private stop() {
+    this.cancelDetails();
     this.flushNotes();
     clearInterval(this.timer); this.timer = undefined;
     clearTimeout(this.debounce);
@@ -198,13 +205,14 @@ export class Dashboard {
     const group = this.groups.find(item => item.id === id) ?? this.groups[0];
     const projects = this.groups.map(({ id, name, pinned, root }) => ({ id, name, pinned, root }));
     this.send({ type: 'tabs', projects, id: group?.id ?? '' });
-    if (!group) { this.current = undefined; return; }
-    if (this.selected !== group.id) { this.scan?.abort(); this.current = undefined; }
+    if (!group) { this.cancelDetails(); this.current = undefined; return; }
+    if (this.selected !== group.id) { this.cancelDetails(); this.scan?.abort(); this.current = undefined; }
     this.selected = group.id;
     const folders = await workFolders(group.root, signal);
     signal.throwIfAborted();
     const head = folders.selected.head;
     if (this.overview?.head !== head || this.overview.key !== folders.key) {
+      this.cancelDetails();
       this.overview = undefined;
       try {
         const data = await readOverview(group.root, head, signal);
@@ -233,6 +241,7 @@ export class Dashboard {
     this.send({ type: 'data', id: group.id, key: folders.key, root: folders.selected.root, head, states, missingReservations,
       reservationError: !held, canCreate: !!repository?.createWorktree && !!head, omitted: folders.omitted, stale: folders.stale,
       ...(this.overview?.sent ? {} : this.overview?.data), overviewUnavailable: !this.overview,
+      fileView: this.context.workspaceState.get<string>('dashboard.fileView.' + folders.key),
       scanning: !!this.scan, disk, ...notes });
     if (this.overview) this.overview.sent = true;
     this.activity(true);
@@ -398,6 +407,57 @@ export class Dashboard {
     this.send(this.lastSave);
   }
 
+  private cancelDetails() {
+    for (const job of this.detailJobs.values()) job.abort();
+    this.detailJobs.clear();
+  }
+
+  private async fileDetail(group: Group, state: FolderSnapshot, message: any) {
+    const { type, key, head, request } = message;
+    const { root, id } = group;
+    const overview = this.overview;
+    if (!overview || key !== state.key || key !== overview.key || head !== state.selected.head || head !== overview.head
+      || !Number.isSafeInteger(request) || request < 1 || vscode.env.remoteName || !vscode.workspace.isTrusted) return;
+    this.detailJobs.get(type)?.abort();
+    const job = new AbortController();
+    this.detailJobs.set(type, job);
+    const reply = { type, id, key, head, request };
+    const current = () => !job.signal.aborted && this.selected === id && this.current?.key === key
+      && this.current?.selected.head === head && this.panel?.visible && vscode.workspace.isTrusted;
+    try {
+      const identity = await checkoutIdentity(root, job.signal);
+      const here = state.states.find(s => folderKey(s.root) === folderKey(root));
+      if (identity.repo !== key || identity.checkout !== here?.checkout) throw Error('Checkout changed');
+      if (!current()) return;
+      if (type === 'inspect') {
+        const name = message.path;
+        if (typeof name !== 'string') return;
+        const tracked = overview.data.files.some(([p]) => p === name);
+        const edited = here.edits.includes(name);
+        if ((!tracked && !edited) || (message.diff && (!tracked || !edited))) return;
+        const uri = vscode.Uri.file(await checkedDashboardPath(root, name, false));
+        if (!current()) return;
+        if (message.diff) {
+          const api = vscode.extensions.getExtension('vscode.git')?.exports?.getAPI(1);
+          if (!api?.toGitUri) throw Error('Git comparison unavailable');
+          await vscode.commands.executeCommand('vscode.diff', api.toGitUri(uri, head), uri,
+            path.basename(name) + ' (' + head.slice(0, 9) + ' to working file)');
+        } else await vscode.window.showTextDocument(uri, { preview: true });
+      } else {
+        const result = type === 'history' ? await readFileHistory(root, head, message.range, job.signal)
+          : await readDiskFolder(root, message.folder, job.signal);
+        if (current()) this.send({ ...reply, ...result });
+      }
+    } catch {
+      if (current()) {
+        if (type === 'inspect') void vscode.window.showWarningMessage('Could not open this file. Check the working folder and Git access.');
+        else this.send(reply);
+      }
+    } finally {
+      if (this.detailJobs.get(type) === job) this.detailJobs.delete(type);
+    }
+  }
+
   private async receive(message: any) {
     if (!message || typeof message.type !== 'string') return;
     const { type, id } = message;
@@ -452,7 +512,7 @@ export class Dashboard {
     if (type === 'flushNotes') { this.flushNotes(); return; }
     if (!group) return;
     if (type === 'select') {
-      this.current = undefined; this.scan?.abort(); this.selected = id;
+      this.cancelDetails(); this.current = undefined; this.scan?.abort(); this.selected = id;
       this.refresh();
       await this.context.workspaceState.update('dashboard.selected', id);
       return;
@@ -465,6 +525,21 @@ export class Dashboard {
     }
     const state = this.current;
     if (!state || id !== this.selected || !this.repo(group.root) || folderKey(group.root) !== folderKey(state.selected.root)) return;
+    if (type === 'history' || type === 'diskFolder' || type === 'inspect') {
+      await this.fileDetail(group, state, message);
+      return;
+    }
+    if (type === 'fileView') {
+      if (message.key !== state.key || !['recent', 'active', 'tree', 'size', 'flow', 'compact', 'matrix',
+        'treemap', 'structure', 'skyline', 'sunburst'].includes(message.view)) return;
+      try {
+        await this.context.workspaceState.update('dashboard.fileView.' + state.key,
+          message.view === 'recent' ? undefined : message.view);
+      } catch {
+        void vscode.window.showWarningMessage('Could not save the file view for this repository.');
+      }
+      return;
+    }
     if (type === 'chat' && this.activityRows(group).some(row => row.id === message.chat)) await openSidebarChat(message.chat);
     if (type === 'setup') await vscode.commands.executeCommand('codexNavigator.setUp');
     if (type === 'scan') await this.inventory(group.root, id);

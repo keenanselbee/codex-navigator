@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src {{source}} 'unsafe-inline'; script-src 'nonce-{{nonce}}'; base-uri 'none'; form-action 'none'">
 <title>Navigator</title>
 <link rel="stylesheet" href="{{css}}">
+<link rel="stylesheet" href="{{viewsCss}}">
 </head>
 <body>
 <header>
@@ -68,13 +69,45 @@
    </div>
    <div id="filebar" class="row wrap">
     <nav class="tabs" aria-label="File views"><button data-view="recent">Recent</button><button data-view="active">Pending</button><button data-view="tree">Folders</button><button data-view="size">Largest</button></nav>
+    <select id="viewPicker" aria-label="File view" title="Choose a file view"></select>
+    <select id="pathStatus" aria-label="Filter by work folder status">
+     <option value="all">All files</option><option value="pending">Pending</option><option value="overlap">Overlaps</option>
+    </select>
+    <select id="weight" aria-label="Chart weight" hidden>
+     <option value="count">File count</option><option value="bytes">File size</option><option value="hits">Activity</option>
+    </select>
+    <select id="fileSort" aria-label="Sort folders and files" hidden>
+     <option value="default">Default order</option><option value="name">Name</option><option value="size">Size</option><option value="activity">Activity</option>
+    </select>
     <input placeholder="Find a file" id="search" type="search" aria-label="Find a file by path">
+    <button id="timeToggle" aria-expanded="false" aria-controls="fileTime" title="Activity timeline" aria-label="Activity timeline" data-icon="clock"></button>
+    <button id="expandFiles" aria-pressed="false" title="Expand Files" aria-label="Expand Files" data-icon="expand"></button>
     <div id="match" class="row wrap small" hidden>
      <button id="clearGroup" hidden></button>
      <span id="shown" class="dim" role="status"></span>
      <button id="clearFiles" class="link">Clear</button>
     </div>
    </div>
+    <div id="fileTime" hidden>
+     <select id="fileRange" aria-label="Activity history">
+      <option value="12">12 commits</option><option value="30">30 commits</option>
+      <option value="7d">7 days</option><option value="30d">30 days</option><option value="90d">90 days</option>
+     </select>
+     <button id="earlier" aria-label="Previous commit" title="Previous commit" data-icon="back"></button>
+     <button id="playTime" aria-label="Play activity" title="Play activity" data-icon="play"></button>
+     <button id="later" aria-label="Next commit" title="Next commit" data-icon="forward"></button>
+     <input id="fileCursor" type="range" min="0" max="0" value="0" aria-label="Commit in activity timeline">
+     <button id="now" class="link">Now</button>
+     <span id="timeCaption" class="small dim"></span>
+    </div>
+    <div id="fileCrumbs" class="row wrap small" hidden></div>
+    <div id="fileKey" hidden>
+     <span>Older <i class="gradient"></i> Latest</span>
+     <span><i class="quietKey"></i>Outside range</span>
+     <span id="pendingKey"><i class="edit"></i>Pending</span>
+     <span id="overlapKey"><i class="overlap"></i>Overlap</span>
+    </div>
+    <div id="filesNotice" class="small" role="status" hidden></div>
    <div id="columns"></div><div id="results"></div>
   </section>
  </div>
@@ -90,6 +123,9 @@
 <script nonce="{{nonce}}" src="{{js}}"></script>
 <script nonce="{{nonce}}" src="{{images}}"></script>
 <script nonce="{{nonce}}" src="{{layout}}"></script>
+<script nonce="{{nonce}}" src="{{fileModel}}"></script>
+<script nonce="{{nonce}}" src="{{views}}"></script>
+<script nonce="{{nonce}}" src="{{explore}}"></script>
 <script nonce="{{nonce}}" src="{{files}}"></script>
 </body>
 </html>

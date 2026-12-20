@@ -193,6 +193,12 @@ dialog:has(.compareStats){width:min(580px,94vw)}
 .dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:2px;background:var(--swatch)}
 #filebar{position:sticky;top:0;background:var(--bg);padding:5px 0 8px;z-index:2;gap:5px 10px}
 #filebar #search{margin-left:auto}
+#viewPicker{display:none;padding:5px 8px;font-size:12px}
+@container (max-width:480px){
+ #filebar .tabs{display:none}
+ #viewPicker{display:block}
+ #filebar #search{flex:1;min-width:80px}
+}
 #match{flex-basis:100%;gap:6px 10px}
 #clearGroup{background:var(--active);color:var(--blue);padding:2px 6px}
 #clearFiles{padding:2px 6px}

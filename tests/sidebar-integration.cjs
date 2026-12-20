@@ -204,14 +204,55 @@ exports.run = async function (context, fixtureVscode) {
         const initialRun = ${process.env.REPO_COMPANION_TEST_PHASE === 'initial'};
         // Repository order follows chat activity and can change across restart.
         const noteRepo = ${JSON.stringify(require('../dist/dashboard-data').folderKey(path.join(root, 'parent')))};
-        let submitted = false;
+        let submitted = false, fileViews;
         window.addEventListener('message', ({data}) => {
           if (data.type === 'tabs' && data.id !== noteRepo) send('select', {id: noteRepo});
           if (data.type === 'data' && data.id === noteRepo && !submitted) {
             const box = document.querySelector('#todos textarea');
             if (!box) return;
             submitted = true;
+            const picker = document.getElementById('viewPicker');
             if (initialRun) {
+              const desk = document.getElementById('desk'), tabs = document.querySelector('#filebar .tabs');
+              const visible = element => getComputedStyle(element).display !== 'none';
+              const original = desk.style.cssText;
+              desk.style.maxWidth = 'none';
+              desk.style.width = '360px';
+              const narrow = visible(picker) && !visible(tabs) && picker.clientWidth >= 70;
+              picker.value = 'size';
+              picker.dispatchEvent(new Event('change'));
+              desk.style.width = '1020px';
+              const wide = visible(picker) && visible(tabs);
+              const synced = tabs.querySelector('[data-view="size"]').getAttribute('aria-pressed') === 'true';
+              const sample = [['src/example.ts', 235, '2026-01-01', 'e'], ['doc.txt', 20, '', '']];
+              const savedModel = project().model, savedHistory = recentChanges;
+              recentChanges = [['e', '2026-01-01', 'Example', ['src/example.ts']]];
+              project().model = createFileModel(sample, recentChanges);
+              const marks = { flow: '.file', compact: '.ticks', matrix: '.matrixHeading', structure: '.boxNode',
+                treemap: '.tile', skyline: '.tower', sunburst: '.wheel path' };
+              const drawn = Object.entries(marks).every(([mode, selector]) => {
+                picker.value = mode;
+                picker.dispatchEvent(new Event('change'));
+                const mark = document.querySelector('#results ' + selector);
+                const bounds = mark?.getBoundingClientRect();
+                return bounds && bounds.width > 0 && bounds.height > 0;
+              });
+              const arc = document.querySelector('.wheel path[data-act="scope:src/"]');
+              arc?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+              const drilled = fileScope === 'src/' && !document.getElementById('fileCrumbs').hidden;
+              focusDirectory('');
+              document.getElementById('timeToggle').click();
+              document.getElementById('earlier').click();
+              const rewind = document.getElementById('timeCaption').textContent.includes('Example');
+              document.getElementById('timeToggle').click();
+              document.getElementById('expandFiles').click();
+              const expanded = !visible(document.getElementById('activity'));
+              document.getElementById('expandFiles').click();
+              project().model = savedModel;
+              recentChanges = savedHistory;
+              tabs.querySelector('[data-view="tree"]').click();
+              fileViews = { narrow, wide, synced, drawn, drilled, rewind, expanded, selected: picker.value };
+              desk.style.cssText = original;
               // The isolated host can start too narrow to display all three dividers.
               send('layout', { sizes: { history: 0.45, activity: 0.35, todo: 0.25 } });
               const canvas = document.createElement('canvas');
@@ -235,7 +276,7 @@ exports.run = async function (context, fixtureVscode) {
                 if (!image) return;
                 observer.disconnect();
                 image.loading = 'eager';
-                image.decode().then(() => send('fixture:dashboard', { text: box.value, splits,
+                image.decode().then(() => send('fixture:dashboard', { text: box.value, splits, fileView: picker.value,
                   width: image.naturalWidth, height: image.naturalHeight,
                   reserved: document.getElementById('overlap').textContent.includes('Folder reserved by') }));
               };
@@ -244,15 +285,19 @@ exports.run = async function (context, fixtureVscode) {
               ready();
             }
           }
-          if (data.type === 'saved' && initialRun && data.edit === 4) send('fixture:dashboard', { saved: data.saved });
+          if (data.type === 'saved' && initialRun && data.edit === 4) send('fixture:dashboard', { saved: data.saved, fileViews });
         });
       </script></body>`);
     };
     try {
       await vscode.commands.executeCommand('codexNavigator.dashboard');
       await until(() => dashboardResult, 'dashboard rendered and notes accessible');
-      if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') assert.equal(dashboardResult.saved, true);
-      else {
+      if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') {
+        assert.equal(dashboardResult.saved, true);
+        assert.deepEqual(dashboardResult.fileViews, { narrow: true, wide: true, synced: true,
+          drawn: true, drilled: true, rewind: true, expanded: true, selected: 'tree' });
+      } else {
+        assert.equal(dashboardResult.fileView, 'tree', 'restore repository file view on restart');
         assert.equal(dashboardResult.text, 'Fixture note');
         assert.equal(dashboardResult.reserved, true, 'reservation survives a full host restart');
         const home = process.env.CODEX_HOME;
@@ -355,7 +400,7 @@ exports.run = async function (context, fixtureVscode) {
       fs.writeFileSync(windowMarker('verify-free'), '{}');
       await until(() => windowReached('passed'), 'second window remains free with a malformed legacy licence record');
       fs.writeFileSync(path.join(root, 'result-restart.json'), JSON.stringify({ phase:'restart', passed:true, vscode:vscode.version,
-        verified:['account menu opens from toolbar after restart with keyboard controls and escaped metadata', 'saved synthetic account survives real VS Code SecretStorage process restart and can be forgotten', 'unused legacy licence record survives real VS Code process restart', 'startup chat view restored before live metadata', 'second real window remains free despite malformed legacy licence state', 'new workspace shares Default labels and saved chats', 'two real windows merge independent organisation edits'],
+        verified:['dashboard restores the selected repository file view', 'account menu opens from toolbar after restart with keyboard controls and escaped metadata', 'saved synthetic account survives real VS Code SecretStorage process restart and can be forgotten', 'unused legacy licence record survives real VS Code process restart', 'startup chat view restored before live metadata', 'second real window remains free despite malformed legacy licence state', 'new workspace shares Default labels and saved chats', 'two real windows merge independent organisation edits'],
         notificationClick: 'External CLI activation from a second window reached the originating window and exact chat URI.',
         scope:'Same isolated local profile after full host exit. No uninstall/reinstall or provider requests.' }, null, 2));
       return;
@@ -1016,7 +1061,7 @@ exports.run = async function (context, fixtureVscode) {
     await vscode.commands.executeCommand('codexNavigator.refreshInstructionRouting');
     assert.equal(JSON.parse(fs.readFileSync(routingRecord,'utf8')).enabled,false,'routing removal remains available');
     const result = { phase: 'initial', passed: true, vscode: vscode.version,
-      verified: [...setupChecks, 'profile create/copy/switch preserves independent organisation and routing', 'frame height fitting with bounded row expansion', 'saved chats available before hook approval', 'hook outages preserve established chats with nonblocking diagnosis', 'shared custom-label colours and explicit chat overrides', 'Navigator rename and original-title lookup/search/reset', 'natural visible count below and above eight', 'complete rows without scroll or Show more',
+      verified: [...setupChecks, 'dashboard file views render, keyboard drill-down and activity rewind work, and expansion and responsive tabs stay in sync', 'profile create/copy/switch preserves independent organisation and routing', 'frame height fitting with bounded row expansion', 'saved chats available before hook approval', 'hook outages preserve established chats with nonblocking diagnosis', 'shared custom-label colours and explicit chat overrides', 'Navigator rename and original-title lookup/search/reset', 'natural visible count below and above eight', 'complete rows without scroll or Show more',
         'native recency order independent of activity', 'recency outage preserves order', 'whole-panel pointer ordering hold', 'safe title text', 'coloured label text', 'automatic distinct repository colours', 'multi-repo Auto default', 'Automatic versus No colour picker', 'star control', 'search',
         'height-driven layouts', 'width-dependent columns', 'resize preserves focus', 'column and fitted row counts survive webview reload', 'native header search',
         'native extension URI dispatch', 'both sidebar views visible', 'no patch bridge',

@@ -259,10 +259,47 @@ limited. Widen the tab to restore your layout.
 - **Tracked** uses the last commit. **On disk** counts files in the displayed
   checkout, including ignored files and excluding Git metadata and links.
   Choose **Calculate on disk** for a scan. Refresh the dated result as needed.
-  Group both bars by folder, type, or extension. **Recent** covers the last
-  12 commits. Select a file for history and an option to add a TODO. If Git cannot
-  load the file list or history, chats and notes remain available. Use
-  **Refresh dashboard** to retry.
+  Group both bars by folder, type, or extension.
+  Select **On disk** and then **Explore on disk** to inspect a folder.
+  This reads file names and sizes on demand. The dialog lists up to 300
+  items and marks partial scans after 25,000 entries or six seconds.
+- **Files** starts on **Recent**. The dropdown includes every view, even
+  when the quick tabs fit. Navigator remembers the view per repository in
+  this workspace. Choose **Expand Files** to use the whole editor tab.
+
+### Exploring files
+
+| View | Use it to |
+| --- | --- |
+| Recent, Pending, Largest | Find recent commits, work across folders, or large tracked files. |
+| Folders | Open a directory tree. Search expands matching paths. Clearing the search restores your previous branches. |
+| Flow | Preview up to three active files under each closed folder. Shared paths and pending changes come first. |
+| Compact | Compare the mix of older, recent, and pending files in each folder. |
+| Matrix | Compare folders across commits. Select a column heading to see the commits and paths in it. |
+| Treemap | See which files and folders account for the most space. |
+| Structure | Follow connections between a directory, its folders, and their children. |
+| Skyline | Compare bars within each folder. Size uses a logarithmic scale so smaller files stay visible. |
+| Sunburst | Explore two levels at a time. Select a segment or a name beside the chart. |
+
+Choose size, file count, or activity in Treemap, Skyline, or Sunburst.
+Activity counts commits touching a path in the selected range. A commit
+counts once per folder even if several files changed. Choose a folder to
+look inside, use the path above the chart to go back, or open a group of
+small items to see the rest. **Overlaps** shows paths changed in more
+than one work folder. Check the changes before assuming a conflict.
+
+Select a file to see its history, copy its relative path, or add a TODO.
+You can open an available file in the selected checkout. **Compare with
+HEAD** compares a locally edited tracked file with its last committed
+version. If Git cannot load an overview, chats and notes stay available.
+Use **Refresh dashboard** to retry.
+
+The clock opens **Activity timeline**. Start with the latest 12 commits
+or request 30 commits or 7, 30, or 90 days. Day ranges show at most 120
+commits. Matrix groups longer ranges into 12 columns with the newest on
+the right. Play or step through activity on the current file tree.
+Pending changes disappear during playback. **Now** restores them.
+The timeline leaves your checkout untouched.
 
 ### Working in parallel
 

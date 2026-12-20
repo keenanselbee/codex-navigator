@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, readdir, realpath } from 'node:fs/promises';
+import { lstat, opendir, readdir, realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -136,14 +136,15 @@ export async function workFolders(root: string, signal?: AbortSignal) {
   return { key, selected, states, registered: result.registered, stale: result.stale, omitted: result.folders.length - inspected.length };
 }
 
-export async function readOverview(root: string, head: string, signal?: AbortSignal): Promise<Overview> {
-  if (!head) return { files: [], history: [] };
-  const [tree, log] = await Promise.all([
-    gitRead(root, ['ls-tree', '-rlz', head], signal),
-    gitRead(root, ['log', '-12', '--no-renames', '--format=%x00%H%x00%aI%x00%s', '--name-only', '-z', head], signal),
-  ]);
+export async function readFileHistory(root: string, head: string, range: string, signal?: AbortSignal) {
+  if (!['12', '30', '7d', '30d', '90d'].includes(range)) throw Error('Unknown history range');
   const history: Commit[] = [];
-  const recent = new Map<string, Commit>();
+  if (!head) return { history, limited: false };
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)) throw Error('Invalid commit');
+  const dateRange = range.endsWith('d');
+  const bounds = dateRange ? ['-121', '--since=' + range.slice(0, -1) + '.days.ago'] : ['-' + range];
+  const log = await gitRead(root, ['log', ...bounds, '--no-renames', '--format=%x00%H%x00%cI%x00%s',
+    '--name-only', '-z', head, '--'], signal);
   const tokens = log.split('\0');
   for (let i = 0; i < tokens.length; i++) {
     if (!tokens[i] && /^[a-f0-9]{40,64}$/.test(tokens[i + 1])) {
@@ -152,8 +153,20 @@ export async function readOverview(root: string, head: string, signal?: AbortSig
       const last = history[history.length - 1];
       const file = tokens[i].replace(/^\n/, '');
       last[3].push(file);
-      if (!recent.has(file)) recent.set(file, last);
     }
+  }
+  return { history: history.slice(0, 120), limited: history.length > 120 };
+}
+
+export async function readOverview(root: string, head: string, signal?: AbortSignal): Promise<Overview> {
+  if (!head) return { files: [], history: [] };
+  const [tree, { history }] = await Promise.all([
+    gitRead(root, ['ls-tree', '-rlz', head], signal),
+    readFileHistory(root, head, '12', signal),
+  ]);
+  const recent = new Map<string, Commit>();
+  for (const commit of history) {
+    for (const file of commit[3]) if (!recent.has(file)) recent.set(file, commit);
   }
   const files: Tracked[] = [];
   for (const entry of tree.split('\0')) {
@@ -165,6 +178,69 @@ export async function readOverview(root: string, head: string, signal?: AbortSig
     files.push([name, length, commit?.[1] ?? '', commit?.[0] ?? '']);
   }
   return { files, history };
+}
+
+// Accept only ordinary, checkout-relative files and folders. A path shown in
+// a previous snapshot might have become a symlink or junction since then.
+export async function checkedDashboardPath(root: string, relative: string, directory: boolean) {
+  if (typeof relative !== 'string') throw Error('Invalid path');
+  const parts = relative ? relative.split('/') : [];
+  if (directory && parts.length && parts.pop() !== '') throw Error('Expected a folder');
+  if (!directory && !parts.length) throw Error('Expected a file');
+  let current = await realpath(root);
+  for (const [i, name] of parts.entries()) {
+    if (!name || /[\\:\0]/.test(name) || /^(?:\.{1,2}|\.git)$/i.test(name)
+      || (process.platform === 'win32' && /[. ]$/.test(name))) throw Error('Invalid path');
+    current = path.join(current, name);
+    const info = await lstat(current);
+    if (info.isSymbolicLink() || (directory || i < parts.length - 1 ? !info.isDirectory() : !info.isFile())) {
+      throw Error('Unavailable path');
+    }
+  }
+  if (normalized(await realpath(current)) !== normalized(current)) throw Error('Path changed');
+  return current;
+}
+
+// A separate, bounded scan for a single open dialog. Do not persist names
+// of ignored files or enumerate a link target.
+export async function readDiskFolder(root: string, folder: string, signal: AbortSignal) {
+  type Entry = [string, number, number, boolean];
+  const base = await checkedDashboardPath(root, folder, true);
+  const entries: Entry[] = [];
+  const stack: [string, Entry?][] = [[base]];
+  const deadline = Date.now() + 6000;
+  let visited = 0, count = 0, bytes = 0, skipped = 0, limited = false;
+  scan: while (stack.length) {
+    signal.throwIfAborted();
+    const [dir, parent] = stack.pop()!;
+    try {
+      if (!(await lstat(dir)).isDirectory() || normalized(await realpath(dir)) !== normalized(dir)) {
+        skipped++;
+        continue;
+      }
+      for await (const item of await opendir(dir)) {
+        signal.throwIfAborted();
+        if (++visited > 25000 || Date.now() > deadline) { limited = true; break scan; }
+        if (item.name.toLowerCase() === '.git' || item.isSymbolicLink()) continue;
+        const filename = path.join(dir, item.name);
+        if (item.isDirectory()) {
+          const row: Entry = parent ?? [folder + item.name + '/', 0, 0, true];
+          if (!parent) entries.push(row);
+          stack.push([filename, row]);
+        } else if (item.isFile()) {
+          const info = await lstat(filename).catch(() => undefined);
+          if (!info?.isFile()) { skipped++; continue; }
+          bytes += info.size;
+          count++;
+          if (parent) { parent[1] += info.size; parent[2]++; }
+          else entries.push([folder + item.name, info.size, 1, false]);
+        }
+      }
+    } catch { signal.throwIfAborted(); skipped++; }
+  }
+  entries.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return { folder, entries: entries.slice(0, 300), bytes, count, skipped, limited,
+    omitted: Math.max(0, entries.length - 300) };
 }
 
 // Retain only aggregated counts, including a type for special extensionless files.
