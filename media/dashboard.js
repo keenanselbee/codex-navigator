@@ -122,6 +122,7 @@ function reservationReview(id,record){
 function foldersDialog(){
  const p=project();
  if(!p)return;
+ const reused=new Set((p.missingReservations||[]).flatMap(r=>r.replaced?[r.replaced.folder]:[]));
  const html=p.states.map((f,i)=>{
   const changed=[...new Set([...f.edits,...f.committed])];
   const summary=f.unavailable?'Unavailable':f.edits.length+' local paths · '+f.committed.length+' paths on this branch';
@@ -129,9 +130,11 @@ function foldersDialog(){
    '<p class="mono">'+esc(f.root)+'</p><p>'+summary+'</p><p class="small">'+esc(f.routing)+' · '+
    (f.upstream?esc(f.upstream)+' · '+f.ahead+' ahead · '+f.behind+' behind':'No upstream')+'</p>'+
    '<div class="folderFiles">'+changed.slice(0,100).map(file=>'<div>'+btn('file:'+file,esc(file),'filelink')+'</div>').join('')+'</div>'+
-   (f.unavailable?'':f.reservation?reservationReview(f.id,f.reservation):btn('guide:'+i+':'+f.id,'Use this folder','btn'))+'</div>';
+   (f.unavailable||p.reservationError?'':f.reservation?reservationReview(f.id,f.reservation):
+    reused.has(f.id)?'<p>Review the previous reservation above.</p>':btn('guide:'+i+':'+f.id,'Use this folder','btn'))+'</div>';
  }).join('');
- const missing=(p.missingReservations||[]).map(r=>'<div class="block"><strong>Missing work folder</strong>'+
+ const missing=(p.missingReservations||[]).map(r=>'<div class="block">'+
+  (r.replaced?'<strong>Work folder path reused</strong><p class="mono">'+esc(r.replaced.root)+'</p>':'<strong>Missing work folder</strong>')+
   reservationReview(r.id,r)+'</div>').join('');
  modal('Work folders','<p>Keep one editing chat per folder. Start at the last commit for independent work, or copy your saved changes into the new folder.</p>'+
   (p.canCreate?'<button class="btn primary" id="create">Start separate work</button>':'')+missing+html+
@@ -178,7 +181,9 @@ function displayActivity(){
  }
  const reservation=p.states.find(f=>f.root===p.root)?.reservation;
  if(p.reservationError)warnings.push('<div class="notice">Could not read folder reservations. Check before editing.</div>');
- if(p.missingReservations?.length)warnings.push('<div class="notice">Missing work folder with a reservation. '+btn('folders:','Review folders')+'</div>');
+ if(p.missingReservations?.length)warnings.push('<div class="notice">'+
+  (p.missingReservations.some(r=>r.replaced)?'A previous checkout still has a reservation. ':'Missing work folder with a reservation. ')+
+  btn('folders:','Review folders')+'</div>');
  if(reservation){
   warnings.push('<div class="row wrap"><span class="small">Folder reserved by '+esc(reservation.title||'a local chat')+'</span>'+
    btn('folders:','Review folders','link')+(p.canCreate?btn('prepare:'+esc(reservation.generation),'Prepare separate folder','link'):'')+'</div>');

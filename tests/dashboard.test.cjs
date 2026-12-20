@@ -260,16 +260,28 @@ function dashboardView() {
 
 test('Work folders offers review for a missing reservation and removes it on refresh', () => {
   const { load, run, node } = dashboardView();
-  const states = [{ head: 'abc', edits: [], committed: [], root: 'main' }];
+  const states = [{ id: 'current', head: 'abc', edits: [], committed: [], root: 'main' }];
   load([''], 0, { states, missingReservations: [{ id: 'absent', generation: 'hash', title: '<task>', started: 1 }] });
   run('displayActivity(); foldersDialog()');
   assert.match(node('overlap').innerHTML, /missing work folder/i);
   assert.match(node('dcontent').innerHTML, /&lt;task&gt;/);
   assert.match(node('dcontent').innerHTML, /clearReservation:absent:hash/);
+  load([''], 0, { states, missingReservations: [{ id: 'reused', generation: 'claim', started: 1,
+    replaced: { folder: 'current', root: '<new folder>' } }] });
+  run('displayActivity(); foldersDialog()');
+  assert.match(node('dcontent').innerHTML, /Work folder path reused/);
+  assert.match(node('dcontent').innerHTML, /&lt;new folder&gt;/);
+  assert.match(node('dcontent').innerHTML, /clearReservation:reused:claim/);
+  assert.doesNotMatch(node('dcontent').innerHTML, /Use this folder/);
+  assert.doesNotMatch(node('overlap').innerHTML, /missing work folder/i);
+  load([''], 0, { states, reservationError: true });
+  run('foldersDialog()');
+  assert.doesNotMatch(node('dcontent').innerHTML, /Use this folder/);
   load([''], 0, { states, missingReservations: [] });
   run('displayActivity(); foldersDialog()');
   assert.doesNotMatch(node('overlap').innerHTML, /missing work folder/i);
   assert.doesNotMatch(node('dcontent').innerHTML, /clearReservation/);
+  assert.match(node('dcontent').innerHTML, /Use this folder/);
 });
 
 test('a stale delete dialog cannot remove the note now occupying the same position', () => {

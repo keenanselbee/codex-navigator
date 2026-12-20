@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { openSidebarChat, SidebarChat } from './chat-sidebar';
 import { ChatProfiles, type NoteUpload } from './chat-profiles';
 import { diskStats, DiskStats, folderKey, gitRead, Overview, readOverview, repositoryIdentity, workFolders } from './dashboard-data';
-import { clearReservation, reservations } from './work-reservation';
+import { clearReservation, reservations, reviewReservations } from './work-reservation';
 import { localChanges, captureChanges, applyChanges } from './worktree-copy';
 import { readProfiles, selectProfile } from './routing-config';
 import { instructionPaths, readRoutingSnapshots } from './routing';
@@ -215,7 +215,7 @@ export class Dashboard {
     const available = folders.states.filter(folder => !folder.unavailable);
     const profiles = available.length ? routingProfiles(this.home, available.map(folder => folder.root)) : undefined;
     let held: ReturnType<typeof reservations> | undefined;
-    try { held = reservations(this.home, folders.key, this.chats()); } catch { /* Keep other Git data available. */ }
+    try { held = await reviewReservations(this.home, folders, this.chats(), signal); } catch { signal.throwIfAborted(); }
     const missingReservations = Array.from(held ?? []).flatMap(([id, record]) =>
       folders.registered.has(id) ? [] : [{ id, ...record }]);
     const states = await Promise.all(folders.states.map(async folder => ({ ...folder, id: folderKey(folder.root),
@@ -263,18 +263,22 @@ export class Dashboard {
   private async reviewReservation(state: FolderSnapshot, id: string, generation: string) {
     const folder = state.states.find(item => folderKey(item.root) === id);
     if (folder?.unavailable || (!folder && state.registered.has(id))) return;
-    const selected = reservations(this.home, state.key, this.chats()).get(id);
-    if (!selected || selected.generation !== generation) { this.refresh(); return; }
+    const selected = (await reviewReservations(this.home, state, this.chats())).get(id);
+    if (!selected || selected.generation !== generation || state !== this.current) { this.refresh(); return; }
+    const replaced = selected.replaced;
     const panel = this.panel;
     const action = await vscode.window.showWarningMessage('Clear this folder reservation?', { modal: true,
-      detail: (folder?.root ?? 'Missing work folder in ' + state.selected.root) + '\n'
+      detail: (replaced?.root ?? folder?.root ?? 'Missing work folder in ' + state.selected.root) + '\n'
+        + (replaced ? 'A different checkout now uses this path. Only the previous checkout\'s reservation will be cleared.\n' : '')
+        + (selected.moved ? 'This work folder moved after it was reserved.\n' : '')
         + (selected.title || 'Local chat') + ' since ' + new Date(selected.started).toLocaleString()
         + '\n\nConfirm the chat and its tools have stopped. Clearing a reservation cannot stop edits or undo changes.',
     }, 'Clear reservation');
     if (action !== 'Clear reservation' || !panel || this.panel !== panel || !vscode.workspace.isTrusted
         || vscode.env.remoteName || this.current?.key !== state.key || !this.repo(state.selected.root)) return;
     const root = folder?.root ?? state.selected.root;
-    if (!await clearReservation(this.home, state.key, root, generation, folder ? undefined : id)) {
+    const missing = folder ? undefined : replaced?.folder ?? id;
+    if (!await clearReservation(this.home, state.key, root, generation, missing, replaced?.checkout)) {
       void vscode.window.showWarningMessage('The folder or reservation changed. Review Work folders again.');
     }
     this.refresh();
@@ -285,7 +289,7 @@ export class Dashboard {
     this.creating = true;
     const panel = this.panel;
     try {
-      const held = () => this.current && reservations(this.home, this.current.key).get(folderKey(root));
+      const held = () => this.current && reservations(this.home, this.current.key, [], this.current.states).get(folderKey(root));
       if (generation && held()?.generation !== generation) { this.refresh(); return; }
       const topic = generation ? 'task-' + randomBytes(4).toString('hex') : await vscode.window.showInputBox({ title: 'Start separate work', prompt: 'Short task name for a new local branch',
         placeHolder: 'keyboard-navigation', validateInput: value => /^[a-z0-9][a-z0-9-]{0,47}$/.test(value) ? undefined : 'Use lowercase letters, numbers, or hyphens.' });

@@ -8,7 +8,7 @@ const { promisify } = require('node:util');
 const { createTestRun } = require('../tools/test-run.cjs');
 const { prepareAgentHelper, prepareReservationHelper, prepareLabelHelper, installAgentHelper,
   reservationHelperStatus } = require('../dist/agent-helper');
-const { clearReservation, reservations } = require('../dist/work-reservation');
+const { clearReservation, reservations, reviewReservations } = require('../dist/work-reservation');
 const { repositoryIdentity, folderKey } = require('../dist/dashboard-data');
 
 function fixture(t) {
@@ -112,6 +112,132 @@ test('two independent helpers contend for one checkout, then use distinct worktr
   assert.equal((await invoke(second, 'release', other, linked.token)).status, 'released');
   assert.equal(reservations(home, key).size, 0);
   assert.deepEqual(before(), original);
+});
+
+test('a moved checkout stays reserved and requires review at its new path', async t => {
+  const { home, repo, other, ids, git, invoke } = fixture(t);
+  const { workFolders } = require('../dist/dashboard-data');
+  installAgentHelper(prepareReservationHelper(home));
+  const held = await invoke(ids[0], 'reserve', other);
+  const moved = path.join(home, 'moved work');
+  git(repo, 'worktree', 'move', other, moved);
+  await assert.rejects(invoke(ids[1], 'reserve', moved), /Another chat reserved/);
+  await assert.rejects(invoke(ids[0], 'check', moved, held.token), /original reservation/);
+  await assert.rejects(invoke(ids[0], 'release', moved, held.token), /changed/);
+  const state = await workFolders(repo);
+  const rows = reservations(home, state.key, [{ id: ids[0], title: 'Original' }], state.states);
+  assert.equal(rows.size, 1);
+  const claim = rows.get(folderKey(moved));
+  assert.equal(claim.moved, true);
+  assert.equal(claim.title, 'Original');
+  git(repo, 'worktree', 'add', '-qb', 'navigator/reused', other);
+  await assert.rejects(invoke(ids[0], 'check', other, held.token), /original reservation/);
+  await assert.rejects(invoke(ids[0], 'release', other, held.token), /changed/);
+  assert.equal(await clearReservation(home, state.key, other, claim.generation), false);
+  assert.equal(await clearReservation(home, state.key, moved, claim.generation), true);
+  const replacement = await invoke(ids[1], 'reserve', moved);
+  assert.equal(await clearReservation(home, state.key, moved, claim.generation), false);
+  assert.equal((await invoke(ids[1], 'check', moved, replacement.token)).status, 'verified');
+});
+
+test('identity checks find a moved reservation beyond the twelve status inspections', async t => {
+  const { home, repo, other, ids, git, invoke } = fixture(t);
+  const { workFolders } = require('../dist/dashboard-data');
+  installAgentHelper(prepareReservationHelper(home));
+  const held = await invoke(ids[0], 'reserve', other);
+  const key = await repositoryIdentity(repo), original = folderKey(other);
+  const generation = reservations(home, key).get(original).generation;
+  for (let i = 0; i < 11; i++) git(repo, 'worktree', 'add', '--detach', '-q', path.join(home, 'extra-' + i));
+  const moved = path.join(home, 'zz-moved');
+  git(repo, 'worktree', 'move', other, moved);
+  const state = await workFolders(repo);
+  assert.equal(state.states.length, 12);
+  assert.ok(!state.states.some(folder => folder.root === moved));
+  const reviewed = await reviewReservations(home, state, []);
+  assert.equal(reviewed.get(folderKey(moved)).generation, generation);
+  assert.ok([...reviewed.keys()].every(id => state.registered.has(id)));
+  assert.equal(await clearReservation(home, key, repo, generation, original), false, 'a missing-path request cannot clear it');
+  await assert.rejects(invoke(ids[1], 'reserve', moved), /Another chat reserved/);
+  git(repo, 'worktree', 'move', moved, other);
+  assert.equal((await invoke(ids[0], 'check', other, held.token)).status, 'verified');
+});
+
+test('a reused path needs separate confirmation and the replacement must stay the same', async t => {
+  const { home, repo, other, ids, git, invoke } = fixture(t);
+  const { workFolders } = require('../dist/dashboard-data');
+  installAgentHelper(prepareReservationHelper(home));
+  await invoke(ids[0], 'reserve', other);
+  const key = await repositoryIdentity(repo), id = folderKey(repo), original = folderKey(other);
+  const generation = reservations(home, key).get(original).generation;
+  const replacement = path.join(home, 'replacement'), next = path.join(home, 'next');
+  git(repo, 'worktree', 'add', '-q', '--detach', replacement);
+  git(repo, 'worktree', 'remove', other);
+  git(repo, 'worktree', 'move', replacement, other);
+  const state = await workFolders(repo);
+  const review = await reviewReservations(home, state, []);
+  const [reviewId, previous] = [...review][0];
+  assert.equal(previous.replaced.root, other);
+  assert.equal(previous.generation, generation);
+  assert.equal(await clearReservation(home, key, repo, generation, original), false);
+  let confirm, prompts = 0, data;
+  const Dashboard = dashboardClass({
+    workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) }, env: {},
+    window: { showWarningMessage: async (title, options) => {
+      if (!options?.modal) return;
+      prompts++;
+      assert.match(options.detail, /different checkout/);
+      assert.ok(options.detail.includes(other));
+      return confirm?.();
+    } },
+  });
+  const settings = { get: (_, fallback) => fallback };
+  const host = new Dashboard({ workspaceState: settings, globalState: settings }, home,
+    { shared: (_, fallback) => fallback }, () => [{ rootUri: { scheme: 'file', fsPath: repo } }],
+    () => 'Test', () => [], () => {});
+  host.panel = {};
+  host.send = msg => { if (msg.type === 'data') data = msg; };
+  const refresh = () => host.load(new AbortController().signal);
+  host.refresh = () => {};
+  await refresh();
+  assert.equal(data.missingReservations[0].id, reviewId);
+  const request = { type: 'clearReservation', id, folder: reviewId, generation };
+  await host.receive(request);
+  assert.equal(reservations(home, key).size, 1, 'cancellation keeps the original reservation');
+  confirm = () => {
+    git(repo, 'worktree', 'move', other, replacement);
+    git(repo, 'worktree', 'add', '-q', '--detach', next);
+    git(repo, 'worktree', 'move', next, other);
+    return 'Clear reservation';
+  };
+  await host.receive(request);
+  assert.equal(reservations(home, key).size, 1, 'another occupant invalidates consent');
+  await refresh();
+  confirm = () => 'Clear reservation';
+  await host.receive(request);
+  assert.equal(prompts, 3);
+  assert.equal(reservations(home, key).size, 0);
+  assert.equal((await invoke(ids[1], 'reserve', other)).status, 'reserved');
+  assert.equal((await invoke(ids[0], 'reserve', repo)).status, 'reserved');
+});
+
+test('path-only reservations survive upgrade until released or reviewed', async t => {
+  const { home, repo, other, ids, invoke } = fixture(t);
+  const { DatabaseSync } = require('node:sqlite');
+  const digest = text => require('node:crypto').createHash('sha256').update(text).digest('hex');
+  installAgentHelper(prepareReservationHelper(home));
+  const key = await repositoryIdentity(repo), token = randomUUID();
+  const database = path.join(home, 'codex-navigator', 'work-reservations.sqlite');
+  const old = new DatabaseSync(database);
+  try {
+    old.exec('CREATE TABLE reservations (repo TEXT, folder TEXT, owner TEXT, generation TEXT, started INTEGER, PRIMARY KEY(repo,folder), UNIQUE(repo,owner))');
+    old.prepare('INSERT INTO reservations VALUES (?,?,?,?,?)').run(key, folderKey(repo), digest(ids[0]), digest(token), Date.now());
+  } finally { old.close(); }
+  assert.equal(reservations(home, key).get(folderKey(repo)).generation, digest(token));
+  await assert.rejects(invoke(ids[1], 'reserve', other), /older reservation/);
+  await assert.rejects(invoke(ids[0], 'check', repo, token), /original reservation/);
+  assert.equal((await invoke(ids[0], 'release', repo, token)).status, 'released');
+  const next = await invoke(ids[1], 'reserve', other);
+  assert.equal((await invoke(ids[1], 'check', other, next.token)).status, 'verified');
 });
 
 test('fail closed for an unknown identity, a subdirectory, a corrupt database, or a stale plan', async t => {

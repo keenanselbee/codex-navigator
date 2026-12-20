@@ -38,6 +38,7 @@ export interface Folder {
 }
 export interface FolderState extends Folder {
   edits: string[]; committed: string[]; ahead: number; behind: number; upstream?: string; unavailable?: boolean;
+  checkout?: string;
 }
 export type Commit = [string, string, string, string[]];
 export type Tracked = [string, number, string, string];
@@ -62,17 +63,26 @@ export function parseFolders(raw: string) {
   return { folders, stale };
 }
 
+export async function checkoutIdentity(root: string, signal?: AbortSignal) {
+  const result = await gitRead(root, ['rev-parse', '--path-format=absolute', '--show-toplevel',
+    '--git-common-dir', '--absolute-git-dir'], signal);
+  const [top, common, admin, extra] = result.replace(/\r?\n$/, '').split(/\r?\n/);
+  if (!common || !admin || extra !== undefined || normalized(await realpath(top)) !== normalized(await realpath(root))) {
+    throw Error('Not an exact Git root.');
+  }
+  // Git keeps the linked checkout's administrative directory across worktree moves.
+  const repo = folderKey(await realpath(common));
+  return { repo, checkout: admin === common ? repo : folderKey(await realpath(admin)) };
+}
+
 export async function repositoryIdentity(root: string, signal?: AbortSignal) {
-  const result = await gitRead(root, ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-common-dir'], signal);
-  const [top, common] = result.trimEnd().split(/\r?\n/);
-  if (!common || normalized(await realpath(top)) !== normalized(await realpath(root))) throw Error('Not an exact Git root.');
-  return folderKey(await realpath(common));
+  return (await checkoutIdentity(root, signal)).repo;
 }
 
 export async function listWorktrees(root: string, signal?: AbortSignal) {
   const result = parseFolders(await gitRead(root, ['worktree', 'list', '--porcelain', '-z'], signal));
   // Recovery must include registered folders beyond the dashboard's inspection limit.
-  return { ...result, registered: new Set(result.folders.map(folder => folderKey(folder.root))) };
+  return { ...result, registered: new Map(result.folders.map(folder => [folderKey(folder.root), folder.root])) };
 }
 
 export async function workFolders(root: string, signal?: AbortSignal) {
@@ -80,7 +90,8 @@ export async function workFolders(root: string, signal?: AbortSignal) {
   const selected = result.folders.find(f => folderKey(f.root) === folderKey(root));
   if (!selected) throw Error('Checkout unavailable.');
   const primary = result.folders.find(f => f.original);
-  const key = await repositoryIdentity(root, signal);
+  const identity = await checkoutIdentity(root, signal);
+  const key = identity.repo;
   const states: FolderState[] = [];
   const originalOverlaps = new Set<string>();
   // Bound work for repositories with large numbers of historical checkouts.
@@ -90,7 +101,9 @@ export async function workFolders(root: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const state: FolderState = { ...folder, edits: [], committed: [], ahead: 0, behind: 0 };
     try {
-      if (folder !== selected && await repositoryIdentity(folder.root, signal) !== key) throw Error('Unrelated folder.');
+      const current = folder === selected ? identity : await checkoutIdentity(folder.root, signal);
+      if (current.repo !== key) throw Error('Unrelated folder.');
+      state.checkout = current.checkout;
       const status = await gitRead(folder.root, ['status', '--porcelain=v2', '-z', '--branch', '--no-renames', '-uall'], signal);
       for (const entry of status.split('\0')) {
         if (entry.startsWith('# branch.upstream ')) state.upstream = entry.slice(18);
