@@ -11,7 +11,7 @@ exports.run=async function(context,vscode,until,profiles){
  const nonce=/nonce="([a-f0-9]+)"/.exec(panel.webview.html)[1];
  panel.webview.html=panel.webview.html.replace('</body>',`<script nonce="${nonce}">
  window.addEventListener('message',event=>{const m=event.data;
- if(m.type==='fixture:setupProbe')api.postMessage({type:'fixture:setupResult',labels:el('labels-status').textContent,detailsOpen:document.querySelectorAll('details[open]').length,headerText:document.querySelector('header').textContent,visibleActions:[...document.querySelectorAll('[data-action]')].filter(n=>n.getClientRects().length).map(n=>n.dataset.action),parallel:el('parallel-status').textContent,status:el('activity-status').textContent,trust:el('trust-detail').textContent,event:el('event-detail').textContent,draft:el('main').value,busy:document.body.getAttribute('aria-busy'),width:document.documentElement.scrollWidth,viewport:innerWidth,headings:[...document.querySelectorAll('h2')].map(n=>n.textContent),notice:el('message').textContent,title:document.title,disabledActions:[...document.querySelectorAll('[data-action]:disabled')].map(n=>n.dataset.action)});
+ if(m.type==='fixture:setupProbe')api.postMessage({type:'fixture:setupResult',labels:el('labels-status').textContent,labelsFile:el('labels-file').textContent,detailsOpen:document.querySelectorAll('details[open]').length,headerText:document.querySelector('header').textContent,visibleActions:[...document.querySelectorAll('[data-action]')].filter(n=>n.getClientRects().length).map(n=>n.dataset.action),parallel:el('parallel-status').textContent,status:el('activity-status').textContent,trust:el('trust-detail').textContent,event:el('event-detail').textContent,draft:el('main').value,busy:document.body.getAttribute('aria-busy'),width:document.documentElement.scrollWidth,viewport:innerWidth,headings:[...document.querySelectorAll('h2')].map(n=>n.textContent),notice:el('message').textContent,title:document.title,disabledActions:[...document.querySelectorAll('[data-action]:disabled')].map(n=>n.dataset.action)});
  if(m.type==='fixture:setupAction')document.querySelector('[data-action="'+m.action+'"]').click();
  if(m.type==='fixture:setupDraft')el('main').value='Unsaved fixture instructions';
  if(m.type==='fixture:setupClearDraft')el('main').value='';
@@ -33,13 +33,38 @@ exports.run=async function(context,vscode,until,profiles){
  await panel.webview.postMessage({type:'fixture:setupDraft'});
  const routingBefore=vscode.workspace.getConfiguration('codexNavigator').get('instructionRouting');
  await click('enableAutomaticLabels');
- await until(async()=>(await probe()).labels==='Enabled','independent label setup');
+ await until(async()=>(await probe()).labels==='Ready','independent label setup');
  assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels'),true);
  assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('instructionRouting'),routingBefore);
  assert.ok(!(await probe()).draft.includes('Saved'));assert.equal((await probe()).draft,'Unsaved fixture instructions');
  const instructions=path.join(home,'AGENTS.md');
  assert.ok(fs.readFileSync(instructions,'utf8').includes('codex-navigator-labels:start'));
  assert.ok(!fs.readFileSync(instructions,'utf8').includes('codex-navigator:start'));
+ const current=fs.readFileSync(instructions,'utf8');
+ fs.writeFileSync(instructions,current.replace('Respect fixed labels.', 'Outdated guidance.'));
+ await click('refresh');
+ await until(async()=>(await probe()).labels==='Needs repair','outdated guidance is visible');
+ await panel.webview.postMessage({type:'fixture:setupDraft'});
+ await click('enableAutomaticLabels');
+ await until(async()=>(await probe()).labels==='Ready','repair refreshes label status');
+ assert.equal(fs.readFileSync(instructions,'utf8'),current);
+ assert.equal((await probe()).draft,'Unsaved fixture instructions');
+ // An unsafe file blocks edits but must leave Turn Off available.
+ const broken=current+'<!-- codex-navigator:start -->\n';
+ fs.writeFileSync(instructions,broken);
+ await click('refresh');
+ await until(async()=>(await probe()).labels==='Needs repair','damaged markers detected');
+ assert.ok((await probe()).visibleActions.includes('disableAutomaticLabels'));
+ await click('disableAutomaticLabels');
+ await until(async()=>(await probe()).labels==='Off - check guidance','reports off despite damaged markers');
+ assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels'),false);
+ assert.equal(fs.readFileSync(instructions,'utf8'),broken);
+ fs.writeFileSync(instructions,current);
+ await click('refresh');
+ await until(async()=>(await probe()).labels==='Off - guidance remains','fixture repaired');
+ await click('enableAutomaticLabels');
+ await until(async()=>(await probe()).labels==='Ready','re-enable after fixture repair');
+ await panel.webview.postMessage({type:'fixture:setupDraft'});
  // Reports affect Auto labels only while the independent feature is enabled.
  const target='00000000-0000-0000-0000-000000000012';
  const uri=vscode.Uri.from({scheme:'openai-codex',authority:'route',path:'/local/'+target});
@@ -49,6 +74,31 @@ exports.run=async function(context,vscode,until,profiles){
  await writeScopeReport(home,target,[repo]);
  await until(()=>profiles.get(assignmentKey,{})['local/'+target]?.source==='agent','agent report applies');
  const assignment=JSON.stringify(profiles.get(assignmentKey,{})['local/'+target]);
+ // An intervening inferred switch leaves the previous agent report on disk.
+ const settings=vscode.workspace.getConfiguration('codexNavigator');
+ const focusBefore=settings.inspect('detectChatFocus').workspaceValue;
+ await settings.update('detectChatFocus',true,vscode.ConfigurationTarget.Workspace);
+ const transcript=path.join(home,'sessions','2026','09','12','rollout-'+target+'.jsonl');
+ fs.appendFileSync(transcript,JSON.stringify({type:'response_item',timestamp:new Date().toISOString(),
+   payload:{type:'message',role:'user',content:[{type:'input_text',text:'Switch to private'}]}})+'\n');
+ await vscode.commands.executeCommand('codexNavigator.useAutomaticScope',uri);
+ await until(()=>profiles.get(assignmentKey,{})['local/'+target]?.source==='discussion','inferred switch to nested repository');
+ assert.equal(profiles.get(assignmentKey,{})['local/'+target].root,vscode.Uri.file(path.join(repo,'private')).toString());
+ await writeScopeReport(home,target,[repo]);
+ await until(()=>JSON.stringify(profiles.get(assignmentKey,{})['local/'+target])===assignment,'repeated agent report restores parent');
+ await settings.update('detectChatFocus',focusBefore,vscode.ConfigurationTarget.Workspace);
+ // A labels-only override can mask another active reporting block.
+ const override=path.join(home,'AGENTS.override.md');
+ fs.writeFileSync(override,current);
+ await click('refresh');
+ await until(async()=>(await probe()).labelsFile===override,'override preview loaded');
+ await panel.webview.postMessage({type:'fixture:setupDraft'});
+ await click('disableAutomaticLabels');
+ await until(async()=>(await probe()).labels==='Off - guidance remains','reporting guidance still active in base file');
+ assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels'),false);
+ assert.equal(fs.readFileSync(instructions,'utf8'),current);
+ assert.equal((await probe()).draft,'Unsaved fixture instructions');
+ await until(async()=>(await probe()).notice.includes('Remove Reporting Guidance'),'explicit warning after override removal');
  await click('disableAutomaticLabels');await until(async()=>(await probe()).labels==='Off','label setup turns off separately');
  await writeScopeReport(home,target,[path.join(repo,'private')]);
  await vscode.commands.executeCommand('codexNavigator.refreshChats');
@@ -80,5 +130,5 @@ exports.run=async function(context,vscode,until,profiles){
  assert.ok(fs.readFileSync(instructions,'utf8').includes('codex-navigator:start'));
  assert.equal(vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels'),false,'routing does not re-enable label reports');
  panel.dispose();
- return ['optional activity with automatic review and four independent choices', 'independent label setup and report preference', 'arrangement copy only after click', 'real setup webview','install/trust/event distinction','Codex-owned review dispatch','routing draft preserved','no horizontal overflow','remove own hooks','arrangement guidance without native move command'];
+ return ['optional activity with automatic review and four independent choices', 'independent label setup and report preference', 'agent report supersedes intervening inferred switch', 'turn off reports with damaged instructions', 'override removal reports remaining guidance before separate removal', 'arrangement copy only after click', 'real setup webview','install/trust/event distinction','Codex-owned review dispatch','routing draft preserved','no horizontal overflow','remove own hooks','arrangement guidance without native move command'];
 };

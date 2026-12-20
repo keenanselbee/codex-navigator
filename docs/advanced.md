@@ -150,11 +150,30 @@ Project instructions. Turning it off retains current labels but stops accepting
 new agent reports. Existing chats may retain old guidance, so start a new chat
 after changing setup. Hooks report activity, not repository scope.
 
-Auto follows agent reports and explicit user corrections. Optional **Detect Chat
-Focus** can also recognise clear repository switches in local user messages.
-Unrelated editor tabs, attachments, quoted examples and ambiguous mentions do not
-assign a repository. Read-only, AUDIT and DNE requests suppress inferred updates.
-Reporting is best effort; related repositories belong only to the current task.
+If removing reporting guidance leaves `AGENTS.override.md` empty, Codex can
+start using the underlying `AGENTS.md` again. **Off - guidance remains** means
+that Navigator has stopped accepting reports, but the effective file still
+asks agents to report. Check the displayed path and choose **Remove Reporting
+Guidance** to remove that block separately.
+
+**Turn Off** also works when the global file is damaged. **Off - check
+guidance** means reports are off and setup could not verify the file. Check
+the marked sections, refresh setup, and remove any remaining reporting guidance.
+
+Auto follows agent reports and explicit user corrections. The agent should check
+applicable write restrictions before reporting. **Detect Chat Focus** is a
+separate option, off by default. It reads local user messages for short,
+unambiguous requests such as "Switch to Sample" or "Focus on Sample and Tools".
+Commas and ampersands separate repositories. Use double quotes around an
+exact name that contains either character, as in `Switch to "Sales & Marketing"`.
+A fresh agent report can return the label to a previously reported repository.
+Detection skips messages that include other instructions, even a request such as
+"Focus on Sample. Review the changes." These rely on agent reports or a manual
+label. Leave detection off if you want only those sources to choose a label.
+
+If the reporting instructions or helper files become outdated, choose **Repair
+Automatic Labels** in setup, then start a new chat. Keep personal instructions
+outside both Navigator sections so they survive repair.
 
 **Keep current labels fixed** holds a chat's scope. **Clear** selects None and
 suppresses automatic labels. **Keep Manual Labels Fixed** controls future manual
@@ -536,7 +555,7 @@ and updates only its marked block in global `AGENTS.md`, with a backup. It does
 not edit shared or project instruction files. Automatic labels have their own
 setup; enable them separately if wanted.
 
-After an extension update, setup reports **Needs attention** if its installed
+After an extension update, setup reports **Needs repair** if its installed
 routing helpers or managed guidance are outdated. Choose **Save Project
 Instructions** to refresh them, then start a new chat if the guidance changed.
 Disabling routing saves the disabled state.
@@ -546,6 +565,30 @@ project and nested instructions in order, but does not change working directorie
 or permissions or prove the agent read them. Disabled routing leaves ordinary
 Codex instruction discovery in place. If an enabled helper fails, its generated
 `fallback.md` describes the saved rules.
+
+For **Configuration conflict**, reconcile the overlapping workspace settings
+before retrying. A disabled or unmatched scope uses ordinary project instructions.
+Navigator never uses recovery to override an explicit decision. If setup reports
+ambiguous markers, check both labelled sections in the global file for missing,
+duplicate, or overlapping start and end comments. Setup also refuses
+unrecognised sections. Check the heading, scope, and helper command before
+saving again.
+Keep each marker on its own line at the left margin. Put examples in fenced
+code blocks or blockquotes. Setup refuses copied sections inside HTML examples
+and multiline code spans. Close open examples before adding guidance.
+
+### Organising instructions
+
+- Keep personal preferences outside Navigator's marked sections in your
+  global instructions. Put conventions shared by selected projects in the
+  optional shared file.
+- Keep build commands, test requirements, and local exceptions in the
+  repository's `AGENTS.md`. Add more specific guidance near the affected files.
+  Within a directory, the first nonempty match wins in this order -
+  `AGENTS.override.md`, `AGENTS.md`, then your extra filenames.
+- Name the intended repositories when switching projects. The agent checks each
+  Git root separately and supplies target paths for nested guidance. Reading
+  shared instructions does not add the shared file's repository to the task.
 
 Routing adds local discovery and relevant instruction text without extra AI calls.
 It complements Codex's built-in discovery and cannot guarantee agent adherence.

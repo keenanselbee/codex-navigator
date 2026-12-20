@@ -6,6 +6,13 @@ Codex Navigator Instructions
 - Select development checks by changed behavior using the verification scope in
   `docs/development.md`. Explain broader runs and reuse compatible passing evidence.
   Documentation-only policy changes do not require building or packaging the extension.
+- Keep personal commands and workspace conventions out of generated guidance,
+  focus detection, and customer documentation. Keep setup useful with either
+  automatic labels or project instructions enabled independently.
+- Change managed global instructions through the generator. Preserve user text,
+  the other feature's block, and supported links. Test upgrades, malformed
+  markers, readiness, and repair against the generated guidance and helpers.
+  Use isolated fixtures for setup tests. Never use the live profile as a fixture.
 - An explicit request for a publishable Navigator VSIX authorizes the
   [local release commits](docs/marketplace-release.md#local-release-commits)
   after review and checks. After verified Desktop delivery, ask once

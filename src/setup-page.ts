@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
-import { prepareAgentHelper, prepareLabelHelper, installAgentHelper, labelHelperStatus } from './agent-helper';
+import { checkSnapshot, prepareAgentHelper, prepareLabelHelper, installAgentHelper, labelHelperStatus } from './agent-helper';
 import { configureActivityHooks } from './chat-activity';
 import { hookSetupStatus, openHookReview } from './hook-setup';
 import { codexHome } from './scope-store';
@@ -48,8 +48,9 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
   const subscriptions: vscode.Disposable[] = [];
   const send = (message: unknown) => { if (!disposed) { void panel.webview.postMessage(message); } };
   function labelsStatus() {
-    try { return { ...labelHelperStatus(home), enabled: vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels', false) }; }
-    catch (error) { return { installed: false, enabled: false, error: String(error) }; }
+    const enabled = vscode.workspace.getConfiguration('codexNavigator').get('agentRepositoryLabels', false);
+    try { return { ...labelHelperStatus(home), enabled }; }
+    catch (error) { return { installed: false, enabled, error: String(error) }; }
   }
   const git = vscode.extensions.getExtension('vscode.git')?.exports?.getAPI(1);
   function repositories() {
@@ -61,11 +62,37 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
         name: aliases[repo.rootUri.fsPath] || folders.find(folder => folder.uri.toString() === repo.rootUri.toString())?.name || path.basename(repo.rootUri.fsPath) }));
   }
   async function setLabels(enable: boolean) {
-    installAgentHelper(prepareLabelHelper(home, enable));
-    // Refresh only the global-file snapshot we changed, preserving routing drafts and their settings revision.
+    const config = vscode.workspace.getConfiguration('codexNavigator');
+    // Turning reports off must work even when editing the file is unsafe.
+    if (!enable) { await config.update('agentRepositoryLabels', false, vscode.ConfigurationTarget.Global); }
+    let labels;
+    try {
+      if (!plan) { throw new Error('Check your global instructions and refresh setup before editing guidance.'); }
+      labels = prepareLabelHelper(home, enable);
+      checkSnapshot(plan, labels);
+      installAgentHelper(labels);
+    } catch (error) {
+      send({ type: 'labels', labels: labelsStatus() });
+      if (enable) { throw error; }
+      throw new Error('Reports are off. Could not remove reporting guidance. ' + String(error));
+    }
+    // Preserve routing drafts and their settings revision.
     try { plan = prepareAgentHelper(home); } catch { plan = undefined; }
-    await vscode.workspace.getConfiguration('codexNavigator').update('agentRepositoryLabels', enable, vscode.ConfigurationTarget.Global);
-    send({ type: 'labels', labels: labelsStatus() });
+    if (enable) { await config.update('agentRepositoryLabels', true, vscode.ConfigurationTarget.Global); }
+    const status = labelsStatus();
+    if (!plan || plan.instructions !== labels.instructions) {
+      // Clearing an override can expose another file. Never edit both in one action.
+      await refresh(false);
+    } else {
+      send({ type: 'labels', labels: status });
+    }
+    if ('error' in status) { throw new Error(status.error); }
+    if (!enable && status.present) {
+      return 'Reports are off, but reporting guidance remains in ' + status.instructions
+        + '. Choose Remove Reporting Guidance to remove that block.';
+    }
+    return enable ? 'Automatic labels enabled. Start a new Codex chat to load the reporting guidance. Project instruction routing is unchanged.'
+      : 'Automatic agent reports are off. Existing labels are kept. Start a new chat to stop loading the reporting guidance.';
   }
   function review() {
     if (disposed || !trustedLocal()) return;
@@ -73,7 +100,8 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
     openHookReview(home);
   }
   async function refresh(replaceChoices = true) {
-    choices = routingChoices();
+    // Preserve the draft's settings baseline when only the effective file changes.
+    if (replaceChoices) { choices = routingChoices(); }
     let routingError = '';
     try { plan = prepareAgentHelper(); } catch (error) { plan = undefined; routingError = String(error); }
     const workspace = vscode.workspace.workspaceFile?.scheme === 'file' ? vscode.workspace.workspaceFile.fsPath
@@ -149,9 +177,7 @@ export async function openSetupPage(context: vscode.ExtensionContext): Promise<v
       }
       else if (message.type === 'enableAutomaticLabels' || message.type === 'disableAutomaticLabels') {
         const enable = message.type === 'enableAutomaticLabels';
-        await setLabels(enable);
-        send({ type: 'notice', text: enable ? 'Automatic labels enabled. Start a new Codex chat to load the reporting guidance. Project instruction routing is unchanged.'
-          : 'Automatic agent reports are off. Existing labels are kept. Start a new chat to stop loading the reporting guidance.' });
+        send({ type: 'notice', text: await setLabels(enable) });
       }
       else if (['installHooks', 'installDesktop', 'enableRecommended', 'repairHooks', 'disableHooks'].includes(message.type)) {
         if (checking) await checking;

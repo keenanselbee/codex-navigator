@@ -93,7 +93,7 @@ After verifying a publishable Desktop delivery and completing the local
 release commits, ask once whether to push them to GitHub. Include the
 branch, upstream and outgoing commit count. Flag any unrelated commits.
 Skip the question if there is nothing to push or the user already
-requested a push (including `then DCP`) or declined one.
+requested or declined a push.
 
 Keep commits local until the user approves the push. Follow the shared
 push checks and verify the outgoing commits match the approved scope.

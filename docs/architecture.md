@@ -100,7 +100,9 @@ Repository scope uses exact Git roots, including nested repositories. Explicit
 user task focus wins; unrelated editor files and SCM selection do not infer scope.
 Saved modes are Auto, Pinned and None. An in-flight automatic read cannot overwrite
 a newer manual choice. Agent reports are scoped to verified local main-agent
-identity and contain roots/IDs/timestamps, not message text.
+identity. Each explicit report refreshes the timestamp, even for the same
+roots. A newer inferred switch can have changed the label since that report.
+Reports contain roots, IDs, and timestamps. Message text stays out of reports.
 
 Metadata reader
 ---------------
@@ -257,13 +259,41 @@ Visible setup watches for pending approval every five seconds for up to two
 minutes. An explicit status check restarts the window. Only Codex grants trust.
 Activation does not show an invitation toast.
 Automatic labels have a separate managed global instruction block and an
-application-level preference. Disabling reports retains existing assignments;
-explicit corrections and focus detection remain independent. It uses a restrictive
+application-level preference. Turning reports off saves the preference before
+attempting to remove guidance. A file error cannot block that setting change.
+Existing assignments, explicit corrections, and focus detection remain independent.
+
+Optional message detection accepts only short requests made up entirely of
+focus statements. It checks all text parts together and skips mixed requests.
+An exact alias takes priority over a shortened name or typo match. Ties are
+unresolved. Personal commands belong in user instructions.
+
+The setup page uses a restrictive
 CSP, nonce-protected bundled scripts, VS Code theme variables and text rendering.
 Message actions are allowlisted; mutations require a trusted local workspace.
 Routing saves check revision, configuration drift and global instruction drift.
 Activity status refreshes preserve unsaved routing drafts. Installation and removal
-are explicit page actions; no automatic patch/restore/update process exists.
+require explicit setup actions.
+
+Setup and readiness use the same standalone markers for both features.
+They ignore inline text, quoted markers, and examples inside backtick or tilde
+fences. A marked section must also match a known heading, scope, structure,
+and helper invocation. Setup refuses markers inside multiline code spans,
+HTML comments, or raw examples such as `<pre>` and `<textarea>`. Unknown or
+ambiguous sections block edits. Reporting
+guidance occupies complete lines so removal needs no record of earlier spacing.
+If the file lacks a final newline, setup inserts reporting guidance before the
+first line, after any byte order mark. Removal leaves surrounding whitespace
+intact for legacy blocks.
+
+When a cleared override exposes another reporting block, setup identifies
+the effective file and requires a separate removal action. Readiness checks
+compare each feature's own guidance and helper files. Setup
+keeps the first backup, preserves surrounding text, and checks the effective
+file and resolved link target again before publishing. Each changed file is
+replaced from a sibling temporary file, with global instructions last. An
+interruption can leave a mix of helper versions. Refresh setup and explicitly
+repair the affected features.
 
 Routing
 -------
@@ -272,7 +302,10 @@ The publisher records bounded local workspace profiles and current known scopes.
 Helpers resolve explicit roots before labels, merge applicable shared/project and
 nested instructions in order, and reject conflicts. Overrides and fallback filenames
 retain their precedence. Disabling routing is explicit and durable. The generated
-fallback is consulted only when enabled helper discovery fails.
+fallback is for a missing or inoperable helper. A configuration error,
+a conflict, a disabled scope, or an unmatched target cannot trigger recovery.
+Route each known Git root separately. Repeat `--file` for newly relevant
+directories and reuse unchanged reads within the same task.
 
 Instruction settings publish separately from chat refresh. Setup waits for that
 publication before reporting success, including disablement.

@@ -1,7 +1,7 @@
 import { readFileSync, accessSync, statSync, constants } from 'node:fs';
 import * as path from 'node:path';
 import { prepareAgentHelper } from './agent-helper';
-import { RoutingProfile, readProfiles, selectProfile, containsPath } from './routing-config';
+import { RoutingConflict, RoutingProfile, readProfiles, selectProfile, containsPath } from './routing-config';
 import { sameRoot } from './model';
 import { readRoutingSnapshots } from './routing';
 
@@ -11,7 +11,8 @@ export async function routingStatus(plan: ReturnType<typeof prepareAgentHelper> 
   workspace: string, scopes: string[], targets: string[]) {
   const independent = 'Project instruction routing does not require the chat integration.';
   if (!choices.enabled) { return { label: 'Off', detail: 'Turn on project instructions to use routing. ' + independent }; }
-  if (!plan || !plan.before.includes('<!-- codex-navigator:start -->')) {
+  if (!plan) { return { label: 'Needs repair', detail: 'Check your global instructions before saving.' }; }
+  if (!plan.present) {
     return { label: 'Needs setup', detail: 'Save project instructions to install routing. ' + independent };
   }
   try {
@@ -37,7 +38,7 @@ export async function routingStatus(plan: ReturnType<typeof prepareAgentHelper> 
       // Custom scope choices can intentionally exclude repositories in this window.
       if (own.scopes.some(scope => containsPath(scope, target))) {
         const selected = selectProfile(target, saved, live);
-        if (!selected?.enabled) { throw new Error('Routing is off for one of the selected projects.'); }
+        if (!selected?.enabled) { throw new RoutingConflict('Routing is off for one of the selected projects.'); }
         sharedFiles.add(selected.main);
       }
     }
@@ -49,6 +50,7 @@ export async function routingStatus(plan: ReturnType<typeof prepareAgentHelper> 
     }
     return { label: 'Ready', detail: 'Routing files and saved settings are ready. ' + independent };
   } catch (error) {
-    return { label: 'Needs attention', detail: 'Check your shared file and save project instructions, then refresh. ' + (error instanceof Error ? error.message : String(error)) };
+    if (error instanceof RoutingConflict) { return { label: 'Configuration conflict', detail: error.message }; }
+    return { label: 'Needs repair', detail: 'Check your shared file and save project instructions, then refresh. ' + (error instanceof Error ? error.message : String(error)) };
   }
 }

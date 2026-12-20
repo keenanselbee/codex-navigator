@@ -31,7 +31,7 @@ function controls() {
     || !!state.activity.detail || !!state.labels?.error || !!state.labels?.enabled;
   if (state) showSuggestions(state.suggestions);
   el('enable-labels').disabled = busy || !state || !!state.labels?.error;
-  el('disable-labels').disabled = busy || !state || !!state.labels?.error;
+  el('disable-labels').disabled = busy || !state || (!state.labels?.enabled && !!state.labels?.error);
   el('review-hooks').disabled = busy || !state?.activity?.installed;
   el('save-routing').disabled = busy || !state || !!state.routingError;
   document.body.setAttribute('aria-busy', String(busy));
@@ -45,12 +45,28 @@ function showAccounts(accounts) {
 }
 function showLabels(labels) {
   labels ||= {};
-  el('labels-status').textContent = labels.error ? 'Needs attention' : !labels.enabled ? 'Off' : labels.installed ? 'Enabled' : 'Needs setup';
-  el('labels-detail').textContent = labels.error || (labels.enabled ? 'Start a new chat to load the reporting guidance.' : 'Optional. Custom labels are always available.');
+  const remaining = !labels.enabled && labels.present;
+  let status = 'Off', detail = 'Optional. Custom labels are always available.';
+  if (labels.error) {
+    status = labels.enabled ? 'Needs repair' : 'Off - check guidance';
+    detail = labels.error;
+  } else if (remaining) {
+    status = 'Off - guidance remains';
+    detail = 'Reports are off. New chats can still load reporting instructions from ' + labels.instructions + '.';
+  } else if (labels.enabled && labels.installed) {
+    status = 'Ready';
+    detail = 'Start a new chat to load the reporting guidance.';
+  } else if (labels.enabled) {
+    status = labels.present ? 'Needs repair' : 'Needs setup';
+    detail = 'Choose Repair Automatic Labels to install the current guidance and helpers.';
+  }
+  el('labels-status').textContent = status;
+  el('labels-detail').textContent = detail;
   el('labels-file').textContent = labels.instructions || '';
   el('enable-labels').textContent = labels.enabled ? 'Repair Automatic Labels' : 'Enable Automatic Labels';
   el('enable-labels').hidden = !!(labels.enabled && labels.installed);
-  el('disable-labels').hidden = !labels.enabled;
+  el('disable-labels').textContent = remaining ? 'Remove Reporting Guidance' : 'Turn Off';
+  el('disable-labels').hidden = !labels.enabled && !remaining;
 }
 function showSuggestions(enabled) {
   el('enable-suggestions').hidden = !!enabled;

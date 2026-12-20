@@ -15,7 +15,7 @@ test('Unix guidance preserves backticks inside Markdown code spans without writi
     });
     vm.runInNewContext(fs.readFileSync(require.resolve('../dist/agent-helper'), 'utf8'), {
       exports: helper, __dirname: '/extension/dist', Buffer,
-      require: name => name === 'node:fs' ? { existsSync: () => false, readFileSync: () => Buffer.from('fixture') }
+      require: name => name === 'node:fs' ? { lstatSync: () => undefined, readFileSync: () => Buffer.from('fixture') }
         : name === 'node:path' ? path.posix : name === './platform' ? platform : name === './scope-store' ? {} : require(name),
     });
     const home = '/Users/one`two``three';
@@ -26,6 +26,114 @@ test('Unix guidance preserves backticks inside Markdown code spans without writi
       assert.ok(!match[2].includes('```'), 'delimiter is longer than any run in the command');
     }
   }
+});
+
+test('quoted, inline, indented, and fenced examples never confer block ownership', t => {
+  const { home, file } = temporaryHome(t);
+  const examples = ['codex-navigator', 'codex-navigator-labels'].flatMap(name => {
+    const open = '<!-- ' + name + ':start -->', close = '<!-- ' + name + ':end -->';
+    return ['Example ' + open + ' here', 'Keep this.', 'End with ' + close + '.',
+      '> ' + open, '> Owner quotation', '> ' + close,
+      '    ' + open, '    Example', '    ' + close,
+      '~~~md', open, 'Keep my example.', close, '~~~',
+      '  ````markdown', '```', open, 'Keep this too.', close, '  ````'];
+  }).join('\r\n');
+  fs.writeFileSync(file, examples);
+  assert.equal(labelHelperStatus(home).present, false);
+  assert.equal(prepareAgentHelper(home).present, false);
+  assert.equal(prepareLabelHelper(home, false).after, examples);
+  installAgentHelper(prepareLabelHelper(home));
+  assert.equal(labelHelperStatus(home).installed, true);
+  installAgentHelper(prepareLabelHelper(home, false));
+  assert.equal(fs.readFileSync(file, 'utf8'), examples);
+  installAgentHelper(prepareAgentHelper(home));
+  assert.ok(fs.readFileSync(file, 'utf8').startsWith(examples));
+  assert.equal(prepareAgentHelper(home).before, prepareAgentHelper(home).after);
+});
+
+test('standalone markers around examples or unknown content never authorize replacement', t => {
+  const { home, file } = temporaryHome(t);
+  for (const prepare of [prepareAgentHelper, prepareLabelHelper]) {
+    const generated = prepare(home).after;
+    for (const [start, end] of [['<pre>', '</pre>'], ['<textarea>', '</textarea>'], ['`', '`'], ['', '']]) {
+      const input = start + '\n' + generated.replace(/## Codex Navigator[\s\S]*?(?=<!--)/, 'My example\n') + end;
+      fs.writeFileSync(file, input);
+      for (const preview of [prepareAgentHelper, prepareLabelHelper, root => prepareLabelHelper(root, false)]) {
+        assert.throws(() => preview(home), /Ambiguous/);
+      }
+      assert.equal(fs.readFileSync(file, 'utf8'), input);
+    }
+    fs.writeFileSync(file, generated.replace(/\n<!--/, '\n- User addition\n<!--'));
+    assert.throws(() => prepare(home), /Ambiguous/);
+    fs.writeFileSync(file, '');
+  }
+  assert.deepEqual(fs.readdirSync(home), ['AGENTS.md']);
+});
+
+test('a full generated block inside a literal example never counts as installed', t => {
+  const { home, file } = temporaryHome(t);
+  const blocks = [prepareAgentHelper(home).after, prepareLabelHelper(home).after];
+  for (const block of blocks) {
+    for (const [open, close] of [['<pre>', '</pre>'], ['<PRE class="x">', '</PRE>'],
+      ['<textarea>', '</textarea>'], ['Start ``', '`` end'], ['<!--', '-->']]) {
+      const example = open + '\n' + block + close;
+      fs.writeFileSync(file, example);
+      for (const preview of [prepareAgentHelper, prepareLabelHelper, labelHelperStatus, root => prepareLabelHelper(root, false)]) {
+        assert.throws(() => preview(home), /Ambiguous/);
+      }
+      assert.equal(fs.readFileSync(file, 'utf8'), example);
+    }
+  }
+  assert.deepEqual(fs.readdirSync(home), ['AGENTS.md']);
+});
+
+test('later edits above reporting guidance retain their line endings on removal', t => {
+  const { home, file } = temporaryHome(t);
+  fs.writeFileSync(file, 'Rules without final newline');
+  installAgentHelper(prepareLabelHelper(home));
+  const installed = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, 'Added by user\n' + installed);
+  installAgentHelper(prepareLabelHelper(home, false));
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Added by user\nRules without final newline');
+});
+
+test('an unclosed example cannot hide newly appended guidance', t => {
+  const { home, file } = temporaryHome(t);
+  fs.writeFileSync(file, '~~~md\n<!-- codex-navigator:start -->');
+  for (const prepare of [prepareAgentHelper, prepareLabelHelper]) assert.throws(() => prepare(home), /fence/);
+  assert.deepEqual(fs.readdirSync(home), ['AGENTS.md']);
+});
+
+test('repeated reporting cycles restore exact original line endings and whitespace', t => {
+  const { home, file } = temporaryHome(t);
+  for (const text of ['', 'User rules', '\uFEFFRules  ', '\n\n', 'Rules\n', 'Rules\n\n\n',
+    'Rules\r\n', 'Rules\r\n\r\n', 'Use `<pre>` here.\n', '<pre>Example</pre>\n', 'First\r\nLast\t  ', '\uFEFFUser rules\n']) {
+    fs.writeFileSync(file, text);
+    for (let cycle = 0; cycle < 3; cycle++) {
+      installAgentHelper(prepareLabelHelper(home));
+      assert.equal(labelHelperStatus(home).installed, true);
+      installAgentHelper(prepareLabelHelper(home, false));
+      assert.equal(fs.readFileSync(file, 'utf8'), text);
+    }
+  }
+});
+
+test('removal leaves legacy surroundings intact and detects reactivated base guidance', t => {
+  const { home, file } = temporaryHome(t);
+  const prefix = 'User rules\r\n\r\n', suffix = '\r\n\r\nMore rules  ';
+  const old = '<!-- codex-navigator-labels:start -->\n## Codex Navigator automatic labels\n\nFor local VS Code chats, main agent only. After identifying or changing repository focus, run ` node "C:/codex-navigator/report-scope.js" "<primary Git root>" "<optional related Git root>" `.\n<!-- codex-navigator-labels:end -->';
+  fs.writeFileSync(file, prefix + old + suffix);
+  installAgentHelper(prepareLabelHelper(home));
+  const base = fs.readFileSync(file, 'utf8');
+  const override = path.join(home, 'AGENTS.override.md');
+  fs.writeFileSync(override, old);
+  installAgentHelper(prepareLabelHelper(home, false));
+  assert.equal(fs.readFileSync(override, 'utf8'), '');
+  assert.equal(fs.readFileSync(file, 'utf8'), base);
+  assert.equal(labelHelperStatus(home).instructions, file);
+  assert.equal(labelHelperStatus(home).present, true);
+  installAgentHelper(prepareLabelHelper(home, false));
+  assert.equal(fs.readFileSync(file, 'utf8'), prefix + suffix);
 });
 
 test('setup preview makes no writes and refuses instruction changes before installation', t => {
@@ -60,8 +168,9 @@ test('setup rejects malformed markers without installing helper files', t => {
   }
 });
 
-test('one-time setup preserves instructions, uses the effective override, and is idempotent', () => {
+test('one-time setup preserves instructions, uses the effective override, and is idempotent', t => {
   const root = fs.mkdtempSync(path.join(__dirname, '..', '.codex-temp', 'helper-install-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.writeFileSync(path.join(root, 'AGENTS.md'), 'Original global rules\n');
   fs.writeFileSync(path.join(root, 'AGENTS.override.md'), 'Active override rules\n');
   const install = () => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'install-agent-helper.cjs'), root], { encoding: 'utf8', windowsHide: true }));
@@ -81,7 +190,7 @@ test('upgrading guidance keeps surrounding user rules and installs recovery sepa
   const instructions = path.join(root, 'AGENTS.md');
   const prefix = '# My rules\r\n\r\nKeep this exactly.\r\n';
   const suffix = '\r\n\r\n## More rules\r\nKeep these too.\r\n';
-  const before = prefix + '<!-- codex-navigator:start -->\nOld detailed routing guidance.\n<!-- codex-navigator:end -->' + suffix;
+  const before = prefix + '<!-- codex-navigator:start -->\n## Codex Navigator project instructions\n\nFor local VS Code chats, main agent only. Never override CODEX_THREAD_ID.\n\n- Before project work or focus changes, run ` node "C:/codex-navigator/routing.js" --target "<exact Git root>" `. Old detailed routing guidance.\n<!-- codex-navigator:end -->' + suffix;
   fs.writeFileSync(instructions, before);
   const plan = prepareAgentHelper(root);
   assert.equal(fs.existsSync(path.join(root, 'codex-navigator')), false);
@@ -133,4 +242,87 @@ test('label setup refuses malformed owned markers and detects missing installed 
   fs.writeFileSync(file, ''); installAgentHelper(prepareLabelHelper(home));
   fs.unlinkSync(path.join(home,'codex-navigator/report-scope.js'));
   assert.equal(labelHelperStatus(home).installed,false);
+});
+
+function temporaryHome(t) {
+  const home = fs.mkdtempSync(path.join(__dirname, '..', '.codex-temp', 'managed-instructions-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  return { home, file: path.join(home, 'AGENTS.md') };
+}
+
+test('both setup actions reject overlapping, nested, and broken blocks before writing', t => {
+  const { home, file } = temporaryHome(t);
+  const a = '<!-- codex-navigator:start -->', b = '<!-- codex-navigator:end -->';
+  const c = '<!-- codex-navigator-labels:start -->', d = '<!-- codex-navigator-labels:end -->';
+  for (const markers of [[a,c,b,d], [c,a,d,b], [a,c,d,b], [c,a,b,d], [a,b,c], [c,d,b], [c,d,c,d]]) {
+    const input = markers.join('\nOwner text\n');
+    fs.writeFileSync(file, input);
+    for (const preview of [prepareAgentHelper, prepareLabelHelper, root => prepareLabelHelper(root, false)]) {
+      assert.throws(() => preview(home), /Ambiguous/);
+    }
+    assert.equal(fs.readFileSync(file, 'utf8'), input);
+    assert.deepEqual(fs.readdirSync(home), ['AGENTS.md']);
+  }
+});
+
+test('first install, repair, and disable preserve owner bytes and the independent block', t => {
+  const { home, file } = temporaryHome(t);
+  const owner = '\uFEFFOwner text  \r\n\r\n\t  ';
+  fs.writeFileSync(file, owner);
+  installAgentHelper(prepareAgentHelper(home));
+  const routing = fs.readFileSync(file, 'utf8');
+  assert.ok(routing.startsWith(owner));
+  assert.match(routing, /separately for each repository/);
+  assert.match(routing, /newly relevant directory.*--file/);
+  installAgentHelper(prepareLabelHelper(home));
+  const current = fs.readFileSync(file, 'utf8');
+  assert.ok(current.startsWith(routing));
+  assert.ok(!current.replaceAll('\r\n', '').includes('\n'));
+  assert.match(current, /Skip reports for read-only tasks/);
+  fs.writeFileSync(file, current.replace('Respect fixed labels.', 'Old guidance.') + 'User suffix  ');
+  assert.equal(labelHelperStatus(home).installed, false);
+  assert.equal(labelHelperStatus(home).present, true);
+  assert.equal(prepareAgentHelper(home).after, fs.readFileSync(file, 'utf8'));
+  installAgentHelper(prepareLabelHelper(home));
+  assert.equal(fs.readFileSync(file, 'utf8'), current + 'User suffix  ');
+  assert.equal(labelHelperStatus(home).installed, true);
+  assert.equal(installAgentHelper(prepareLabelHelper(home)).changed, false);
+  installAgentHelper(prepareLabelHelper(home, false));
+  assert.ok(fs.readFileSync(file, 'utf8').startsWith(routing));
+  assert.ok(fs.readFileSync(file, 'utf8').endsWith('User suffix  '));
+  assert.equal(fs.readFileSync(path.join(home,'codex-navigator','AGENTS.md.before-setup'),'utf8'), owner);
+});
+
+test('failed publication leaves instructions intact and explicit retry repairs setup', t => {
+  const { home, file } = temporaryHome(t);
+  fs.writeFileSync(file, 'Owner rules');
+  const plan = prepareLabelHelper(home);
+  const rename = fs.renameSync;
+  const mock = t.mock.method(fs, 'renameSync', (from, to) => {
+    if (to === plan.target) throw Error('Simulated publication failure');
+    rename(from, to);
+  });
+  assert.throws(() => installAgentHelper(plan), /publication failure/);
+  mock.mock.restore();
+  assert.equal(fs.readFileSync(file, 'utf8'), 'Owner rules');
+  assert.ok(!fs.readdirSync(home).some(name => name.endsWith('.pending')));
+  installAgentHelper(prepareLabelHelper(home));
+  assert.equal(labelHelperStatus(home).installed, true);
+});
+
+test('setup preserves a linked global file and refuses a missing link target', t => {
+  const { home, file } = temporaryHome(t);
+  const target = path.join(home, 'rules.md');
+  fs.writeFileSync(target, 'Owner rules');
+  try { fs.symlinkSync(target, file, 'file'); }
+  catch (error) {
+    if (error.code === 'EPERM') return t.skip('Creating file symlinks is unavailable');
+    throw error;
+  }
+  installAgentHelper(prepareLabelHelper(home));
+  assert.ok(fs.lstatSync(file).isSymbolicLink());
+  assert.match(fs.readFileSync(target, 'utf8'), /Owner rules/);
+  fs.unlinkSync(target);
+  assert.throws(() => prepareAgentHelper(home), /ENOENT/);
+  assert.ok(fs.lstatSync(file).isSymbolicLink());
 });

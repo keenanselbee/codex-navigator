@@ -143,19 +143,20 @@ export async function resolveRouting(args: string[], home = codexHome(), id = pr
   for (let index = 0; index < args.length; index++) {
     if (args[index] === '--target' && !target && args[index + 1]) { target = args[++index]; }
     else if (args[index] === '--file' && args[index + 1]) { files.push(args[++index]); }
-    else { throw new Error('Use --target <explicit Git root> and optional --file <absolute file path>.'); }
+    else { throw new Error('Run separately for each repository with one --target <exact Git root> and repeatable --file <absolute file path>.'); }
   }
+  const explicitRoots = target ? exactGitRoots([target]) : undefined;
   const candidates: { main: string; roots: string[]; profile?: RoutingProfile }[] = [];
   const live: RoutingProfile[] = [];
   for await (const record of readRoutingSnapshots(home)) {
     if (record.profile) { live.push(record.profile); }
     const roots = record.chats['local/' + id];
-    if (Array.isArray(roots) && roots.length <= 16 && roots.every(absolute)) { candidates.push({ main: record.main, roots: target ? exactGitRoots([target]) : roots, profile: record.profile }); }
+    if (Array.isArray(roots) && roots.length <= 16 && roots.every(absolute)) { candidates.push({ main: record.main, roots: explicitRoots ?? roots, profile: record.profile }); }
   }
-  const targets = target ? exactGitRoots([target]) : candidates.flatMap(candidate => candidate.roots);
+  const targets = explicitRoots ?? candidates.flatMap(candidate => candidate.roots);
   const saved = await readProfiles(home, targets, live);
   if (target || candidates.length && candidates.every(item => item.profile)) {
-    const roots = target ? exactGitRoots([target]) : candidates[0].roots.length ? exactGitRoots(candidates[0].roots) : [];
+    const roots = explicitRoots ?? (candidates[0].roots.length ? exactGitRoots(candidates[0].roots) : []);
     if (!target && candidates.some(item => item.roots.length !== roots.length || item.roots.some((root, index) => !sameRoot(root, roots[index])))) {
       throw new Error('Open windows disagree about this chat routing. Supply the explicit target repository.');
     }
@@ -165,7 +166,7 @@ export async function resolveRouting(args: string[], home = codexHome(), id = pr
       const disabled = routes.some(route => route.profile?.enabled === false);
       if (disabled) { return { enabled: false, status: 'disabled', roots, reason: 'Routing is explicitly disabled for a matching scope. Do not apply Navigator fallback; resolve mixed batches one target at a time.' }; }
       if (!routes.length || routes.some(route => !route.profile)) {
-        return { enabled: false, status: 'unavailable', roots, reason: 'No saved routing scope matches the explicit target, or no repository association exists. Use ordinary project instruction discovery.' };
+        return { enabled: false, status: 'unavailable', roots, reason: 'No matching scope or repository association. Resolve known roots separately. Use ordinary project instructions for unmatched scopes.' };
       }
       if (files.length > 32 || files.some(file => !absolute(file) || !roots.some(root => containsPath(root, file)))) {
         throw new Error('Pass at most 32 absolute target file paths inside a resolved repository.');

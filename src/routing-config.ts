@@ -111,6 +111,8 @@ export async function readProfiles(home: string, targets?: string[], live: Routi
   return profiles;
 }
 
+export class RoutingConflict extends Error {}
+
 export function selectProfile(target: string, saved: RoutingProfile[], live: RoutingProfile[] = []): RoutingProfile | undefined {
   // A live window supersedes its own saved record, never another workspace's policy.
   const profiles = [...saved.filter(profile => !live.some(item => sameRoot(item.workspace, profile.workspace))), ...live];
@@ -122,7 +124,7 @@ export function selectProfile(target: string, saved: RoutingProfile[], live: Rou
   if (!chosen) { return; }
   if (best.some(item => item.enabled !== chosen.enabled || !sameRoot(item.main, chosen.main)
     || JSON.stringify(item.fallbackNames) !== JSON.stringify(chosen.fallbackNames))) {
-    throw new Error('Matching workspaces disagree about routing. Resolve their scope, enablement or instruction settings; no fallback was selected.');
+    throw new RoutingConflict('Matching workspaces disagree about routing. Resolve their scope, enablement or instruction settings; no fallback was selected.');
   }
   return chosen;
 }

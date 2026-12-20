@@ -44,6 +44,18 @@ test('explicit targets use durable routing after disposal and ignore stale chat 
   await assert.rejects(resolveRouting(['--target', repo], home, 'not-a-thread'), /verified/);
 });
 
+test('mixed associations route independently without bypassing a disabled project', async t => {
+  const { home, repo, other, main, profile } = await fixture(t);
+  const publisher = new RoutingPublisher(home);
+  t.after(() => publisher.dispose());
+  await publisher.publish({ version: 2, pid: process.pid, main, profile, chats: { ['local/' + id]: [repo, other] } });
+  await saveProfile(home, { ...profile, scopes: [other], workspace: other, enabled: false });
+  assert.equal((await resolveRouting([], home, id)).status, 'disabled');
+  await assert.rejects(resolveRouting(['--target', repo, '--target', other], home, id), /separately/);
+  assert.equal((await resolveRouting(['--target', repo], home, id)).status, 'enabled');
+  assert.equal((await resolveRouting(['--target', other], home, id)).status, 'disabled');
+});
+
 test('invalid unrelated profiles do not block a known target but remain errors for their own scope', async t => {
   const { home, repo, other, profile } = await fixture(t);
   await saveProfile(home, { ...profile, scopes: [repo] });
@@ -77,7 +89,7 @@ test('readiness and routing agree when an invalid scope edit leaves an overlappi
   assert.equal((await status()).label, 'Ready');
   await assert.rejects(publisher.publish({ ...snapshot, profile: { ...otherProfile, scopes: [other], fallbackNames: ['../invalid'] } }), /plain filenames/);
   assert.match((await status()).detail, /invalid saved routing/);
-  assert.equal((await status()).label, 'Needs attention');
+  assert.equal((await status()).label, 'Needs repair');
   await assert.rejects(resolveRouting(['--target', repo], home, id), /invalid saved routing/);
   await publisher.dispose();
   assert.equal((await status()).label, 'Ready', 'closing the overlapping window makes the damaged record provably unrelated');
@@ -97,13 +109,14 @@ test('readiness checks live policy conflicts and selected shared files just like
   await second.publish({ ...snapshot, profile: { ...profile, main: '' } });
   // Restore the matching durable record; the conflicting second window is still live.
   await saveProfile(home, profile);
+  assert.equal((await status()).label, 'Configuration conflict');
   assert.match((await status()).detail, /disagree/);
   await assert.rejects(resolveRouting(['--target', repo], home, id), /disagree/);
   await second.dispose();
   const missing = path.join(home, 'missing.md');
   await publisher.publish({ ...snapshot, main: missing, profile: { ...profile, main: missing } });
   await saveProfile(home, profile);
-  assert.equal((await status()).label, 'Needs attention');
+  assert.equal((await status()).label, 'Needs repair');
   await assert.rejects(resolveRouting(['--target', repo], home, id), /ENOENT/);
   await publisher.dispose();
   assert.equal((await status()).label, 'Ready');
@@ -253,13 +266,13 @@ test('routing readiness validates the shared file of a more specific selected pr
   const plan = prepareAgentHelper(home);
   const choices = { enabled: true, main, scopes: profile.scopes, fallbackNames: profile.fallbackNames };
   const status = () => routingStatus(plan, choices, profile.workspace, profile.scopes, [repo]);
-  assert.equal((await status()).label, 'Needs attention'); // Missing selected shared file.
+  assert.equal((await status()).label, 'Needs repair'); // Missing selected shared file.
   await fs.writeFile(specific.main, '');
-  assert.equal((await status()).label, 'Needs attention');
+  assert.equal((await status()).label, 'Needs repair');
   await fs.writeFile(specific.main, 'Specific shared rules');
   assert.equal((await status()).label, 'Ready');
   await saveProfile(home, { ...specific, main: repo });
-  assert.equal((await status()).label, 'Needs attention'); // A directory is not a rules file.
+  assert.equal((await status()).label, 'Needs repair'); // A directory is not a rules file.
   await saveProfile(home, { ...specific, enabled: false });
   assert.match((await status()).detail, /Routing is off/);
 });
@@ -285,6 +298,6 @@ test('installed routing resolves shared and nested instructions with no bridge o
   const choices = { enabled: true, main, scopes: profile.scopes, fallbackNames: profile.fallbackNames };
   assert.equal((await routingStatus(plan, choices, profile.workspace, profile.scopes, [repo])).label, 'Ready');
   await fs.unlink(path.join(home, 'codex-navigator', 'model.js'));
-  assert.equal((await routingStatus(plan, choices, profile.workspace, profile.scopes, [repo])).label, 'Needs attention');
+  assert.equal((await routingStatus(plan, choices, profile.workspace, profile.scopes, [repo])).label, 'Needs repair');
   assert.equal((await routingStatus(plan, { ...choices, enabled: false }, profile.workspace, profile.scopes, [repo])).label, 'Off');
 });

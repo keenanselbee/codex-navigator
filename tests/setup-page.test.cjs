@@ -7,11 +7,19 @@ function fixture(){
  const panel={visible:true,reveal(){},dispose(){closed();},onDidDispose(fn){closed=fn;},webview:{cspSource:'test:',asWebviewUri:uri=>uri.toString(),postMessage:async m=>messages.push(m),onDidReceiveMessage(fn){receive=fn;return disposable();}}};
  const api={env:{},ViewColumn:{Active:1},ConfigurationTarget:{Workspace:2,Global:1},Uri:{joinPath:(base,...parts)=>uri(path.join(base.fsPath,...parts))},
  window:{createWebviewPanel:()=>panel,showOpenDialog:async()=>undefined},extensions:{getExtension:()=>undefined},
- workspace:{isTrusted:true,workspaceFolders:[{name:'Fixture',uri:uri('C:/project')}],getConfiguration:()=>({get:(_k,d)=>d,update:async(...args)=>writes.push(args)}),onDidChangeWorkspaceFolders:()=>disposable(),onDidChangeConfiguration:fn=>{changed=fn;return disposable();}},commands:{executeCommand:async(...args)=>args[0]==='codexNavigator.accountStatus'?{enabled:false,label:'Off',count:0}:writes.push(args)}};
+ workspace:{isTrusted:true,workspaceFolders:[{name:'Fixture',uri:uri('C:/project')}],getConfiguration:()=>({get:(k,d)=>values.get(k)??d,update:async(...args)=>{writes.push(args);values.set(args[0],args[1]);}}),onDidChangeWorkspaceFolders:()=>disposable(),onDidChangeConfiguration:fn=>{changed=fn;return disposable();}},commands:{executeCommand:async(...args)=>args[0]==='codexNavigator.accountStatus'?{enabled:false,label:'Off',count:0}:writes.push(args)}};
  const exports={};vm.runInNewContext(fs.readFileSync(require.resolve('../dist/setup-page'),'utf8'),{exports,setInterval:()=>0,clearInterval(){},require:name=>{
   if(name==='vscode')return api;
   if(name==='./scope-store')return {codexHome:()=> 'C:/test-home'};
-  if(name==='./agent-helper')return {prepareAgentHelper:()=>({instructions:'C:/AGENTS.md'}),labelHelperStatus:()=>({installed:false}),prepareLabelHelper:(home,enabled)=>({home,enabled}),installAgentHelper:plan=>writes.push(['labels',plan.home,plan.enabled])};
+  if(name==='./agent-helper'){
+    const snapshot=()=>{
+      if(values.get('damaged'))throw Error('Ambiguous markers');
+      return {instructions:'C:/AGENTS.md',before:values.get('globalText')};
+    };
+    return {checkSnapshot:require('../dist/agent-helper').checkSnapshot,prepareAgentHelper:snapshot,
+      labelHelperStatus:()=>({...snapshot(),installed:false}),prepareLabelHelper:(home,enabled)=>({...snapshot(),home,enabled}),
+      installAgentHelper:plan=>writes.push(['labels',plan.home,plan.enabled])};
+  }
   if(name==='./routing-setup')return {routingChoices:()=>({...choices}),saveRoutingChoices:async()=>writes.push(['routing'])};
   if(name==='./routing-status')return {routingStatus:async()=>({label:'Ready',detail:'Ready'})};
   if(name==='./hook-setup')return {hookSetupStatus:async()=>activity,openHookReview:home=>writes.push(['review',home])};
@@ -128,6 +136,16 @@ test('label updates preserve enabled account status and removal controls',()=>{
  const nodes=new Map();let receive;const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',hidden:false,textContent:'',addEventListener(){},replaceChildren(){},append(){},classList:{toggle(){}}});return nodes.get(id);};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../media/setup.js'),'utf8'),{acquireVsCodeApi:()=>({postMessage(){}}),document:{getElementById:node,querySelectorAll:()=>[],createElement:()=>node('item'),body:{setAttribute(){}}},window:{addEventListener:(_e,fn)=>receive=m=>fn({data:m})}});
  receive({type:'accounts',accounts:{enabled:true,label:'Remembering accounts',detail:'Saved securely.',count:2}});
+ for(const [present,expected] of [[true,'Needs repair'],[false,'Needs setup']]) {
+  receive({type:'labels',labels:{enabled:true,installed:false,present}});
+  assert.equal(node('labels-status').textContent,expected);
+  assert.equal(node('enable-labels').hidden,false);
+ }
+ receive({type:'labels',labels:{enabled:false,present:true,instructions:'C:/home/AGENTS.md'}});
+ assert.equal(node('labels-status').textContent,'Off - guidance remains');
+ assert.match(node('labels-detail').textContent,/AGENTS\.md/);
+ assert.equal(node('disable-labels').hidden,false);
+ assert.equal(node('disable-labels').textContent,'Remove Reporting Guidance');
  for(const enabled of [true,false]) {
   receive({type:'labels',labels:{enabled,installed:enabled}});
   assert.equal(node('accounts-status').textContent,'Remembering accounts');
@@ -143,6 +161,27 @@ test('automatic label setup changes only its guidance and global label preferenc
  assert.deepEqual(f.writes,[['labels','C:/test-home',true],['agentRepositoryLabels',true,1]]);
  assert.equal(f.messages.filter(m=>m.type==='state').length,1);assert.ok(f.messages.some(m=>m.type==='labels'));
  await f.send({type:'disableAutomaticLabels'});
- assert.deepEqual(f.writes.slice(-2),[['labels','C:/test-home',false],['agentRepositoryLabels',false,1]]);
+ assert.deepEqual(f.writes.slice(-2),[['agentRepositoryLabels',false,1],['labels','C:/test-home',false]]);
  assert.equal(f.values.has('activityHooks.enabled'),false);
+});
+
+test('damaged instructions cannot prevent turning reports off',async()=>{
+ const f=fixture();f.values.set('damaged',true);f.values.set('agentRepositoryLabels',true);
+ await f.open();await f.send({type:'ready'});
+ const labels=f.messages.find(m=>m.type==='state').labels;
+ assert.equal(labels.enabled,true);assert.match(labels.error,/Ambiguous/);
+ await f.send({type:'disableAutomaticLabels'});
+ assert.deepEqual(f.writes,[['agentRepositoryLabels',false,1]]);
+ assert.equal(f.messages.findLast(m=>m.type==='labels').labels.enabled,false);
+ assert.ok(f.messages.some(m=>m.type==='error'&&/Reports are off/.test(m.text)));
+});
+
+test('a global edit after preview blocks label changes until refresh',async()=>{
+ const f=fixture();await f.open();await f.send({type:'ready'});
+ f.values.set('globalText','Edited after preview');
+ await f.send({type:'enableAutomaticLabels'});
+ assert.ok(f.messages.some(m=>m.type==='error'&&/Global instructions changed/.test(m.text)));
+ assert.equal(f.writes.length,0);
+ await f.send({type:'disableAutomaticLabels'});
+ assert.deepEqual(f.writes,[['agentRepositoryLabels',false,1]]);
 });
