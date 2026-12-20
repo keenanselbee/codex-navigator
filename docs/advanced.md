@@ -165,7 +165,8 @@ applicable write restrictions before reporting. **Detect Chat Focus** is a
 separate option, off by default. It reads local user messages for short,
 unambiguous requests such as "Switch to Sample" or "Focus on Sample and Tools".
 Commas and ampersands separate repositories. Use double quotes around an
-exact name that contains either character, as in `Switch to "Sales & Marketing"`.
+exact name containing a separator or punctuation, as in
+`Switch to "Acme Inc. Research" and Tools`.
 A fresh agent report can return the label to a previously reported repository.
 Detection skips messages that include other instructions, even a request such as
 "Focus on Sample. Review the changes." These rely on agent reports or a manual
@@ -281,12 +282,19 @@ setup. You can leave labels, live activity, and project routing off.
   from the last commit. Review and confirm, then start a new chat there.
   VS Code's worktree copy and link settings may still apply. To name the
   branch or include pending edits yourself, use **Start separate work**.
+- If a linked worktree moves, its reservation stays with it. Stop the original
+  chat and its tools, review the reservation at the new location, and start
+  a fresh turn there. Navigator does not move chats automatically.
 - After an interruption, open **Work folders** and choose **Review reservation**.
   If a reserved folder was removed, open the same repository from a remaining
-  checkout and look for **Missing work folder**. Confirm the chat and its tools
-  have stopped before clearing the reservation. This leaves files and branches
-  untouched. Reservations have no timeout. **Remove guidance** leaves existing
-  reservations available for review.
+  checkout and look for **Missing work folder**. If another checkout has taken
+  its place, look for **Work folder path reused**. Clearing that entry releases
+  only the previous checkout's reservation. Confirm the original chat and its
+  tools have stopped first. Files and branches stay untouched. Reservations
+  have no timeout. **Remove guidance** leaves existing reservations available
+  for review.
+- If an older reservation blocks new work after an upgrade, let the original
+  chat release it or review it in **Work folders** once its tools have stopped.
 
 This relies on chats following instructions and sharing the same local Codex
 home. Editors, scripts, older chats, and other machines can still change files.

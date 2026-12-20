@@ -165,8 +165,15 @@ interrupted turns and pending input are not revived by later same-turn items.
 
 Rotated transcripts retain the conversation ID before the optional rollout ID
 suffix. The reader chooses the newest filename timestamp, verifies session identity,
-and refreshes cached paths on file creation/removal or after 30 seconds. Activity
-refresh is independent of optional repository-focus detection.
+and refreshes cached paths on file creation or removal, or after 30 seconds.
+Concurrent readers share the scan. One-shot helpers retain only the requested
+chat's newest path. A search beyond 200,000 entries reports an error because
+an incomplete search could select an obsolete transcript. The shared index
+waits 30 seconds before retrying, even if a file watcher reports a change.
+During that wait the dashboard keeps the current profile's last visible chats
+and marks their activity as unknown. One-shot helpers still verify each
+request independently. Activity refresh is independent of optional
+repository-focus detection.
 
 Keep Awake While Working is machine-scoped and opt-in for local Windows hosts.
 The monitor seeds up to 200 recent IDs, then samples changed, working, and
@@ -273,17 +280,29 @@ CSP, nonce-protected bundled scripts, VS Code theme variables and text rendering
 Message actions are allowlisted; mutations require a trusted local workspace.
 Routing saves check revision, configuration drift and global instruction drift.
 Activity status refreshes preserve unsaved routing drafts. Installation and removal
-require explicit setup actions.
+require explicit setup actions. A short SQLite transaction in
+`codex-navigator/setup.sqlite` serializes Navigator installers sharing a Codex
+home. Each installer checks the preview again after taking the lock. It
+installs and verifies dependencies before the helpers that use them, then
+checks all files again before releasing the lock. External editors do not
+share this lock.
 
 Folder reservations use a third managed block. The helper verifies a local
-VS Code session, the working directory, and the exact Git root. One insert uses two
-unique constraints. Within a shared Git directory, each folder can have one
-chat, and each chat can hold one folder. Verification and release also require
-the token issued for that turn. The dashboard uses its hash to match the
-reviewed reservation after confirmation. If a worktree disappears, the
-dashboard checks its reservation against the full Git worktree list, including
-folders beyond the inspection limit. Clearing it requires a surviving checkout
-of the same repository and a fresh check that the folder is still missing.
+VS Code session, the working directory, and the exact Git root. Within a shared
+Git directory, SQLite enforces one reservation per chat, original folder path,
+and Git administrative directory. A linked worktree keeps its administrative
+directory across moves. The dashboard can locate the reservation at the new
+path, but the chat must stop when either identity changes. Older path-only
+reservations block new claims in that repository until released or reviewed.
+Verification and release also require the token issued for that turn.
+The dashboard uses the token hash to match the reviewed reservation after
+confirmation. If a checkout is missing from the 12 inspected folders, the
+dashboard checks identities in the remaining registered worktrees without
+running Git status in each one. It distinguishes a move from a missing
+checkout or a path reused by a different checkout. Clearing a missing
+checkout's reservation requires a surviving checkout of the same repository.
+After confirmation Navigator checks again that the original is still absent
+and that any replacement is the same one the user reviewed.
 No timer or activity signal can take over a reservation.
 Worktree preparation uses the existing confirmed
 Git action. Existing conversations keep their working directories.
