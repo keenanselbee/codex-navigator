@@ -38,6 +38,11 @@ export interface SidebarChat extends RecentConversation {
   activeFolder?: string;
 }
 
+function withoutActivity(row: SidebarChat): SidebarChat {
+  return { ...row, activity: 'unknown', activitySampledAt: undefined, activeFolder: undefined,
+    activityDetail: undefined, alertActivity: undefined, questionCount: 0, waitingFor: undefined, completedAt: undefined };
+}
+
 const actions: Record<string, string> = {
   scope: 'scopeMenu', hide: 'hideChat', star: 'toggleStar', label: 'setCustomLabel', repositories: 'assignRepository', colour: 'setChatColour',
   automatic: 'useAutomaticScope', clear: 'clearRepository',
@@ -225,13 +230,14 @@ export class ChatSidebar implements vscode.WebviewViewProvider, vscode.Disposabl
         await this.publishState();
       } while (this.dirty && this.visible);
     } catch (error) {
+      // Account switching reads these rows even when the dashboard is closed.
+      this.rows = this.rows.map(withoutActivity);
       if (error instanceof SessionSearchLimitError) {
         // Keep the current profile's saved rows visible, without suggesting
         // that an old activity sample still verifies a working folder.
         const hidden = this.saved.get<Record<string, string>>('hiddenChats.v1', {})!;
         this.dashboardSnapshot = this.dashboardSnapshot.filter(row => !Object.hasOwn(hidden, row.id))
-          .map(row => ({ ...row, activity: 'unknown', activitySampledAt: undefined, activeFolder: undefined,
-            activityDetail: undefined, alertActivity: undefined, questionCount: 0, waitingFor: undefined }));
+          .map(withoutActivity);
       } else { this.dashboardSnapshot = []; }
       await this.view?.webview.postMessage({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     } finally { this.pending = false; }

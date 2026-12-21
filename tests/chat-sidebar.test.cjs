@@ -95,6 +95,26 @@ test('dashboard keeps older activity available, honours hidden chats and leaves 
   } finally { f.sidebar.dispose(); }
 });
 
+test('a failed refresh invalidates idle activity until the next successful sample', async t => {
+  const { SessionSearchLimitError } = require('../dist/scope-store');
+  const f = fixture(new Map([['activityHooks.enabled', true]]));
+  t.after(() => f.sidebar.dispose());
+  f.view.visible = false;
+  const idle = async () => [{ id: f.id, title: 'Saved work', activity: 'idle', activitySampledAt: Date.now() }];
+  for (const error of [new SessionSearchLimitError(), new Error('Activity unavailable')]) {
+    f.sidebar.readChats = idle;
+    await f.sidebar.refresh(true);
+    assert.equal(f.sidebar.hasActiveWork, false);
+    f.sidebar.readChats = async () => { throw error; };
+    await f.sidebar.refresh(true);
+    assert.equal(f.sidebar.hasActiveWork, undefined);
+    assert.equal(f.sidebar.rows[0].title, 'Saved work');
+  }
+  f.sidebar.readChats = async () => [{ id: f.id, activity: 'working', activitySampledAt: Date.now() }];
+  await f.sidebar.refresh(true);
+  assert.equal(f.sidebar.hasActiveWork, true);
+});
+
 test('session exhaustion keeps dashboard titles without carrying stale activity across profiles', async t => {
   const { SessionSearchLimitError } = require('../dist/scope-store');
   const f = fixture();
