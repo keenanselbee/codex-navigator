@@ -1,13 +1,53 @@
 Verification
 ============
 
-Current verified Desktop release: **2.3.3**. Last verified Marketplace release:
-**2.2.0**. Both are fully free with no private build dependency.
+Current verified local release: **2.3.6**. Last verified Desktop release:
+**2.3.3**. Last verified Marketplace release: **2.3.2**.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified local release - 2.3.6
+------------------------------
+
+On 2026-12-21, clean commit `2e8644710cd2acc894f61721201c1e1cceece18e`
+produced `dist/codex-navigator-2.3.6.vsix` (710,688 bytes, universal).
+All 494 archive entries matched the receipt. The VSIX SHA-256 is
+`9476ef595f39a48aee667166a9e4f4d947d8d7d89f6466379231deebde847f29`.
+
+- All 422 tests, the public build and disposable packaging passed in
+  `public-only-BzMprU`. All 78 integration checks passed on Windows x64
+  with VS Code 1.150.0 in `integration-ja8Y4W`, including restart and
+  two-window checks.
+- Switching repositories while a cancelled disk scan was saving could
+  leave the next tab showing an active scan. The regression test failed
+  before the fix and passed afterwards. The delayed-save fixture showed
+  no stale results or paths from the previous repository.
+- Browser checks covered 11 tracked and six disk views with three groupings
+  and two metrics at 1450 and 395 pixels (204 combinations), 50 repository
+  switches, 25 cancellations, and keyboard and mouse resizing on all three
+  dividers. Before the indicator fix, the same scanner counted 112,720
+  local files in 12.4 seconds with no skips. Five cancellations took at
+  most 1 ms each in that run.
+- The exact VSIX passed all five installation and reinstallation phases
+  in `installed-acceptance-Hi8UDr`. Each phase verified 491 installed
+  files and the manifest. The dashboard also passed 12 open and close
+  cycles with repeated open commands in `installed-acceptance-SgID1K`.
+- Direct upgrades from Marketplace 2.3.2 (`installed-acceptance-F51TsJ`)
+  and test build 2.3.5 (`installed-acceptance-qsyHuu`) preserved settings,
+  starred chats and a saved synthetic account. The latter also preserved
+  a TODO, its PNG attachment and the Matrix view.
+
+All profiles were isolated. Hook readiness, credentials, chat data and
+legacy licence records were simulated. No provider sign-in, normal profile
+installation or Marketplace upload was performed.
+
+Before the GitHub push, six README image URLs returned 404. Two images,
+the advanced guide and the privacy page still served older versions.
+Verify the public files again before uploading to the Marketplace.
 
 
 Verified Desktop test build - 2.3.5
