@@ -5,6 +5,7 @@ const chartViews=new Set(['treemap','structure','skyline','sunburst']);
 const folderWork=new Map();
 let visibleHits;
 function prepareActivity(data,filtered){
+ if(onDisk())return;
  visibleHits=fileHits();
  // Folder colour and commit counts must describe only matching descendants.
  let paths;
@@ -33,6 +34,12 @@ function heat(i){
  return 'color-mix(in srgb,var(--blue) '+(age<.5?pct:100-pct)+'%,var(--'+(age<.5?'green':'violet')+'))';
 }
 function activityFor(key){
+ if(onDisk()){
+  const by=$('groupBy').value,folder=key.endsWith('/'),summary=project().diskModel.index.get(key)?.summary;
+  const group=summary?.[by]??category(key,by);
+  const ink=folder&&by!=='folder'?undefined:diskColors.get(group);
+  return {pending:0,overlap:false,hits:0,last:-1,label:folder?'Folder':summary?.type||typeFor(key)[0],ink:ink||'var(--aqua)'};
+ }
  const owners=inPast()?undefined:counts().get(key),dir=folderWork.get(key);
  const pending=dir?.pending??(owners?1:0),overlap=dir?.overlap??(owners?.length>1);
  const hits=positionHits(key),last=hits[0]??-1;
@@ -154,7 +161,7 @@ document.addEventListener('click',event=>{
  const paths=new Set(commits.flatMap(c=>c[3]));
  modal(commits.length===1?commits[0][2]:commits.length+' commits',
   commits.map(([id,date,title])=>'<div>'+btn('commit:'+id,esc(id+' / '+title))+' '+dateLabel(date)+'</div>').join('')+
-  '<h3>'+fileCount(paths.size)+'</h3>'+[...paths].slice(0,200).map(key=>'<div>'+btn('file:'+key,esc(key),'filelink')+'</div>').join('')+
+  '<h3>'+fileCount(paths.size)+'</h3>'+[...paths].slice(0,200).map(key=>'<div>'+btn('gitFile:'+key,esc(key),'filelink')+'</div>').join('')+
   (paths.size>200?'<p>First 200 paths shown.</p>':''));
 });
 
@@ -162,18 +169,18 @@ document.addEventListener('click',event=>{
 // never a silent sample. Build only the active chart and its visible levels.
 let chartGroups=[];
 function chartItems(dir){
- const mode=filesView==='structure'?'count':$('weight').value;
+ const mode=filesView==='structure'?'count':chartWeight();
  function item(key,size,count,folder){
   const status=activityFor(key);
   return {key,size,count,folder,status,
    value:mode==='hits'?status.hits:mode==='bytes'?(size||0):count};
  }
  const entries=dir.folders.map(f=>item(f.path,f.size,f.count,f));
- for(const file of dir.files)entries.push(item(file[0],file[1],1));
+ for(const file of dir.files)entries.push(item(file[0],file[1],file.summary?.count??1));
  return entries.sort((a,b)=>b.value-a.value||a.key.localeCompare(b.key));
 }
 function chartLabel(o){
- const quantity=filesView==='structure'?fileCount(o.count):$('weight').value==='hits'?o.value+' touches':$('weight').value==='bytes'?bytes(o.value):fileCount(o.value);
+ const quantity=filesView==='structure'?fileCount(o.count):chartWeight()==='hits'?o.value+' touches':chartWeight()==='bytes'?bytes(o.value):fileCount(o.value);
  return o.group!==undefined?o.name+' / '+quantity:o.key+' / '+quantity+' / '+o.status.label;
 }
 function chartAction(o){
@@ -200,7 +207,7 @@ function groupList(id,start){
  const group=chartGroups[id];
  if(!group)return;
  const page=group.slice(start,start+100);
- modal('More items',page.map(o=>'<div>'+chartButton(o,esc(o.key),'filelink')+'</div>').join('')+
+ modal('More items',page.map(o=>'<div>'+chartButton(o,esc(o.name||o.key),'filelink')+'</div>').join('')+
   (start?btn('group:'+id+':'+(start-100),'Previous'):'')+
   (start+100<group.length?btn('group:'+id+':'+(start+100),'Next'):''));
 }
@@ -235,8 +242,8 @@ function treemap(items){
    }
    return;
   }
-  const o=nodes[0],quantity=$('weight').value==='bytes'?bytes(o.value):$('weight').value==='hits'?o.value+' hits':fileCount(o.value);
-  const label=quantity+' / '+(o.group!==undefined?'Open list':o.status.label);
+  const o=nodes[0],quantity=chartWeight()==='bytes'?bytes(o.value):chartWeight()==='hits'?o.value+' hits':fileCount(o.value);
+  const label=quantity+(onDisk()&&o.group===undefined?'':' / '+(o.group!==undefined?'Open list':o.status.label));
   cells.push(chartButton(o,'<strong>'+chartName(o)+'</strong><small>'+esc(label)+'</small>', 'tile',
    'left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%'));
  }
@@ -253,12 +260,17 @@ function structure(items){
  return '<div class="structure"><div class="trunk">'+btn('scope:'+parentOf(fileScope),esc(baseName(fileScope)||'Files'),'btn')+'</div><div>'+rows.join('')+'</div></div>';
 }
 function skyline(items){
- const nodes=grouped(items,18);
- const clusters=nodes.map(o=>({o,bars:o.folder?grouped(chartItems(o.folder),24):[o]}));
+ const roots=items.filter(o=>!o.folder);
+ if(roots.length>1&&roots.length<items.length){
+  const value=roots.reduce((n,o)=>n+o.value,0),count=roots.reduce((n,o)=>n+o.count,0);
+  items=items.filter(o=>o.folder);
+  items.push({name:fileScope?'Files':'Root files',group:chartGroups.push(roots)-1,roots,count,value,status:{ink:'var(--muted)'}});
+ }
+ const clusters=grouped(items,18).map(o=>({o,bars:o.folder?grouped(chartItems(o.folder),24):o.roots?grouped(o.roots,24):[o]}));
  const peak=Math.max(1,...clusters.flatMap(({bars})=>bars.map(o=>o.value)));
  return '<div class="skyline">'+clusters.map(({o,bars})=>{
   const barsHtml=bars.map(b=>{
-   const ratio=$('weight').value==='bytes'?Math.log1p(b.value)/Math.log1p(peak):b.value/peak;
+   const ratio=chartWeight()==='bytes'?Math.log1p(b.value)/Math.log1p(peak):b.value/peak;
    return chartButton(b,'','tower','height:'+Math.max(1,100*ratio)+'%');
   }).join('');
   return '<div class="cluster" style="flex:'+Math.max(3,bars.length)+'"><div>'+barsHtml+'</div>'+
@@ -281,7 +293,7 @@ function sunburst(items){
    const length=span*o.value/sum;
    arc(o,start,start+length,inner?74:138,inner?136:188);
    if(inner){
-    legend.push(chartButton(o,'<i></i><span>'+chartName(o)+'</span><small>'+($('weight').value==='bytes'?bytes(o.value):money.format(o.value))+'</small>','arcKey'));
+    legend.push(chartButton(o,'<i></i><span>'+chartName(o)+'</span><small>'+(chartWeight()==='bytes'?bytes(o.value):money.format(o.value))+'</small>','arcKey'));
     if(o.folder)ring(grouped(chartItems(o.folder),Math.max(1,Math.floor(length*32))),start,length,false);
    }
    start+=length;

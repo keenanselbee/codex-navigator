@@ -256,22 +256,26 @@ limited. Widen the tab to restore your layout.
   pixels per side, and 16,777,216 pixels in total.
   Wait for **Saved** before closing. If another window saves first, copy
   your draft before reloading. Shorten oversized text to resume saving.
-- **Tracked** uses the last commit. **On disk** counts files in the displayed
-  checkout, including ignored files and excluding Git metadata and links.
-  Choose **Calculate on disk** for a scan. Refresh the dated result as needed.
-  Group both bars by folder, type, or extension.
-  Select **On disk** and then **Explore on disk** to inspect a folder.
-  This reads file names and sizes on demand. The dialog lists up to 300
-  items and marks partial scans after 25,000 entries or six seconds.
-- **Files** starts on **Recent**. The dropdown includes every view, even
-  when the quick tabs fit. Navigator remembers the view per repository in
-  this workspace. Choose **Expand Files** to use the whole editor tab.
+- Select **Tracked** for the last commit or **On disk** for the working
+  folder, including ignored files. The outline marks the active source.
+  Select a segment or legend entry to filter. Select a total to compare
+  both sources for the selected category or the whole repository.
+- Choose **Calculate on disk** to scan. The refresh icon turns from green
+  to red over a week. Hover for the last scan time. Select the icon to
+  refresh or cancel. Scans exclude Git metadata and links.
+- **Files** starts on **Recent**. Select **All views** or the current view
+  name to open the gallery. Use the arrow keys to browse, Enter to select,
+  and Escape to close. **Expand Files** fills the editor tab.
+- Navigator remembers the tracked view per repository in the workspace.
+  On disk offers Folders, Largest, Structure, Treemap, Skyline, and Sunburst.
+  Switching sources keeps a compatible view. Returning from On disk restores
+  a previously selected Git-only view.
 
 ### Exploring files
 
 | View | Use it to |
 | --- | --- |
-| Recent, Pending, Largest | Find recent commits, work across folders, or large tracked files. |
+| Recent, Pending, Largest | Find recent commits, work across folders, or the largest files in the selected source. |
 | Folders | Open a directory tree. Search expands matching paths. Clearing the search restores your previous branches. |
 | Flow | Preview up to three active files under each closed folder. Shared paths and pending changes come first. |
 | Compact | Compare the mix of older, recent, and pending files in each folder. |
@@ -281,14 +285,23 @@ limited. Widen the tab to restore your layout.
 | Skyline | Compare bars within each folder. Size uses a logarithmic scale so smaller files stay visible. |
 | Sunburst | Explore two levels at a time. Select a segment or a name beside the chart. |
 
-Choose size, file count, or activity in Treemap, Skyline, or Sunburst.
+**Size** and **Count** control the bars and the weight of Treemap, Skyline,
+and Sunburst. Select **Activity** to weight a tracked chart by commits.
 Activity counts commits touching a path in the selected range. A commit
 counts once per folder even if several files changed. Choose a folder to
 look inside, use the path above the chart to go back, or open a group of
 small items to see the rest. **Overlaps** shows paths changed in more
 than one work folder. Check the changes before assuming a conflict.
 
-Select a file to see its history, copy its relative path, or add a TODO.
+Disk scans keep up to 10,000 of the largest paths in memory, with a total
+limit of 1,048,576 path characters. **Largest** lists individual files.
+Other disk views group remaining files by top-level folder and extension.
+After switching repositories or reopening the panel, refresh saved totals
+to search individual paths. Select the disk total, then **Explore on disk**
+to browse a folder directly. This lists up to 300 entries and marks partial
+scans after 25,000 entries or six seconds.
+
+Select a tracked file to see its history, copy its relative path, or add a TODO.
 You can open an available file in the selected checkout. **Compare with
 HEAD** compares a locally edited tracked file with its last committed
 version. If Git cannot load an overview, chats and notes stay available.

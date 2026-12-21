@@ -243,8 +243,15 @@ export async function readDiskFolder(root: string, folder: string, signal: Abort
     omitted: Math.max(0, entries.length - 300) };
 }
 
-// Retain only aggregated counts, including a type for special extensionless files.
-export async function diskStats(root: string, signal: AbortSignal): Promise<DiskStats> {
+// Only totals are persisted. Bound the optional, panel-local list by both
+// file count and path length. Trim batches so a large scan stays linear.
+export async function diskStats(root: string, signal: AbortSignal, files?: [string, number][]): Promise<DiskStats> {
+  const maxFiles = 10000;
+  const trim = () => {
+    if (!files) return;
+    files.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    files.length = Math.min(files.length, maxFiles);
+  };
   const directories = [root], groups = new Map<string, DiskStats['groups'][number]>();
   let skipped = 0;
   while (directories.length) {
@@ -260,6 +267,10 @@ export async function diskStats(root: string, signal: AbortSignal): Promise<Disk
         if (!entry.isFile()) return;
         const info = await lstat(file).catch(() => undefined);
         if (!info?.isFile()) { skipped++; return; }
+        if (files && (files.length < maxFiles || info.size >= files[maxFiles - 1][1])) {
+          files.push([path.relative(root, file).split(path.sep).join('/'), info.size]);
+          if (files.length === maxFiles || files.length === 2 * maxFiles) trim();
+        }
         const folder = directory === root ? '' : path.relative(root, directory).split(path.sep)[0];
         const ext = path.extname(entry.name).toLowerCase();
         const special = ext ? undefined : /^(license|notice|readme)$/i.test(entry.name) ? 'Docs'
@@ -270,6 +281,12 @@ export async function diskStats(root: string, signal: AbortSignal): Promise<Disk
         group[2]++; group[3] += info.size;
       }));
     }
+  }
+  if (files) {
+    trim();
+    let remaining = 1024 * 1024;
+    const end = files.findIndex(([name]) => (remaining -= name.length) < 0);
+    if (end >= 0) files.length = end;
   }
   return { at: Date.now(), skipped, groups: Array.from(groups.values()) };
 }

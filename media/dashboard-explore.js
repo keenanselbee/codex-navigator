@@ -34,7 +34,7 @@ function resetExplorer(fresh){
  $('fileRange').value='12';$('filesNotice').hidden=true;
  if(fresh){
   resetPathFilters();
-  $('fileSort').value='default';userWeight='';
+  $('fileSort').value='default';useActivity=false;
   $('fileTime').hidden=true;$('timeToggle').setAttribute('aria-expanded','false');
  }
 }
@@ -56,7 +56,7 @@ function timeControls(){
  $('timeCaption').title=label;
  slider.setAttribute('aria-valuetext',label);
  $('pathStatus').disabled=inPast();
- $('pathStatus').hidden=inPast();
+ $('pathStatus').hidden=onDisk()||inPast();
  const all=$('pathStatus').options?.[0];
  if(all)all.textContent=filesView==='active'?'All pending':'All files';
 }
@@ -105,7 +105,7 @@ $('expandFiles').onclick=()=>{
  $('files').scrollTop=0;
 };
 document.addEventListener('keydown',event=>{
- if(event.key!=='Escape'||$('popup').open||event.target.tagName==='INPUT')return;
+ if(event.key!=='Escape'||$('viewGallery').matches(':popover-open')||$('popup').open||event.target.tagName==='INPUT')return;
  if(inPast())moveCursor(-1);
  else if(fileScope)focusDirectory(parentOf(fileScope));
  else if(document.body.classList.contains('filesFull'))$('expandFiles').click();

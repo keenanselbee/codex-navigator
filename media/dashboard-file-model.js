@@ -26,7 +26,8 @@ function createFileModel(files,history){
  const tracked=fileCollection(files);
  let filtered;
  function select(query,by,group,pending,scope='',extras=[]){
-  const matches=([path])=>(!scope||path.startsWith(scope))&&(!query||path.toLowerCase().includes(query))&&(!group||category(path,by)===group);
+  const matches=file=>(!scope||file[0].startsWith(scope))&&(!query||file[0].toLowerCase().includes(query))&&
+   (!group||(file.summary?.[by]??category(file[0],by))===group);
   // Work folders can change without a commit. Never cache their paths or
   // fold untracked files into the tracked totals.
   if(pending){
@@ -44,6 +45,39 @@ function createFileModel(files,history){
   return filtered.collection;
  }
  return {files,index,history,hits,select};
+}
+
+// A saved scan has totals only. A live scan adds the largest paths in memory.
+// Subtract their contribution before grouping the rest, including zero-byte files.
+function diskCategory([folder,ext,count,size,special]){
+ return {folder:folder?folder+'/':'Root files',ext:ext||'No extension',
+  type:special||typeFor('x'+ext)[0],count,size};
+}
+function createDiskModel(stats,paths=[]){
+ const key=g=>JSON.stringify([g.folder,g.ext,g.type]);
+ const groups=new Map(),rows=[],names=new Set();
+ for(const tuple of stats.groups){
+  const g=diskCategory(tuple);
+  groups.set(key(g),g);
+ }
+ for(const [path,size] of paths){
+  const g=groups.get(key({folder:category(path,'folder'),ext:category(path,'ext'),type:category(path,'type')}));
+  if(!g?.count||g.size<size)continue;
+  g.count--;g.size-=size;
+  rows.push([path,size,'','']);names.add(path);
+ }
+ const detailed=rows.length;
+ for(const g of groups.values()){
+  if(!g.count)continue;
+  const folder=g.folder==='Root files'?'':g.folder;
+  const label=g.ext==='No extension'?g.type+' without extension':g.ext;
+  let name=folder+'['+label+', '+fileCount(g.count)+']';
+  while(names.has(name))name+='+';
+  names.add(name);
+  const row=[name,g.size,'',''];
+  row.summary=g;rows.push(row);
+ }
+ return {...createFileModel(rows,[]),detailed,grouped:rows.length>detailed};
 }
 
 function pendingPaths(states){
@@ -88,7 +122,7 @@ function fileHierarchy(files){
   }
   parent.files.push(file);
   parent.size+=size;
-  parent.count++;
+  parent.count+=file.summary?.count??1;
   parent.max=Math.max(parent.max,size);
   if(date>parent.latest)parent.latest=date;
  }

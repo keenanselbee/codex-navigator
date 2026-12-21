@@ -80,7 +80,9 @@ a note and writes to the clipboard when you select a copy button. Keep secrets
 out of notes and screenshots. Repository pins, the selected tab, dashboard panel sizes, and
 optional disk summaries use local workspace storage. A disk scan reads names and sizes, including
 ignored files. It caches totals grouped by top-level folder and extension,
-including a category for recognised extensionless files.
+including a category for recognised extensionless files. The dashboard
+also keeps a limited list of the largest file paths and sizes in memory
+for the selected checkout. It does not save that list in workspace storage.
 With live activity enabled, Navigator matches active chat directories from the
 local runtime to known Git work folders in memory. It does not store a history
 of those matches. Parallel work suggestions use the same data.

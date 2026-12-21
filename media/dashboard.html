@@ -42,40 +42,39 @@
       <select id="groupBy" aria-label="Group repository files by">
        <option value="type">By type</option><option value="folder" selected>By folder</option><option value="ext">By extension</option>
       </select>
-      <div class="metric" role="group" aria-label="Bar represents">
+      <div class="metric" role="group" aria-label="Storage bars and chart metric">
        <button data-metric="size" aria-pressed="true">Size</button><button data-metric="count" aria-pressed="false">Count</button>
       </div>
      </div>
     </div>
     <div id="distribution">
-     <div class="summaryRow">
+     <div class="summaryRow" data-source="tracked">
       <div class="scopeHead">
-       <button class="scopeName" data-summary="tracked" aria-label="Review tracked files">Tracked</button>
+       <div class="sourceLabel"><button class="scopeName" id="useTracked" aria-pressed="true">Tracked</button></div>
        <div id="strip" class="strip" role="group" aria-label="Tracked files"></div>
        <button id="total" class="totals" data-summary="tracked"></button>
       </div>
       <div id="legend" class="legend" aria-label="Tracked categories"></div>
      </div>
-     <div class="summaryRow">
+     <div class="summaryRow" data-source="disk">
       <div class="scopeHead">
-       <button class="scopeName" data-summary="disk" aria-label="Review files on disk">On disk</button>
-       <div id="diskStrip" class="strip" role="group" aria-label="Files on disk"></div>
+       <div class="sourceLabel"><button class="scopeName" id="useDisk" aria-pressed="false">On disk</button><button id="scan" data-icon="refresh" aria-label="Calculate on disk"></button></div>
+       <button class="link" id="calculate">Calculate on disk</button>
+       <div hidden id="diskStrip" class="strip" role="group" aria-label="Files on disk"></div>
        <button id="diskTotal" class="totals" data-summary="disk"></button>
       </div>
-      <div id="diskStamp"><button class="link" id="scan">Calculate on disk</button><span id="age" class="tiny dim"></span></div>
+      <div id="age" role="status" class="tiny amber" hidden></div>
       <div id="diskLegend" class="legend" aria-label="On disk categories"></div>
      </div>
     </div>
    </div>
    <div id="filebar" class="row wrap">
     <nav class="tabs" aria-label="File views"><button data-view="recent">Recent</button><button data-view="active">Pending</button><button data-view="tree">Folders</button><button data-view="size">Largest</button></nav>
-    <select id="viewPicker" aria-label="File view" title="Choose a file view"></select>
+    <button id="viewPicker" popovertarget="viewGallery" aria-expanded="false" aria-controls="viewGallery" aria-haspopup="dialog"></button>
     <select id="pathStatus" aria-label="Filter by work folder status">
      <option value="all">All files</option><option value="pending">Pending</option><option value="overlap">Overlaps</option>
     </select>
-    <select id="weight" aria-label="Chart weight" hidden>
-     <option value="count">File count</option><option value="bytes">File size</option><option value="hits">Activity</option>
-    </select>
+    <button id="activityWeight" aria-pressed="false" title="Weight this chart by commits" hidden>Activity</button>
     <select id="fileSort" aria-label="Sort folders and files" hidden>
      <option value="default">Default order</option><option value="name">Name</option><option value="size">Size</option><option value="activity">Activity</option>
     </select>
@@ -108,6 +107,7 @@
      <span id="overlapKey"><i class="overlap"></i>Overlap</span>
     </div>
     <div id="filesNotice" class="small" role="status" hidden></div>
+   <div id="diskNotice" class="small dim" hidden></div>
    <div id="columns"></div><div id="results"></div>
   </section>
  </div>
@@ -119,6 +119,7 @@
   <div id="storage" role="alert"></div>
  </aside>
 </main>
+<div id="viewGallery" popover role="dialog" aria-label="Choose a file view"></div>
 <dialog id="popup" aria-labelledby="dtitle"><div class="heading"><h2 id="dtitle"></h2><button class="last" id="close" aria-label="Close" data-icon="close"></button></div><div id="dcontent" class="body"></div></dialog>
 <script nonce="{{nonce}}" src="{{js}}"></script>
 <script nonce="{{nonce}}" src="{{images}}"></script>

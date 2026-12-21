@@ -99,7 +99,12 @@ test('separate folders report both uncommitted paths and outstanding branch chan
   assert.equal(row[3], overview.history[0][0]);
   fs.mkdirSync(path.join(root, 'build'));
   fs.writeFileSync(path.join(root, 'build', 'asset.bin'), 'ignored');
-  const summary = await diskStats(root, new AbortController().signal);
+  const detail = [];
+  const summary = await diskStats(root, new AbortController().signal, detail);
+  assert.equal(detail.length, 4);
+  assert.ok(detail.some(([key, size]) => key === 'build/asset.bin' && size === 7));
+  assert.ok(!JSON.stringify(summary).includes('asset.bin'));
+  assert.ok(detail.every((file, i) => !i || file[1] <= detail[i - 1][1]));
   assert.equal(summary.groups.reduce((sum, group) => sum + group[2], 0), 4);
   assert.deepEqual(summary.groups.find(group => group[0] === 'build'), ['build', '.bin', 1, 7]);
   await assert.rejects(diskStats(root, AbortSignal.abort()), { name: 'AbortError' });
@@ -247,18 +252,19 @@ function dashboardView() {
     if (!nodes.has(id)) nodes.set(id, {
       children: [], set textContent(text) { this.text = text; this.children = []; },
       get textContent() { return this.text; }, append(item) { this.children.push(item); },
-      value: '', classList: { toggle() {} }, getAttribute(name) { return this[name]; }, setAttribute(name, value) { this[name] = String(value); },
+      value: '', style: {}, classList: { toggle() {} }, getAttribute(name) { return this[name]; }, setAttribute(name, value) { this[name] = String(value); },
       getBoundingClientRect() { return { top: 0 }; }, insertAdjacentHTML(_, html) { this.innerHTML += html; },
-      addEventListener() {}, focus() {}, scrollIntoView() {}, contains() { return false; },
+      addEventListener() {}, matches() { return false; }, focus() {}, scrollIntoView() {}, contains() { return false; },
       close() { this.open = false; }, showModal() { this.open = true; }, querySelectorAll() { return []; },
     });
     return nodes.get(id);
   };
   const views = ['recent', 'active', 'tree', 'size'].map(view => Object.assign(node(view), { dataset: { view } }));
+  const metrics = ['size', 'count'].map(metric => Object.assign(node('metric-' + metric), { dataset: { metric } }));
   const context = vm.createContext({
     acquireVsCodeApi: () => ({ postMessage: message => sent.push(structuredClone(message)) }),
     document: { getElementById: node, createElement: () => node(Symbol()), querySelector: node,
-      querySelectorAll: selector => selector === '[data-view]' ? views : [], addEventListener() {} },
+      querySelectorAll: selector => selector === '[data-view]' ? views : selector === '[data-metric]' ? metrics : [], addEventListener() {} },
     window: { addEventListener() {} }, ResizeObserver: class { observe() {} },
   });
   const run = source => vm.runInContext(source, context);
@@ -379,8 +385,7 @@ test('file views reuse tracked data across work-folder updates and isolate each 
   const dir = collection.tree.folders[0];
   assert.deepEqual([dir.count, dir.size, dir.latest], [2, 14, '2026-01-01']);
   assert.equal(collection.files[0][0], 'dir/b.txt');
-  node('viewPicker').value = 'active';
-  node('viewPicker').onchange();
+  run("pickFileView('active')");
   assert.equal(node('active')['aria-pressed'], 'true');
   assert.deepEqual(sent, ['size', 'active'].map(view => ({ type: 'fileView', id: 'id', key: 'repo', view })));
   const states = [{ edits: ['new.txt', 'dir/a.js'], committed: ['dir/a.js'] }, { edits: ['dir/a.js'], committed: [] }];
@@ -446,8 +451,7 @@ test('shared views escape file names, respect filters and step through activity 
   const html = () => node('results').innerHTML;
   for (const [id, mark] of Object.entries({ tree: 'dir:src/', flow: 'file:src/one.ts', compact: 'ticks',
     matrix: 'column:1,2', treemap: 'class="tile"', structure: 'boxNode', skyline: 'tower', sunburst: '<path role="button"' })) {
-    node('viewPicker').value = id;
-    node('viewPicker').onchange();
+    run("pickFileView('" + id + "')");
     assert.ok(html().includes(mark), id);
     assert.doesNotMatch(html(), /<img>|NaN|Infinity/);
     assert.equal(sent.at(-1).view, id);
@@ -477,20 +481,72 @@ test('shared views escape file names, respect filters and step through activity 
   assert.equal(run("activityFor('src/').pending"), 0);
 });
 
+test('disk charts retain full counts without mixing Git history, pending changes, or cached paths', () => {
+  const { node, run, load, sent } = dashboardView();
+  run('renderFiles=renderPanel');
+  const files = [['src/a.ts', 3, '', '']];
+  const disk = { at: Date.now() - 8 * 86400000, skipped: 2, groups: [
+    ['src', '.ts', 1, 7], ['build', '.bin', 20000, 75000], ['', '', 1, 3, 'Docs'], ['', '.txt', 1, 0],
+  ] };
+  load([''], 0, { files, disk, states: [{ edits: ['pending'], committed: [] }] });
+  assert.equal(run("galleryContent().match(/data-choice=/g).length"), 11);
+  assert.match(node('scan').title, /8 days ago.*2 skipped/);
+  assert.match(node('scan').style.color, /rose/);
+  run("selectSource('disk')");
+  assert.equal(run('filesView'), 'treemap');
+  assert.match(node('diskNotice').innerHTML, /Saved totals/);
+  assert.equal(run("galleryContent().match(/data-choice=/g).length"), 6);
+  assert.doesNotMatch(run('galleryContent()'), /Pending|Matrix|Flow/);
+  run("receiveDisk(data.disk,[['src/a.ts',7],['build/<img>.bin',70000],['README',3],['a.txt',0]])");
+  const all = run("project().diskModel.select('', 'folder', '').tree");
+  assert.deepEqual([all.count, all.size], [20003, 75010]);
+  const other = run("project().diskModel.select('', 'ext', '.bin').tree");
+  assert.deepEqual([other.count, other.size], [20000, 75000]);
+  assert.deepEqual([...other.directories.keys()], ['build/'], 'group labels must not create extra folders');
+  assert.equal(other.folders[0].files.length, 2, 'one named path and one aggregate');
+  assert.equal(run("project().diskModel.select('', 'type', 'Docs').tree.count"), 2, 'README and the empty text file');
+  for (const view of ['tree', 'size', 'structure', 'treemap', 'skyline', 'sunburst']) {
+    run("pickFileView('" + view + "')");
+    assert.equal(node('viewPicker').value, view);
+    assert.equal(node('timeToggle').hidden, true);
+    assert.equal(node('pathStatus').hidden, true);
+    assert.doesNotMatch(node('results').innerHTML, /pending|Local edit|<img>|Infinity|NaN/);
+  }
+  run("pickFileView('size'); pickFileView('active')");
+  assert.equal(run('filesView'), 'size');
+  assert.match(node('results').innerHTML, /&lt;img&gt;/);
+  assert.doesNotMatch(node('results').innerHTML, /19,999/);
+  run("showFile('src/a.ts')");
+  assert.match(node('dcontent').innerHTML, /7 B on disk/);
+  assert.doesNotMatch(node('dcontent').innerHTML, /inspect:|diff:|Copy.*TODO/);
+  run("dismiss(); selectSource('tracked')");
+  assert.equal(run('filesView'), 'recent');
+  assert.match(node('results').innerHTML, /3 B/);
+  assert.equal(sent.length, 0);
+  run("pickFileView('skyline'); selectSource('disk'); selectSource('tracked')");
+  assert.equal(run('filesView'), 'skyline');
+  node('activityWeight').onclick();
+  assert.equal(run('chartWeight()'), 'hits');
+  node('metric-count').onclick();
+  assert.equal(run('chartWeight()'), 'count');
+  run("selectSource('disk')");
+  load([''], 0, { key: 'different', files });
+  assert.equal(run('onDisk()'), false);
+  assert.equal(run('project().diskModel'), undefined);
+});
+
 test('chart budgets keep small items accessible and empty weights have a list fallback', () => {
   const { node, run, load } = dashboardView();
   run('renderFiles=renderPanel');
   const files = Array.from({ length: 10000 }, (_, i) => [String(i) + '.ts', 0]);
   load([''], 1, { files, fileView: 'treemap' });
-  node('weight').value = 'count';
-  node('weight').onchange();
+  node('metric-count').onclick();
   assert.ok(node('results').innerHTML.match(/class="tile"/g).length <= 96);
   assert.equal(run('chartGroups[0].length'), files.length - 95);
   run('groupList(0,0)');
   assert.match(node('dcontent').innerHTML, /Next/);
   run('dismiss()');
-  node('weight').value = 'bytes';
-  node('weight').onchange();
+  node('metric-size').onclick();
   assert.match(node('results').innerHTML, /View in Folders/);
   assert.doesNotMatch(node('results').innerHTML, /NaN|Infinity/);
 });
@@ -553,11 +609,13 @@ test('folder inspection rejects escapes and links, skips Git internals and bound
 function dashboardHost(root, profiles, api = {}) {
   const vm = require('node:vm'), exports = {}, sent = [];
   const data = require('../dist/dashboard-data');
-  const folder = { root, head: 'abc', edits: [], committed: [] };
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/dashboard'), 'utf8'), {
     exports, AbortController, setTimeout, clearTimeout, clearInterval,
     require: name => name === 'vscode' ? { env: {}, ...api, workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) } }
-      : name === './dashboard-data' ? { ...data, workFolders: async () => ({ key: folderKey(root), selected: folder, states: [folder] }),
+      : name === './dashboard-data' ? { ...data, workFolders: async root => {
+          const folder = { root, head: 'abc', edits: [], committed: [] };
+          return { key: folderKey(root), selected: folder, states: [folder] };
+        },
         readOverview: async () => { throw Error('maxBuffer'); } }
       : name === './work-reservation' ? require('../dist/work-reservation')
       : name === './worktree-copy' ? require('../dist/worktree-copy')
@@ -616,6 +674,48 @@ test('file actions verify the checkout and the selected source before opening or
   await request('inspect', { path: 'tracked.txt' });
   assert.equal(opened.length, 1);
   assert.equal(warnings.length, 1);
+});
+
+test('a requested scan sends paths only to the selected panel and saves aggregates only', async t => {
+  const root = fixture(t), id = folderKey(root), state = new Map();
+  const { host, sent } = dashboardHost(root, { shared: () => ({ notes: [''], revision: 0 }) });
+  t.after(() => host.dispose());
+  host.context.workspaceState = { get: k => state.get(k), update: (k, v) => state.set(k, v) };
+  fs.writeFileSync(path.join(root, 'sample.dat'), 'test');
+  await host.load(new AbortController().signal);
+  await host.receive({ type: 'scan', id: 'unselected' });
+  assert.equal(state.size, 0);
+  await host.receive({ type: 'scan', id });
+  const live = sent.find(m => m.type === 'disk');
+  assert.ok(live.files.some(([key, size]) => key === 'sample.dat' && size === 4));
+  assert.equal(sent.at(-1).type, 'scanEnd');
+  assert.equal(state.get('dashboard.disk.v2.' + id), live.stats);
+  assert.doesNotMatch(JSON.stringify([...state]), /sample.dat/);
+});
+
+test('a cancelled scan awaiting storage does not leave the next repository busy', async t => {
+  const first = fixture(t), second = fixture(t), id = folderKey(first);
+  const { host, sent } = dashboardHost(first, { shared: () => ({ notes: [''], revision: 0 }) });
+  t.after(() => host.dispose());
+  host.repositories = () => [first, second].map(fsPath => ({ rootUri: { scheme: 'file', fsPath } }));
+  const saving = Promise.withResolvers(), resume = Promise.withResolvers();
+  host.context.workspaceState = { get: () => undefined, update: key => {
+    if (key === 'dashboard.disk.v2.' + id) { saving.resolve(); return resume.promise; }
+  } };
+  await host.load(new AbortController().signal);
+  const scan = host.receive({ type: 'scan', id });
+  try {
+    await Promise.race([saving.promise, scan.then(() => assert.fail('scan did not save totals'))]);
+    await host.receive({ type: 'select', id: folderKey(second) });
+    await host.load(new AbortController().signal);
+    const next = sent.findLast(message => message.type === 'data');
+    assert.equal(next.root, second);
+    assert.equal(next.scanning, false);
+  } finally {
+    resume.resolve();
+    await scan;
+  }
+  assert.ok(!sent.some(message => message.type === 'disk'));
 });
 
 test('only a valid file view for the selected repository can change its workspace setting', async t => {

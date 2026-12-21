@@ -242,7 +242,7 @@ export class Dashboard {
       reservationError: !held, canCreate: !!repository?.createWorktree && !!head, omitted: folders.omitted, stale: folders.stale,
       ...(this.overview?.sent ? {} : this.overview?.data), overviewUnavailable: !this.overview,
       fileView: this.context.workspaceState.get<string>('dashboard.fileView.' + folders.key),
-      scanning: !!this.scan, disk, ...notes });
+      scanning: !!this.scan && !this.scan.signal.aborted, disk, ...notes });
     if (this.overview) this.overview.sent = true;
     this.activity(true);
   }
@@ -255,11 +255,13 @@ export class Dashboard {
     const job = this.scan = new AbortController();
     let failed = false;
     try {
-      const stats = await diskStats(root, job.signal);
+      const files: [string, number][] = [];
+      const stats = await diskStats(root, job.signal, files);
       job.signal.throwIfAborted();
       if (this.selected !== id || !this.repo(root)) return;
       if (stats.groups.length <= 5000) await this.context.workspaceState.update('dashboard.disk.v2.' + folderKey(root), stats);
-      this.send({ type: 'disk', id, stats });
+      job.signal.throwIfAborted();
+      if (this.selected === id && this.repo(root)) this.send({ type: 'disk', id, stats, files });
     } catch {
       failed = !job.signal.aborted;
     } finally {

@@ -219,11 +219,18 @@ exports.run = async function (context, fixtureVscode) {
               desk.style.maxWidth = 'none';
               desk.style.width = '360px';
               const narrow = visible(picker) && !visible(tabs) && picker.clientWidth >= 70;
-              picker.value = 'size';
-              picker.dispatchEvent(new Event('change'));
+              const gallery = document.getElementById('viewGallery');
+              const pick = mode => {
+                picker.click();
+                const button = gallery.querySelector('[data-choice="' + mode + '"]');
+                if (!button || !gallery.matches(':popover-open')) return false;
+                button.click();
+                return picker.value === mode && !gallery.matches(':popover-open');
+              };
+              const picked = pick('size');
               desk.style.width = '1020px';
               const wide = visible(picker) && visible(tabs);
-              const synced = tabs.querySelector('[data-view="size"]').getAttribute('aria-pressed') === 'true';
+              const synced = picked && tabs.querySelector('[data-view="size"]').getAttribute('aria-pressed') === 'true';
               const sample = [['src/example.ts', 235, '2026-01-01', 'e'], ['doc.txt', 20, '', '']];
               const savedModel = project().model, savedHistory = recentChanges;
               recentChanges = [['e', '2026-01-01', 'Example', ['src/example.ts']]];
@@ -231,8 +238,7 @@ exports.run = async function (context, fixtureVscode) {
               const marks = { flow: '.file', compact: '.ticks', matrix: '.matrixHeading', structure: '.boxNode',
                 treemap: '.tile', skyline: '.tower', sunburst: '.wheel path' };
               const drawn = Object.entries(marks).every(([mode, selector]) => {
-                picker.value = mode;
-                picker.dispatchEvent(new Event('change'));
+                if (!pick(mode)) return false;
                 const mark = document.querySelector('#results ' + selector);
                 const bounds = mark?.getBoundingClientRect();
                 return bounds && bounds.width > 0 && bounds.height > 0;
@@ -248,10 +254,16 @@ exports.run = async function (context, fixtureVscode) {
               document.getElementById('expandFiles').click();
               const expanded = !visible(document.getElementById('activity'));
               document.getElementById('expandFiles').click();
+              receiveDisk({ at: Date.now(), groups: [['cache', '.bin', 1, 512]], skipped: 0 }, [['cache/blob.bin', 512]]);
+              document.getElementById('useDisk').click();
+              const disk = pick('size') && gallery.querySelectorAll('[data-choice]').length === 6 &&
+                document.querySelector('#results [data-act="file:cache/blob.bin"]') !== null &&
+                document.getElementById('timeToggle').hidden && !document.getElementById('age').textContent;
+              document.getElementById('useTracked').click();
               project().model = savedModel;
               recentChanges = savedHistory;
               tabs.querySelector('[data-view="tree"]').click();
-              fileViews = { narrow, wide, synced, drawn, drilled, rewind, expanded, selected: picker.value };
+              fileViews = { narrow, wide, synced, drawn, drilled, rewind, expanded, disk, selected: picker.value };
               desk.style.cssText = original;
               // The isolated host can start too narrow to display all three dividers.
               send('layout', { sizes: { history: 0.45, activity: 0.35, todo: 0.25 } });
@@ -295,7 +307,7 @@ exports.run = async function (context, fixtureVscode) {
       if (process.env.REPO_COMPANION_TEST_PHASE === 'initial') {
         assert.equal(dashboardResult.saved, true);
         assert.deepEqual(dashboardResult.fileViews, { narrow: true, wide: true, synced: true,
-          drawn: true, drilled: true, rewind: true, expanded: true, selected: 'tree' });
+          drawn: true, drilled: true, rewind: true, expanded: true, disk: true, selected: 'tree' });
       } else {
         assert.equal(dashboardResult.fileView, 'tree', 'restore repository file view on restart');
         assert.equal(dashboardResult.text, 'Fixture note');

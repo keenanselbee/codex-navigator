@@ -133,7 +133,7 @@ function foldersDialog(){
   return '<div class="block"><div class="row wrap"><strong>'+esc(f.branch||'Detached HEAD')+'</strong><span class="mono dim">'+esc(f.head.slice(0,9))+'</span>'+(f.original?'Original':'Linked')+(f.locked?' · Locked':'')+'</div>'+
    '<p class="mono">'+esc(f.root)+'</p><p>'+summary+'</p><p class="small">'+esc(f.routing)+' · '+
    (f.upstream?esc(f.upstream)+' · '+f.ahead+' ahead · '+f.behind+' behind':'No upstream')+'</p>'+
-   '<div class="folderFiles">'+changed.slice(0,100).map(file=>'<div>'+btn('file:'+file,esc(file),'filelink')+'</div>').join('')+'</div>'+
+   '<div class="folderFiles">'+changed.slice(0,100).map(file=>'<div>'+btn('gitFile:'+file,esc(file),'filelink')+'</div>').join('')+'</div>'+
    (f.unavailable||p.reservationError?'':f.reservation?reservationReview(f.id,f.reservation):
     reused.has(f.id)?'<p>Review the previous reservation above.</p>':btn('guide:'+i+':'+f.id,'Use this folder','btn'))+'</div>';
  }).join('');
@@ -178,7 +178,7 @@ function displayActivity(){
    (r.status==='waiting'?'Waiting':'Working')+'</span></button>';
  }).join('') || (p.live===false?'<div class="quiet">Live activity is off. '+btn('setup:','Set up')+'</div>':'<div class="quiet">No active chats reported</div>');
  const warnings=shared.slice(0,3).map(([file,jobs])=>'<div class="notice">'+ic('warn','amber')+'<span class="fill">'+jobs.length+
-  ' folders changed <strong class="mono">'+esc(file)+'</strong></span>'+btn('file:'+file,'Review')+'</div>');
+  ' folders changed <strong class="mono">'+esc(file)+'</strong></span>'+btn('gitFile:'+file,'Review')+'</div>');
  if(sharedFolder||active.length>1&&unknown){
   const message=sharedFolder?'Multiple chats report the same work folder. Coordinate edits before continuing.':'Some chat folders are unverified. Check where each chat is working.';
   warnings.unshift('<div class="notice">'+ic('warn','amber')+'<span class="fill">'+message+'</span>'+btn('folders:','Review folders')+'</div>');
@@ -196,7 +196,7 @@ function displayActivity(){
  }
  if(p.omitted||p.states.some(f=>f.unavailable))warnings.push('<div class="notice">Some folders were not inspected. Check Git before integrating.</div>');
  $('overlap').innerHTML=warnings.join('');
- $('report').innerHTML=btn('pending:',pending.size+' pending paths','link')+btn('folders:',p.states.length===1?'1 work folder':p.states.length+' work folders','link')+
+ $('report').innerHTML=btn('pending:',pending.size+(pending.size===1?' pending path':' pending paths'),'link')+btn('folders:',p.states.length===1?'1 work folder':p.states.length+' work folders','link')+
   (shared.length>3?btn('folders:',(shared.length-3)+' more overlaps','link'):'')+
   (p.states.some(f=>f.ahead)?'<span class="amber">Unpushed commits</span>':'');
 }
@@ -286,15 +286,44 @@ function appendPrompt(text=''){
 $('add').onclick=()=>appendPrompt();
 $('jump').onclick=()=>focusPrompt(0);
 
+let scanFailure=false;
 function scanState(){
- const disk=project().disk;
- $('scan').textContent=scanning?'Cancel scan':disk?'Refresh':'Calculate on disk';
- $('age').textContent=scanning?'Scanning…':disk?new Date(disk.at).toLocaleString()+(disk.skipped?' · '+disk.skipped+' skipped':''):'';
+ const disk=project()?.disk,button=$('scan');
+ const days=disk?Math.max(0,(Date.now()-disk.at)/86400000):0;
+ const elapsed=days<1?'less than a day ago':Math.floor(days)+(days<2?' day ago':' days ago');
+ const skipped=disk?.skipped?money.format(disk.skipped)+' skipped':'';
+ const label=scanning?'Scanning. Cancel scan':disk?'Refresh on disk. Last scan '+new Date(disk.at).toLocaleString()+
+  ' ('+elapsed+'). Includes ignored files. '+skipped:'Calculate on disk, including ignored files';
+ button.setAttribute('aria-label',button.title=label.trim());
+ const t=Math.max(0,Math.min(3,(days-1)/2)),i=Math.min(2,Math.floor(t));
+ const colors=['var(--green)','var(--amber)','var(--peach)','var(--rose)'];
+ button.style.color=scanning||!disk?'':'color-mix(in srgb,'+colors[i]+' '+Math.round(100*(1-t+i))+'%,'+colors[i+1]+')';
+ button.innerHTML=ic('refresh')+ic('close');
+ button.classList.toggle('running',scanning);
+ $('calculate').hidden=!!disk;
+ $('calculate').textContent=scanning?'Cancel scan':'Calculate on disk';
+ $('age').textContent=scanFailure?'Could not read files. Check folder access and retry.':skipped;
+ $('age').hidden=!skipped&&!scanFailure;
 }
+$('scan').onpointerenter=$('scan').onfocus=()=>{if(!scanning)scanState()};
 $('scan').onclick=()=>{
+ scanFailure=false;
+ if(scanning)enterDisk=false;
  send(scanning?'cancel':'scan');
  scanning=!scanning;scanState();
 };
+$('calculate').onclick=()=>{enterDisk=!scanning;$('scan').onclick()};
+function receiveDisk(stats,files){
+ const p=project();
+ p.disk=stats;p.diskModel=createDiskModel(stats,files);
+ scanFailure=false;
+ if(enterDisk)setSource('disk');
+ if(onDisk()){
+  resetPathFilters();filterGroup='';expanded.clear();collapsedMatches.clear();limit=160;
+ }
+ enterDisk=false;mapSizes();scanState();
+ if(onDisk())renderFiles();
+}
 function problem(text){
  if(document.body?.classList.contains('filesFull'))$('expandFiles').click();
  $('problem').hidden=false;
@@ -303,10 +332,12 @@ function problem(text){
 }
 function loadProject(data){
  const fresh=currentProject?.key!==data.key;
+ const newRoot=!fresh&&currentProject.root!==data.root;
  if(data.overviewUnavailable===false&&!data.files&&(fresh||currentProject.head!==data.head||currentProject.overviewUnavailable)){
   send('refresh');return;
  }
  if(fresh){
+  source='tracked';priorDisk='treemap';enterDisk=false;
   releaseImages(currentProject?.images);
   currentProject={key:data.key,prompts:data.notes,revision:data.revision};
   loadImages(currentProject,data.images);
@@ -320,10 +351,20 @@ function loadProject(data){
   p.prompts=data.notes;p.revision=data.revision;loadImages(p,data.images);renderPrompts();
  }
  const changed=fresh||p.head!==data.head||p.overviewUnavailable!==data.overviewUnavailable;
- const diskChanged=p.disk?.at!==data.disk?.at;
+ // An oversized scan is panel-only. Do not replace it with an older cache on a Git refresh.
+ if(newRoot){
+  if($('popup').open)dismiss();
+  setSource('tracked');p.disk=p.diskModel=undefined;
+ }
+ const disk=!newRoot&&p.disk&&(!data.disk||p.disk.at>data.disk.at)?p.disk:data.disk;
+ const diskChanged=newRoot||p.disk?.at!==disk?.at;
+ if(diskChanged){
+  p.diskModel=onDisk()?createDiskModel(disk):undefined;
+  if(onDisk()){resetPathFilters();filterGroup='';expanded.clear()}
+ }
  p.missingReservations=data.missingReservations;
  p.root=data.root;p.states=data.states;p.reservationError=data.reservationError;p.head=data.head;p.stale=data.stale;p.omitted=data.omitted;
- p.canCreate=data.canCreate;p.disk=data.disk;p.overviewUnavailable=data.overviewUnavailable;
+ p.canCreate=data.canCreate;p.disk=disk;p.overviewUnavailable=data.overviewUnavailable;
  if(changed){
   if($('popup').open)dismiss();
   if(data.overviewUnavailable&&document.body?.classList.contains('filesFull'))$('expandFiles').click();
@@ -340,10 +381,11 @@ function loadProject(data){
  $('branchName').textContent=(active?.branch||'Detached')+' · '+(data.head.slice(0,7)||'No commits');
  $('problem').hidden=true;
  $('help').disabled=$('jump').disabled=false;
+ if(fresh||newRoot||diskChanged)scanFailure=false;
  scanning=!!data.scanning;
  displayActivity();scanState();
  if(changed||diskChanged)mapSizes();
- if(changed||filesView==='active'||!samePending(previousPending,pending)||previousEdits.size!==editedPaths.size||
+ if(changed||newRoot||diskChanged&&onDisk()||filesView==='active'||!samePending(previousPending,pending)||previousEdits.size!==editedPaths.size||
    [...editedPaths].some(path=>!previousEdits.has(path)))renderFiles();
 }
 function saveResult(data){
@@ -399,10 +441,10 @@ window.addEventListener('message',({data})=>{
  if(data.type==='activity'&&project()){rows=data.rows;project().suggest=data.suggest;project().live=data.live;displayActivity()}
  if(data.type==='noteImage')receiveImage(data);
  if(data.type==='saved')saveResult(data);
- if(data.type==='disk'&&project()){project().disk=data.stats;mapSizes()}
- if(data.type==='scanEnd'&&project()){scanning=false;scanState()}
+ if(data.type==='disk'&&project())receiveDisk(data.stats,data.files);
+ if(data.type==='scanEnd'&&project()){scanning=false;enterDisk=false;scanState()}
  if(data.type==='scanError'&&project()){
-  scanning=false;scanState();$('age').textContent='Could not read files. Check folder access and retry.';
+  scanning=false;enterDisk=false;scanFailure=true;scanState();
  }
 });
 document.addEventListener('click',e=>{
@@ -417,7 +459,8 @@ document.addEventListener('click',e=>{
  if(op==='clearReservation'){dismiss();send('clearReservation',{folder:tail[0],generation:tail[1]})}
  if(op==='guide'){dismiss();send('guide',{index:Number(tail[0]),folder:tail[1]})}
  if(op==='file')showFile(k);
- if(op==='pending'){resetPathFilters();filterGroup='';$('search').value='';chooseView('active');mapSizes()}
+ if(op==='gitFile')showFile(k,false);
+ if(op==='pending'){setSource('tracked');resetPathFilters();filterGroup='';$('search').value='';chooseView('active');mapSizes()}
  if(op==='locate')locate(k);
  if(op==='reload'){dismiss();releaseImages(currentProject?.images);currentProject=undefined;problem('Reloading…');send('refresh')}
  if(op==='more'){limit+=200;renderFiles()}
@@ -431,7 +474,7 @@ document.addEventListener('click',e=>{
  if(op==='commit'){
   const item=recentChanges.find(c=>c[0]===k)||fileHistory().find(c=>c[0]===k);
   if(item)modal(item[2],'<p class="mono">'+esc(k)+' · '+dateLabel(item[1])+'</p>'+
-   item[3].slice(0,200).map(f=>'<div>'+btn('file:'+f,esc(f),'filelink')+'</div>').join(''));
+   item[3].slice(0,200).map(f=>'<div>'+btn('gitFile:'+f,esc(f),'filelink')+'</div>').join(''));
  }
 });
 problem('Reading repositories…');
