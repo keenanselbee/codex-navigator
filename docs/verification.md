@@ -1,13 +1,42 @@
 Verification
 ============
 
-Current verified local release: **2.3.6**. Last verified Desktop release:
-**2.3.3**. Last verified Marketplace release: **2.3.2**.
+Current verified local release: **2.3.7**. Last verified Desktop release:
+**2.3.7**. Last verified Marketplace release: **2.3.2**.
 Native macOS/Linux acceptance remains outstanding.
 
 Use [Release preparation](marketplace-release.md) for the current procedure and
 [Development](development.md) for build commands. Record each release result here
 once; packaging receipts remain the authority for archive and payload hashes.
+
+
+Verified Desktop release - 2.3.7
+--------------------------------
+
+On 2026-12-21, clean commit `2a5660d3c173f4bd30264a97d2c5d05ed6518647`
+produced `dist/codex-navigator-2.3.7.vsix` (711,060 bytes, universal).
+All 494 archive entries matched the receipt. The Desktop copies of the
+VSIX and receipt matched their originals. The VSIX SHA-256 is
+`c2b1f4e198174e254d2d8d4daa195fc50ffba7c994b23d16fe7eccfc80d56f58`.
+
+- Three tests reproduced the failures on 2.3.6 and passed after the fixes.
+  If activity is unknown, switching accounts prompts before reload. A delayed
+  disk scan cannot fill a different checkout under the same dashboard tab.
+  Recent files and folder dates respect UTC offsets.
+- All 425 tests, the public build and disposable packaging passed in
+  `public-only-qroAGD`. All 78 integration checks passed on Windows x64
+  with VS Code 1.150.0 in `integration-DR6CY1`, including restart and
+  two-window checks.
+- The exact VSIX passed five install and reinstall phases in
+  `installed-acceptance-eQe9HP`. Each verified 491 files and the manifest.
+- Direct upgrades from 2.3.2 (`installed-acceptance-RiOnh4`) and 2.3.6
+  (`installed-acceptance-qkCY1w`) preserved settings, starred chats and a
+  saved synthetic account. The 2.3.6 upgrade also preserved a TODO, its
+  PNG attachment and the Matrix view.
+
+The isolated profiles used simulated hook readiness, chat data, credentials
+and legacy licence records. No provider sign-in, normal profile installation
+or Marketplace upload was performed.
 
 
 Verified local release - 2.3.6
