@@ -370,6 +370,19 @@ test('file history indexes paths and folders only when the overview changes', ()
   assert.equal(node('files').hidden, false);
 });
 
+test('Recent and folder dates compare instants across time zones', () => {
+  const { load, run } = dashboardView();
+  const newer = '2026-12-21T02:00:00-08:00', older = '2026-12-21T10:00:00+02:00';
+  const files = [['dir/z.txt', 2, older, 'old'], ['dir/inner/b.txt', 1, newer, 'new'],
+    ['dir/a.txt', 1, '2026-12-21T10:00:00+00:00', 'same'], ['outside.txt', 1, '', '']];
+  load([''], 0, { files });
+  const collection = run("project().model.select('', '', '')");
+  assert.deepEqual(Array.from(collection.recent, row => row[0]), ['dir/a.txt', 'dir/inner/b.txt', 'dir/z.txt', 'outside.txt']);
+  assert.equal(Date.parse(collection.tree.folders[0].latest), Date.parse(newer));
+  assert.equal(Date.parse(collection.tree.latest), Date.parse(newer));
+  assert.equal(collection.files[0][0], 'dir/z.txt');
+});
+
 test('file views reuse tracked data across work-folder updates and isolate each repository', () => {
   const { load, run, node, sent } = dashboardView();
   run('renderFiles=renderPanel');
@@ -606,7 +619,7 @@ test('folder inspection rejects escapes and links, skips Git internals and bound
   await assert.rejects(readDiskFolder(root, '', control.signal), { name: 'AbortError' });
 });
 
-function dashboardHost(root, profiles, api = {}) {
+function dashboardHost(root, profiles, api = {}, repositoryKey = folderKey) {
   const vm = require('node:vm'), exports = {}, sent = [];
   const data = require('../dist/dashboard-data');
   vm.runInNewContext(fs.readFileSync(require.resolve('../dist/dashboard'), 'utf8'), {
@@ -614,7 +627,7 @@ function dashboardHost(root, profiles, api = {}) {
     require: name => name === 'vscode' ? { env: {}, ...api, workspace: { isTrusted: true, getConfiguration: () => ({ get: () => false }) } }
       : name === './dashboard-data' ? { ...data, workFolders: async root => {
           const folder = { root, head: 'abc', edits: [], committed: [] };
-          return { key: folderKey(root), selected: folder, states: [folder] };
+          return { key: repositoryKey(root), selected: folder, states: [folder] };
         },
         readOverview: async () => { throw Error('maxBuffer'); } }
       : name === './work-reservation' ? require('../dist/work-reservation')
@@ -716,6 +729,39 @@ test('a cancelled scan awaiting storage does not leave the next repository busy'
     await scan;
   }
   assert.ok(!sent.some(message => message.type === 'disk'));
+});
+
+test('a linked checkout scan cannot finish in the original folder under the same tab ID', async t => {
+  const main = fixture(t), linked = fixture(t), id = folderKey(main);
+  const { host, sent } = dashboardHost(main, { shared: () => ({ notes: [''], revision: 0 }) }, {}, () => id);
+  t.after(() => host.dispose());
+  const worktrees = [{ path: main, main: true }, { path: linked }];
+  const repo = fsPath => ({ rootUri: { scheme: 'file', fsPath }, state: { worktrees } });
+  const open = [repo(linked)];
+  host.repositories = () => open;
+  const saving = Promise.withResolvers(), resume = Promise.withResolvers();
+  host.context.workspaceState = { get: () => undefined, update: key => {
+    if (key === 'dashboard.disk.v2.' + folderKey(linked)) { saving.resolve(); return resume.promise; }
+  } };
+  fs.writeFileSync(path.join(linked, 'linked.txt'), 'old');
+  fs.writeFileSync(path.join(main, 'main.txt'), 'new');
+  await host.load(new AbortController().signal);
+  const scan = host.receive({ type: 'scan', id });
+  try {
+    await Promise.race([saving.promise, scan.then(() => assert.fail('linked scan did not save totals'))]);
+    open.push(repo(main));
+    await host.load(new AbortController().signal);
+  } finally {
+    resume.resolve();
+    await scan;
+  }
+  const next = sent.findLast(m => m.type === 'data');
+  assert.equal(next.id, id);
+  assert.equal(next.root, main);
+  assert.ok(!sent.some(m => m.type === 'disk'), 'linked paths reached the main checkout');
+  assert.equal(next.scanning, false);
+  await host.receive({ type: 'scan', id });
+  assert.deepEqual(Array.from(sent.findLast(m => m.type === 'disk').files, row => row[0]), ['main.txt']);
 });
 
 test('only a valid file view for the selected repository can change its workspace setting', async t => {

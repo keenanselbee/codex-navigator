@@ -93,18 +93,27 @@ function pendingPaths(states){
 
 function fileCollection(files){
  let tree,recent,largest;
+ // Git dates have different UTC offsets. Parse once per distinct date, keeping undated files last.
+ const times=new Map([['',-Infinity]]);
+ function instant(date){
+  if(!times.has(date)){
+   const time=Date.parse(date);
+   times.set(date,Number.isFinite(time)?time:-Infinity);
+  }
+  return times.get(date);
+ }
  return {
   files,
   max:files.reduce((max,row)=>Math.max(max,row[1]),1),
-  get tree(){return tree??=fileHierarchy(files)},
+  get tree(){return tree??=fileHierarchy(files,instant)},
   get recent(){
-   return recent??=files.slice().sort((a,b)=>b[2].localeCompare(a[2])||a[0].localeCompare(b[0]));
+   return recent??=files.slice().sort((a,b)=>instant(b[2])-instant(a[2])||a[0].localeCompare(b[0]));
   },
   get largest(){return largest??=files.slice().sort((a,b)=>b[1]-a[1])},
  };
 }
 
-function fileHierarchy(files){
+function fileHierarchy(files,instant){
  const make=path=>({path,size:0,count:0,latest:'',folders:[],files:[],max:1});
  const root=make(''),directories=new Map([['',root]]);
  for(const file of files){
@@ -124,7 +133,7 @@ function fileHierarchy(files){
   parent.size+=size;
   parent.count+=file.summary?.count??1;
   parent.max=Math.max(parent.max,size);
-  if(date>parent.latest)parent.latest=date;
+  if(instant(date)>instant(parent.latest))parent.latest=date;
  }
  // Parents are inserted before their children. Sum each subtree once.
  for(const dir of [...directories.values()].reverse()){
@@ -132,7 +141,7 @@ function fileHierarchy(files){
    dir.size+=child.size;
    dir.count+=child.count;
    dir.max=Math.max(dir.max,child.size);
-   if(child.latest>dir.latest)dir.latest=child.latest;
+   if(instant(child.latest)>instant(dir.latest))dir.latest=child.latest;
   }
   dir.folders.sort((a,b)=>b.size-a.size);
  }

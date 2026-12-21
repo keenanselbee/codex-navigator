@@ -199,14 +199,24 @@ export class Dashboard {
     this.lastActivity = text;
   }
 
+  // Linked worktrees can share a tab ID even when its selected checkout changes.
+  private selectedCheckout(id: string, root: string) {
+    return this.selected === id && !!this.current && folderKey(this.current.selected.root) === folderKey(root);
+  }
+
   private async load(signal: AbortSignal) {
     this.list();
     const id = this.selected || this.context.workspaceState.get<string>('dashboard.selected');
     const group = this.groups.find(item => item.id === id) ?? this.groups[0];
     const projects = this.groups.map(({ id, name, pinned, root }) => ({ id, name, pinned, root }));
     this.send({ type: 'tabs', projects, id: group?.id ?? '' });
-    if (!group) { this.cancelDetails(); this.current = undefined; return; }
-    if (this.selected !== group.id) { this.cancelDetails(); this.scan?.abort(); this.current = undefined; }
+    if (!group || !this.selectedCheckout(group.id, group.root)) {
+      this.cancelDetails();
+      this.scan?.abort();
+      this.scan = undefined;
+      this.current = undefined;
+    }
+    if (!group) return;
     this.selected = group.id;
     const folders = await workFolders(group.root, signal);
     signal.throwIfAborted();
@@ -258,10 +268,10 @@ export class Dashboard {
       const files: [string, number][] = [];
       const stats = await diskStats(root, job.signal, files);
       job.signal.throwIfAborted();
-      if (this.selected !== id || !this.repo(root)) return;
+      if (!this.selectedCheckout(id, root) || !this.repo(root)) return;
       if (stats.groups.length <= 5000) await this.context.workspaceState.update('dashboard.disk.v2.' + folderKey(root), stats);
       job.signal.throwIfAborted();
-      if (this.selected === id && this.repo(root)) this.send({ type: 'disk', id, stats, files });
+      if (this.selectedCheckout(id, root) && this.repo(root)) this.send({ type: 'disk', id, stats, files });
     } catch {
       failed = !job.signal.aborted;
     } finally {
@@ -526,7 +536,7 @@ export class Dashboard {
       this.refresh(); return;
     }
     const state = this.current;
-    if (!state || id !== this.selected || !this.repo(group.root) || folderKey(group.root) !== folderKey(state.selected.root)) return;
+    if (!state || !this.selectedCheckout(id, group.root) || !this.repo(group.root)) return;
     if (type === 'history' || type === 'diskFolder' || type === 'inspect') {
       await this.fileDetail(group, state, message);
       return;
