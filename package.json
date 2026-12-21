@@ -2,7 +2,7 @@
   "name": "codex-navigator",
   "displayName": "Codex Navigator",
   "description": "Organise Codex chats, switch saved accounts, track active work, and explore your repositories with a dedicated project dashboard.",
-  "version": "2.3.6",
+  "version": "2.3.7",
   "publisher": "keenanselbee",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",

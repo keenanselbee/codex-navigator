@@ -1,6 +1,15 @@
 Release Notes
 =============
 
+2.3.7
+-----
+
+- Ask for confirmation before an account switch reloads VS Code if the
+  last chat activity refresh failed.
+- Cancel disk scans when the dashboard switches between linked work
+  folders in the same repository.
+- Sort recent files and folder dates correctly across time zones.
+
 2.3.6
 -----
 
