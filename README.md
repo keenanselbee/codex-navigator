@@ -2,84 +2,107 @@
 
 <h2 align="center">Codex Navigator</h2>
 
-<p align="center"><em>Your Codex chats and accounts, in one place.</em></p>
+<p align="center"><em>Your Codex chats, accounts, and projects in one place.</em></p>
+
+Find a chat by project, switch between saved accounts, and see which tasks need your attention in VS Code. Open a repository dashboard to review changes, explore files, and pick up where you left off.
+
+<p align="center"><a href="https://keenanselbee.com/codex-navigator/">Try the sidebar demo</a> &middot; <a href="https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#repository-dashboard">Dashboard guide</a></p>
 
 <p align="center">An independent extension. Not affiliated with or endorsed by OpenAI.</p>
 
-<p align="center">Try the interactive demo at <a href="https://keenanselbee.com/codex-navigator/">keenanselbee.com</a>.</p>
+---
+
+<h3 align="center">Navigator in action</h3>
+
+<p align="center">Star a chat, check account usage, and open the dashboard with the dial beside Search.</p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/navigator-demo.gif" alt="A developer stars a KS Studio chat, checks account usage, then reviews a waveform note and four pending files in the dashboard" width="100%"></p>
+
+<h3 align="center">A dashboard for each repository</h3>
+
+<p align="center">Switch projects with the tabs and drag the dividers to make room for your work.</p>
+
+<p align="center"><a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/navigator-dashboard.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/navigator-dashboard.png" alt="KS Studio dashboard with two chats in separate work folders, a TODO with a waveform preview, and recent file changes" width="100%"></a></p>
+
+- **Activity history** brings chats and commits together. With live activity enabled, **Active tasks** shows which chats are working and which are waiting for you.
+- **[Work folders](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#working-in-parallel)** give a second chat its own branch and folder. Check **Overlaps** before combining changes to the same files.
+- **TODO** keeps notes and pasted screenshots with each project. Copy the text or an image into your next chat.
+
+<h3 align="center">11 ways to explore your repository</h3>
+
+<p align="center">Why does KS Studio take up 318 MiB on disk when Git tracks just 23 MiB?</p>
+
+<p align="center"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-files.gif" alt="The Files gallery opens Treemap. Switching from Tracked to On disk reveals dependencies, builds, and exports. Skyline and Sunburst show how folders compare." width="100%"></p>
+
+Dependencies, builds, and audio exports account for most of the difference. **Tracked** shows the last commit. Choose **Calculate on disk** to scan the working folder, including ignored files. Switch between **Tracked** and **On disk** to compare them in the same chart.
+
+Open **All views** or select the current view name to switch layouts. Select any image below to enlarge it.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-treemap.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-treemap.png" alt="A treemap of the build folder shows that chunks and assets take up the most disk space" width="100%"></a><br>
+      <strong>Treemap</strong> &middot; Disk space
+    </td>
+    <td align="center" width="50%">
+      <a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-skyline.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-skyline.png" alt="Bars compare file counts within eight source folders, from audio to transport" width="100%"></a><br>
+      <strong>Skyline</strong> &middot; File counts
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-sunburst.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-sunburst.png" alt="Two rings show how 237 source files are divided between folders and their contents" width="100%"></a><br>
+      <strong>Sunburst</strong> &middot; Folder levels
+    </td>
+    <td align="center" width="50%">
+      <a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-matrix.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/dashboard-matrix.png" alt="The audio folder changed in nine of the last twelve commits. Editor and export have pending changes." width="100%"></a><br>
+      <strong>Matrix</strong> &middot; Commit history
+    </td>
+  </tr>
+</table>
+
+Use the clock to replay recent commits in the **Activity timeline**. Your files stay untouched. [Compare all 11 views](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#exploring-files).
+
+<h3 align="center">A sidebar that works your way</h3>
+
+<p align="center">Columns (left) and List (right) show the same eight chats. Select the image to enlarge it.</p>
+
+<p align="center"><a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/adaptive-layouts.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/adaptive-layouts.png" alt="Columns and List show the same eight chats. The KS Studio waveform chat is highlighted, and two chats are pinned." width="100%"></a></p>
+
+<p align="center">Let Navigator adapt as you resize the sidebar, or choose Compact, Columns, or List.</p>
+
+- **Search** by chat title or project label. Right-click a chat to rename it, set a custom label, or choose a colour.
+- **Star favourites** for quick filtering. **Pin a chat** to keep its position in the list.
+- **Filter by workspace** or switch chat profiles from the sidebar's **...** menu. [Explore sidebar settings](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#organising-chats).
 
 ---
 
-Find conversations by project, switch between saved accounts, and see their last known usage, all from a compact sidebar. Make it yours with custom names, labels, colours and favourites.
+Additional features
+-------------------
 
-It was built to make development in a multi-repository workspace more enjoyable, with less time spent hunting for conversations and more time focused on your work.
-
-<p align="center"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/navigator-demo.gif" alt="Animated demonstration of Codex Navigator chats, colours, goals and saved accounts" width="100%"></p>
-
-<p align="center">Organise your chats, personalise project colours and switch saved accounts.<br>
-Recent chat highlights fade over time, showing which conversations you visited most recently.</p>
-
-<h3 align="center">A layout that fits your workspace</h3>
-
-<p align="center">Columns (left) &middot; List (right)</p>
-
-<p align="center"><a href="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/adaptive-layouts.png"><img src="https://raw.githubusercontent.com/keenanselbee/codex-navigator/main/images/adaptive-layouts.png" alt="Codex Navigator in columns on the left and a list on the right, showing the same conversations with repository labels, colours and activity indicators" width="100%"></a></p>
-
-<p align="center">Navigator automatically adapts to the available panel space, switching between compact grids, columns and a list. Rows gently expand to use spare height while keeping text readable.</p>
-
----
-
-Features
---------
-
-- **Switch accounts:** Securely save and name your Codex sign-ins. Check last known usage, plan and reset details, manage banked resets, and switch accounts with a click and window reload.
-- **Find chats faster:** Browse and search conversations in a sidebar that adapts to your space. Recognise projects through automatic repository labels, custom labels and colours.
-- **Keep chats organised:** Rename conversations, star favourites and pin important chats. Hide and restore chats without deleting them, and highlight recent visits.
-- **Separate your work:** Keep your chat organisation across workspaces with the shared Default profile, or create separate profiles for work, school and personal projects. Optionally filter chats to the current workspace.
-- **[Open the repository dashboard](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#repository-dashboard)** to review chats, recent commits, and file sizes, keep local TODO notes, and start a separate work folder for a second task.
-- **Follow activity and goals:** See working, ready, waiting and error states, plus a question mark for detected unanswered questions. Pause or resume goals where supported.
-- **Get notified:** Choose separate sound and desktop alerts for finished responses, questions and approvals. On Windows, click a notification to open its chat. Keep Navigator visible for monitoring.
+- **[Saved accounts](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#switching-accounts)** show last known usage, plans, reset times, and banked resets. Switching accounts reloads the VS Code window.
+- **[Chat profiles](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#chat-profiles-and-workspace-filtering)** separate work, school, and personal projects. Hide and restore chats without deleting them.
+- **[Notifications](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#sounds-and-desktop-notifications)** alert you when a response finishes or a chat needs an answer or approval. On Windows, click an alert to open its chat.
+- **Goals** show progress and let you pause or resume work where supported.
+- **Keep Awake While Working** can prevent sleep on Windows while Codex works. It requires activity hooks and is off by default.
 
 ---
 
 Get started
 -----------
 
-1. Open Navigator to browse saved chats and use the repository dashboard. All features are free.
-2. To see live status and label chats automatically, choose **Set Up Codex Navigator** and use **Quick setup**. You can also enable each feature separately.
-3. When the review terminal opens, type `/hooks` in Codex. Review the four Navigator hooks and approve them if you trust them. Setup checks for approval automatically.
-4. Start a new chat to use automatic labels. **Parallel work**, **Account switching**, and **Project instructions** have separate controls in setup.
+**Ready to use.** Browse saved chats in the sidebar. In a trusted window with a local Git repository, run **Codex Navigator: Open Dashboard** to review commits, explore files, and save notes. No hooks are required.
 
-Working in two chats? In **Parallel work**, enable [folder reservations](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#working-in-parallel) to ask new chats to check for another editor before changing files.
+**Optional setup.** Run **Set Up Codex Navigator** and choose **Quick setup** for live activity and automatic repository labels. [Review the hooks and setup steps](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#setup).
 
-**Tip:** Drag the Navigator heading above the Codex heading to move it to the top.
+**Account switching**, **Project instructions**, and **Parallel work** have separate controls. Optional [folder reservations](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md#working-in-parallel) ask participating chats to check whether a folder is busy before editing.
 
 ---
 
-Settings
---------
+Privacy and local data
+----------------------
 
-Right-click a chat for naming and label options. Matching custom labels share a colour within the chat profile; choose Chat Colour to change the label colour or override just one chat. Open the **...** menu for **Chat Profile**, the workspace filter, **Repository Colours**, **Restore Hidden Chats** and **Extension Settings**.
-
-- **Automatic labels:** Enable this option in setup, then start a new Codex chat. Labels follow the repositories the agent reports; you can always choose a repository yourself.
-- **Chat history:** Turn off **Recent Chats Only** to include older chats.
-- **Chat layout:** Choose **Layout...** from the **...** menu for Auto, Columns, List or Compact. Auto adapts to panel height; fixed styles still fit their columns to the available width.
-- **New Chat button:** Enable **Show New Chat Button** to add the optional + button to Navigator's toolbar.
-- **Chat tooltips:** Enable **Show Chat Tooltips** for chat details on hover. Off by default.
-- **Keep Awake While Working** prevents automatic sleep on Windows while Codex works, even with the sidebar hidden. Choose **Plugged In Only** or **Always** (including battery power). Defaults to **Off**. Set **Keep Awake Target** to **Computer Only** to let your screen turn off on schedule, or leave **Computer and Screen** selected to keep it on.
-- **Notifications:** Set separate sound and desktop rules for finished responses and questions: Off, Always, Only when VS Code is focused, or Only when VS Code is unfocused. Set **Notification Volume** from 0 to 100% (default 50%; 0 mutes sounds). Use **Codex Navigator: Test Notification** to preview delivery at that volume. Sound preference remains installed Codex audio, your platform's notification sound, then a bundled Balafon chime.
-- **Custom labels and repositories:** Choose Repository keeps your custom label. Choose No repository association to keep a custom label without linking it to a project.
-- **Visit highlights:** Choose which visited chats glow and how long the highlight lasts.
-- **Project instructions:** Optionally help Codex find your repository's AGENTS.md and shared rules.
-
----
-
-Free access
------------
-
-Codex Navigator is free to use, including all features and future updates. No trial,
-licence key, activation, or paid access checks are required. Codex accounts and
-subscriptions remain subject to OpenAI's own terms.
+Navigator processes chats locally without telemetry. Notes and pasted images stay on your computer, outside the repository. If you enable account switching, Navigator stores sign-in tokens in VS Code SecretStorage and can contact OpenAI to refresh usage. [Read the privacy details](https://github.com/keenanselbee/codex-navigator/blob/main/PRIVACY.md).
 
 ---
 
@@ -87,15 +110,15 @@ Requirements and support
 ------------------------
 
 - Desktop VS Code **1.137 or newer**, the OpenAI Codex extension, and Node.js available on PATH.
-- **Windows x64 is tested.** macOS and Linux on x64 or ARM64 have best-effort support; native testing is pending. Windows ARM64 is unverified.
-- Remote SSH, WSL, containers and browser VS Code are outside the current support scope.
+- **Windows x64 is tested.** macOS and Linux on x64 or ARM64 have best-effort support. Native testing is pending. Windows ARM64 is unverified.
+- Remote SSH, WSL, containers, and browser VS Code are outside the current support scope.
 
-Activity and goal controls depend on the Codex runtime. A ready indicator means a turn finished, not necessarily that it succeeded. Visit highlights track chats opened through Navigator.
+Activity and goal controls depend on the Codex runtime. A ready indicator means a turn finished. Check the response to confirm the result.
 
-[Setup and troubleshooting](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md) · [Privacy and local data](https://github.com/keenanselbee/codex-navigator/blob/main/PRIVACY.md) · [Report an issue](https://github.com/keenanselbee/codex-navigator/issues)
+[Setup and troubleshooting](https://github.com/keenanselbee/codex-navigator/blob/main/docs/advanced.md) &middot; [Report an issue](https://github.com/keenanselbee/codex-navigator/issues)
 
 ---
 
-Source code and component tests are available for inspection. Builds no longer require a private checkout. This is source-available software, not open source. Source reuse, modification, and redistribution require written permission. [Licence terms](https://github.com/keenanselbee/codex-navigator/blob/main/LICENSE.md).
+Codex Navigator is source-available. You can inspect the code and component tests. Source reuse, modification, and redistribution require written permission. [Licence terms](https://github.com/keenanselbee/codex-navigator/blob/main/LICENSE.md).
 
 Made by Keenan Selbee.
