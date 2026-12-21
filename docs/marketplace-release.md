@@ -1,7 +1,7 @@
 Release preparation
 ===================
 
-Product: Codex Navigator 2.3.3 (Repository Dashboard and Optional Live Activity)
+Product: Codex Navigator 2.3.6 (Repository Dashboard and File Views)
 Extension identity: keenanselbee.codex-navigator
 License: proprietary, with selected source available for inspection; see [licence terms](../LICENSE.md).
 

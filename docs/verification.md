@@ -10,6 +10,56 @@ Use [Release preparation](marketplace-release.md) for the current procedure and
 once; packaging receipts remain the authority for archive and payload hashes.
 
 
+Verified Desktop test build - 2.3.5
+-----------------------------------
+
+On 2026-12-21, the local test build used the working tree based on
+`120f49f5276ca6dac7925e94f62e6f11b4ed5742`. The test receipt records
+the source hashes. The 710,575-byte universal VSIX and its receipt matched
+the Desktop copies of `codex-navigator-2.3.5-test.vsix` and its JSON file.
+The VSIX SHA-256 is
+`5775e75a2e64cb519f4bad3b0e8199e1f03e147499069944149c2a486c93e13e`.
+
+All 421 tests, the public build, and disposable packaging passed in
+`public-only-B9dWVE`. A simulated 350,000-file scan preserved the full
+count and byte total with 10,000 individual paths and one extension group.
+A local browser fixture exercised the gallery at 1450 and 395 pixels.
+
+All 78 isolated integration checks passed in `integration-EQuwij` after
+focusing the test window for the keyboard check. This included gallery
+selection, disk views, and restoring the tracked view after restart.
+The exact archive passed all five install and reinstall phases in
+`installed-acceptance-l0abtD` on Windows x64 with VS Code 1.150.0.
+Each phase verified 491 files and the manifest. Chats, accounts, hook
+readiness, and legacy licence records were simulated. The test extension
+was removed. The regular profile and Marketplace were unchanged.
+
+
+Verified Desktop test build - 2.3.4
+-----------------------------------
+
+On 2026-12-20, the local test build used dashboard commit
+`120f49f5276ca6dac7925e94f62e6f11b4ed5742` and uncommitted version and
+release notes. The test receipt records the source hashes. The previous
+Desktop release remains 2.3.3.
+
+The 704,513-byte universal VSIX and its receipt matched both Desktop
+copies, `codex-navigator-2.3.4-test.vsix` and its adjacent JSON file.
+The VSIX SHA-256 is
+`460de2d51dc4d8977bac2c7329ea43e0e6e7e49ec6a0f7c164c4ea749c884900`.
+
+All 419 tests, the public build, and disposable packaging passed in
+`public-only-4D26Kk`. The unchanged dashboard runtime passed 78 checks
+in `integration-s3bYcX`, including keyboard navigation and view restoration.
+
+The exact VSIX passed all five install and reinstall phases in
+`installed-acceptance-JKLWjt` on Windows x64 with VS Code 1.150.0.
+Each phase verified 491 files and the manifest. Chats, accounts, hook
+readiness, and legacy licence records were simulated. The temporary
+installation was removed. The regular profile and Marketplace were
+unchanged.
+
+
 Verified Desktop package: 2.3.3
 -------------------------------
 

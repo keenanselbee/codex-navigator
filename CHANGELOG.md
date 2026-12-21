@@ -1,6 +1,36 @@
 Release Notes
 =============
 
+2.3.6
+-----
+
+- Open the dashboard beside Search to review active tasks, commits,
+  work folders, and TODO notes with screenshots.
+- Explore 11 tracked file views and six disk views. Compare the last
+  commit with local files, including ignored dependencies and builds.
+- Switch repositories during a scan without leaving the new tab showing
+  a scan that was cancelled in the previous tab.
+
+2.3.5
+-----
+
+- Select Tracked or On disk to explore that source in Files. Choose a
+  layout from the view gallery or switch with the quick tabs.
+- Use Size or Count for both storage bars and charts. On tracked charts,
+  choose Activity to see which paths changed most often.
+- Refresh the disk scan beside On disk. Hover over the icon for the scan
+  time. Large scans group smaller files to keep the dashboard responsive.
+
+2.3.4
+-----
+
+- Explore repository files in 11 views. Navigator remembers your choice
+  for each repository, and you can expand Files to fill the editor tab.
+- Play through commit activity on the current file tree. Filter for
+  pending changes or paths shared by multiple work folders.
+- Inspect folder sizes on disk, open files, compare local edits with HEAD,
+  and add a path to a TODO from the file details.
+
 2.3.3
 -----
 
